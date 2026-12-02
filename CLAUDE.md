@@ -49,3 +49,5 @@ Each package has its own CLAUDE.md with its conventions — they are not repeate
 ## Do not touch
 - `docker compose down -v` — wipes the dev DB volume with all imported repos.
 - `.omc/` — local tool state.
+- Already-applied migrations in `server/src/db/migrations/` (SQL and `meta/`) —
+  change the Drizzle schema and run `pnpm db:generate` in `server/` instead.

@@ -27,9 +27,9 @@ Append-only — written via the engineering-insights skill.
 ## Session Notes
 
 ### 2026-11-20
-- M1 Run Cost Badge shipped (`specs/M1-run-cost.md`): per-run `agent_runs.cost_usd`, per-PR SUM in the PR list; verified against the OpenRouter dashboard on one real run.
+- M1 Run Cost Badge shipped (`specs/M1-run-cost.md`): per-run `agent_runs.cost_usd`, per-PR SUM in the PR list; verified against the OpenRouter dashboard on one real run (`src/db/schema/runs.ts:22`).
 
 ### 2026-11-22
-- M2 severity counters shipped (`specs/M2-severity-counters.md`): PR list `severity_counts`/`review_ids`, SCORE = min over each agent's latest review, index on `findings(review_id)`.
+- M2 severity counters shipped (`specs/M2-severity-counters.md`): PR list `severity_counts`/`review_ids`, SCORE = min over each agent's latest review, index on `findings(review_id)` (`src/modules/pulls/routes.ts:192`, `src/db/schema/reviews.ts:47`).
 
 ## Open Questions

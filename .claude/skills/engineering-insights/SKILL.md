@@ -34,6 +34,7 @@ Spans packages → write to each affected one. Repo-wide (scripts/, CI, docker) 
 
 ## Format
 `- YYYY-MM-DD — <insight: what + why + what to do> (`path:line`)` — one line, imperative.
+Every entry ends with at least one `path:line`, Session Notes bullets included (point at the key change). A bare `path` is not enough.
 
 ## Rules
 - Re-read the target `INSIGHTS.md` right before writing, even if read earlier. If the insight is already there (same fact, any wording), don't write it.

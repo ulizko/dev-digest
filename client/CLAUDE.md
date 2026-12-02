@@ -2,8 +2,12 @@
 
 Stack, UI route map, API base → read `README.md` when you need them.
 
-## Commands (pnpm)
-dev (:3000) · build · typecheck · test (vitest + jsdom, fetch mocked — no API needed)
+## Commands (run in `client/`)
+- `pnpm dev` — Next dev server on :3000
+- `pnpm test` — vitest + jsdom, fetch mocked, no API needed
+- `pnpm typecheck` — `tsc --noEmit`
+- `pnpm build` — Next production build; catches runtime imports from
+  `@devdigest/shared` that tsc and vitest miss
 
 ## Layout
 src/app/**/page.tsx thin routes · `_components/<Name>/` colocated feature UI ·
