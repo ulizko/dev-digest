@@ -14,7 +14,11 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-11-22 — "Run all enabled agents" writes one `reviews` row per agent as each finishes, so "the PR's latest review" is just the last agent to finish and hides the others' findings (PR #2296 showed 0 FINDINGS / SCORE 100 while another agent had a CRITICAL / 62); aggregate PR-level numbers over the latest review per `(pr_id, agent_id)` instead (`src/modules/pulls/routes.ts:129`)
 
+- 2026-12-02 — `agent_skills` has no `workspace_id`, and `AgentsService.setSkills/linkSkill` validate only the agent, so a link to another workspace's skill can exist; count links by joining the other side with the same `workspace_id`, and validate the skill's workspace when touching linking (`src/modules/skills/repository.ts:38`, `src/modules/agents/service.ts:149`)
+
 ## Tool & Library Notes
+
+- 2026-12-02 — Route-schema (zod) validation failures return 422, not 400 — the app's error handler maps them (`src/app.ts:133`); assert 422 in it-tests
 
 - 2026-11-20 — Drizzle `sum()` returns `string | null` (Postgres numeric), not a number — convert with `Number()` before putting it in a `z.number()` contract, and assert `typeof === 'number'` in the it-test (`src/modules/pulls/routes.ts:140`)
 
@@ -31,5 +35,8 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-11-22
 - M2 severity counters shipped (`specs/M2-severity-counters.md`): PR list `severity_counts`/`review_ids`, SCORE = min over each agent's latest review, index on `findings(review_id)` (`src/modules/pulls/routes.ts:192`, `src/db/schema/reviews.ts:47`).
+
+### 2026-12-02
+- M3.1 skills CRUD (`specs/M3-skills-storage.md`): `GET /skills` with `agent_count`, `GET /agents` with `skill_count`, body-only versioning under `SELECT … FOR UPDATE` (`src/modules/skills/repository.ts:66`).
 
 ## Open Questions

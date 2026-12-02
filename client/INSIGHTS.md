@@ -6,6 +6,8 @@ Append-only — written via the engineering-insights skill.
 
 ## What Doesn't Work
 
+- 2026-12-02 — Don't run `pnpm build` while `pnpm dev` is up: both write `.next/`, and the dev server then serves an empty page (bare container + alert in the a11y tree). Stop dev first, or after the build `rm -rf .next` and restart dev (`package.json:7`)
+
 ## Codebase Patterns
 
 ## Tool & Library Notes
@@ -18,5 +20,8 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-11-22
 - M2 severity counters: run filter in `FindingsPanel`, FINDINGS column + `FindingsPopover` in the PR list, `SeverityCount` in `@devdigest/ui`; the shared runtime-import build break was caught only in the running app (`src/vendor/ui/primitives/Badge.tsx:91`).
+
+### 2026-12-02
+- M3.1 Skills page: `/skills` card grid + preview Drawer, `N skills` on agent cards; live check caught `1 skills` and the `build`-vs-`dev` `.next` clash (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:12`).
 
 ## Open Questions
