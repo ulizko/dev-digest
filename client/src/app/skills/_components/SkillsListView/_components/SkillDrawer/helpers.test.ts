@@ -39,6 +39,11 @@ describe("changedFields", () => {
     expect(changedFields(draft, { ...draft, name: " edge-cases " })).toEqual({});
   });
 
+  it("leaves an untouched field out even when the stored value has surrounding spaces", () => {
+    const stored = { ...draft, body: "# Edge cases\n" };
+    expect(changedFields(stored, { ...stored, name: "renamed" })).toEqual({ name: "renamed" });
+  });
+
   it("returns only the changed field, trimmed", () => {
     expect(changedFields(draft, { ...draft, body: " new " })).toEqual({ body: "new" });
   });

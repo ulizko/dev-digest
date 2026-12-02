@@ -14,8 +14,6 @@ import { s } from "./styles";
 
 export type DrawerState = { mode: "view" | "edit"; id: string } | { mode: "create" };
 
-const toDraft = ({ name, description, type, body }: SkillDraft): SkillDraft => ({ name, description, type, body });
-
 export function SkillDrawer({
   skill,
   state,
@@ -73,7 +71,7 @@ export function SkillDrawer({
 
   const startEdit = () => {
     if (!skill) return;
-    setDraft(toDraft(skill));
+    setDraft(skill);
     setConfirmingDelete(false);
     onChange({ mode: "edit", id: skill.id });
   };
@@ -121,8 +119,7 @@ export function SkillDrawer({
         <Button kind="ghost" onClick={() => view(state.id)}>
           {t("form.cancel")}
         </Button>
-        <span style={s.spacer} />
-        <Button kind="danger" icon="Trash" onClick={() => setConfirmingDelete(true)}>
+        <Button kind="danger" icon="Trash" onClick={() => setConfirmingDelete(true)} style={{ marginLeft: "auto" }}>
           {t("form.delete")}
         </Button>
       </div>

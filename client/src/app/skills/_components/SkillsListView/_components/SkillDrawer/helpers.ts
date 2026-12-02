@@ -11,9 +11,11 @@ export function isComplete(d: SkillDraft): boolean {
 }
 
 export function changedFields(skill: SkillDraft, d: SkillDraft): Partial<SkillDraft> {
-  const next = trimDraft(d);
   const patch: Partial<SkillDraft> = {};
-  for (const f of TEXT_FIELDS) if (next[f] !== skill[f]) patch[f] = next[f];
-  if (next.type !== skill.type) patch.type = next.type;
+  for (const f of TEXT_FIELDS) {
+    const value = d[f].trim();
+    if (d[f] !== skill[f] && value !== skill[f]) patch[f] = value;
+  }
+  if (d.type !== skill.type) patch.type = d.type;
   return patch;
 }
