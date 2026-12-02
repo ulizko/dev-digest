@@ -89,7 +89,7 @@ d('skills API', () => {
     const skill = await createSkill(app, 'count-skill');
     const [a1, a2] = await seededAgentIds(app);
     for (const agentId of [a1, a2]) {
-      const res = await app.inject({ method: 'POST', url: `/agents/${agentId}/skills`, payload: { skill_id: skill.id } });
+      const res = await app.inject({ method: 'POST', url: `/agents/${agentId}/skills`, payload: { skills: [{ skill_id: skill.id, enabled: true }] } });
       expect(res.statusCode).toBe(200);
     }
 
@@ -111,7 +111,7 @@ d('skills API', () => {
     const app = await makeApp();
     const skill = await createSkill(app, 'linked-delete');
     const [agentId] = await seededAgentIds(app);
-    await app.inject({ method: 'POST', url: `/agents/${agentId}/skills`, payload: { skill_id: skill.id } });
+    await app.inject({ method: 'POST', url: `/agents/${agentId}/skills`, payload: { skills: [{ skill_id: skill.id, enabled: true }] } });
 
     await app.inject({ method: 'DELETE', url: `/skills/${skill.id}` });
     const links = await pg.handle.db.select().from(t.agentSkills).where(eq(t.agentSkills.skillId, skill.id));
@@ -198,7 +198,7 @@ d('skills API', () => {
       url: '/agents',
       payload: { name: 'Bare', provider: 'openai', model: 'gpt-4o-mini', system_prompt: 'x' },
     });
-    await app.inject({ method: 'POST', url: `/agents/${linkedId}/skills`, payload: { skill_id: skill.id } });
+    await app.inject({ method: 'POST', url: `/agents/${linkedId}/skills`, payload: { skills: [{ skill_id: skill.id, enabled: true }] } });
 
     const agents = (await app.inject({ method: 'GET', url: '/agents' })).json();
     expect(agents.find((a: { id: string }) => a.id === linkedId).skill_count).toBe(1);
