@@ -6,11 +6,16 @@ import messages from "../../../../../messages/en/skills.json";
 
 const skillsQuery = { data: undefined as SkillListItem[] | undefined, isLoading: false, isError: false, refetch: vi.fn() };
 const mutate = vi.fn();
+const createMutate = vi.fn();
+const removeMutate = vi.fn();
 
 vi.mock("../../../../lib/hooks/skills", () => ({
   useSkills: () => skillsQuery,
-  useUpdateSkill: () => ({ mutate }),
+  useUpdateSkill: () => ({ mutate, isPending: false }),
+  useCreateSkill: () => ({ mutate: createMutate, isPending: false }),
+  useDeleteSkill: () => ({ mutate: removeMutate, isPending: false }),
 }));
+vi.mock("../../../../lib/toast", () => ({ notify: { success: vi.fn() } }));
 vi.mock("../../../../components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -41,7 +46,29 @@ function renderView() {
 beforeEach(() => {
   Object.assign(skillsQuery, { data: undefined, isLoading: false, isError: false, refetch: vi.fn() });
   mutate.mockReset();
+  createMutate.mockReset();
+  removeMutate.mockReset();
 });
+
+const field = (name: string) => screen.getByRole("textbox", { name });
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const button = (name: string) => screen.getByRole("button", { name });
+
+const clickAddSkill = () => fireEvent.click(screen.getAllByRole("button", { name: "Add Skill" })[0]!);
+
+function fillNewSkill() {
+  clickAddSkill();
+  type("Name", "  edge-cases ");
+  type("Description", "Use when a diff adds a branch.");
+  type("Skill body (Markdown)", "Check the empty list case.");
+}
+
+function openEdit(body = "Check edges.") {
+  skillsQuery.data = [skill("a", "edge-cases", body)];
+  renderView();
+  fireEvent.click(screen.getByText("edge-cases"));
+  fireEvent.click(button("Edit"));
+}
 afterEach(cleanup);
 
 describe("SkillsListView", () => {
@@ -84,5 +111,89 @@ describe("SkillsListView", () => {
     expect(screen.getByText("Check the empty list case.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("creates a skill from Add Skill and shows its preview", () => {
+    skillsQuery.data = [];
+    renderView();
+    fillNewSkill();
+    createMutate.mockImplementation((draft, opts) => {
+      const created = { ...skill("n", draft.name, draft.body), description: draft.description, type: draft.type };
+      skillsQuery.data = [created];
+      opts.onSuccess(created);
+    });
+    fireEvent.click(button("Save skill"));
+    expect(createMutate).toHaveBeenCalledWith(
+      { name: "edge-cases", description: "Use when a diff adds a branch.", type: "custom", body: "Check the empty list case." },
+      expect.anything(),
+    );
+    expect(screen.getByText("Check the empty list case.")).toBeInTheDocument();
+    expect(button("Edit")).toBeInTheDocument();
+  });
+
+  it("keeps Save disabled until every field is filled", () => {
+    skillsQuery.data = [];
+    renderView();
+    clickAddSkill();
+    type("Name", "edge-cases");
+    type("Description", "Use when a diff adds a branch.");
+    expect(button("Save skill")).toBeDisabled();
+    type("Skill body (Markdown)", "   ");
+    expect(button("Save skill")).toBeDisabled();
+    type("Skill body (Markdown)", "Body");
+    expect(button("Save skill")).toBeEnabled();
+  });
+
+  it("keeps the form and typed values when create fails", () => {
+    skillsQuery.data = [];
+    renderView();
+    fillNewSkill();
+    createMutate.mockImplementation((_d, opts) => opts.onError?.(new Error("boom")));
+    fireEvent.click(button("Save skill"));
+    expect(field("Name")).toHaveValue("  edge-cases ");
+  });
+
+  it("sends only the changed body when editing", () => {
+    openEdit();
+    type("Skill body (Markdown)", "new");
+    fireEvent.click(button("Save skill"));
+    expect(mutate).toHaveBeenCalledWith({ id: "a", patch: { body: "new" } }, expect.anything());
+  });
+
+  it("returns to the preview without a request when nothing changed", () => {
+    openEdit();
+    fireEvent.click(button("Save skill"));
+    expect(mutate).not.toHaveBeenCalled();
+    expect(button("Edit")).toBeInTheDocument();
+  });
+
+  it("cancel in edit returns to the preview without a request", () => {
+    openEdit();
+    type("Skill body (Markdown)", "new");
+    fireEvent.click(button("Cancel"));
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.getByText("Check edges.")).toBeInTheDocument();
+  });
+
+  it("deletes only after confirming and closes the drawer", () => {
+    openEdit();
+    fireEvent.click(button("Delete"));
+    expect(screen.getByText("Delete this skill?")).toBeInTheDocument();
+    expect(removeMutate).not.toHaveBeenCalled();
+    removeMutate.mockImplementation((_id, opts) => {
+      skillsQuery.data = [];
+      opts.onSuccess();
+    });
+    fireEvent.click(button("Confirm delete"));
+    expect(removeMutate).toHaveBeenCalledWith("a", expect.anything());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("offers Add Skill in the empty state", () => {
+    skillsQuery.data = [];
+    renderView();
+    const addButtons = screen.getAllByRole("button", { name: "Add Skill" });
+    fireEvent.click(addButtons[addButtons.length - 1]!);
+    expect(screen.getByText("New skill")).toBeInTheDocument();
   });
 });
