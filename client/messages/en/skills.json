@@ -101,5 +101,22 @@
   "card": {
     "agentCount": "{count, plural, one {# agent} other {# agents}}",
     "toggleLabel": "Enable {name}"
+  },
+  "form": {
+    "createTitle": "New skill",
+    "name": "Name",
+    "namePlaceholder": "edge-cases",
+    "description": "Description",
+    "descriptionHint": "The description is the skill's interface: write it as a directive — when and why the agent should apply this skill.",
+    "type": "Type",
+    "save": "Save skill",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDeleteQuestion": "Delete this skill?",
+    "confirmDelete": "Confirm delete",
+    "created": "Created \"{name}\"",
+    "saved": "Saved \"{name}\" (v{version})",
+    "deleted": "Deleted \"{name}\""
   }
 }
