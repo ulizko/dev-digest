@@ -1,6 +1,7 @@
 import type { Container } from '../../platform/container.js';
 import type {
   Agent,
+  AgentListItem,
   AgentSkillLink,
   AgentVersion,
   CiFailOn,
@@ -55,9 +56,9 @@ export class AgentsService {
     this.repo = new AgentsRepository(container.db);
   }
 
-  async list(workspaceId: string): Promise<Agent[]> {
+  async list(workspaceId: string): Promise<AgentListItem[]> {
     const rows = await this.repo.list(workspaceId);
-    return rows.map(toAgentDto);
+    return rows.map((r) => ({ ...toAgentDto(r), skill_count: r.skillCount }));
   }
 
   async get(workspaceId: string, id: string): Promise<Agent | undefined> {

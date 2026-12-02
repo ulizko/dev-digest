@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
@@ -51,8 +51,17 @@ export interface LinkedSkillRow {
 export class AgentsRepository {
   constructor(private db: Db) {}
 
-  async list(workspaceId: string): Promise<AgentRow[]> {
-    return this.db.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId));
+  async list(workspaceId: string): Promise<Array<AgentRow & { skillCount: number }>> {
+    return this.db
+      .select({ ...getTableColumns(t.agents), skillCount: count(t.skills.id) })
+      .from(t.agents)
+      .leftJoin(t.agentSkills, eq(t.agentSkills.agentId, t.agents.id))
+      .leftJoin(
+        t.skills,
+        and(eq(t.skills.id, t.agentSkills.skillId), eq(t.skills.workspaceId, t.agents.workspaceId)),
+      )
+      .where(eq(t.agents.workspaceId, workspaceId))
+      .groupBy(t.agents.id);
   }
 
   async listEnabled(workspaceId: string): Promise<AgentRow[]> {
