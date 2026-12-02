@@ -131,6 +131,9 @@ export const Skill = z.object({
 });
 export type Skill = z.infer<typeof Skill>;
 
+export const SkillListItem = Skill.extend({ agent_count: z.number().int() });
+export type SkillListItem = z.infer<typeof SkillListItem>;
+
 export const CommunitySkill = z.object({
   name: z.string(),
   repo: z.string(),
@@ -190,6 +193,9 @@ export const Agent = z.object({
   repo_intel: z.boolean().default(true),
 });
 export type Agent = z.infer<typeof Agent>;
+
+export const AgentListItem = Agent.extend({ skill_count: z.number().int() });
+export type AgentListItem = z.infer<typeof AgentListItem>;
 
 export const AgentSkillLink = z.object({
   agent_id: z.string(),
