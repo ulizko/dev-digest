@@ -15,6 +15,12 @@ export const s = {
   headerRow: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
   name: {
     flex: 1,
+    background: "none",
+    border: "none",
+    padding: 0,
+    textAlign: "left",
+    color: "inherit",
+    cursor: "pointer",
     fontFamily: "var(--font-mono)",
     fontSize: 14,
     fontWeight: 600,

@@ -52,7 +52,21 @@ describe("SkillCard", () => {
 
   it("clicking the card opens the preview", () => {
     const { onOpen } = renderCard(SKILL);
-    fireEvent.click(screen.getByText("uncovered-branches"));
-    expect(onOpen).toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Use when a PR adds branches without tests."));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("the skill name is a focusable button that opens the preview once", () => {
+    const { onOpen } = renderCard(SKILL);
+    const open = screen.getByRole("button", { name: "uncovered-branches" });
+    open.focus();
+    expect(open).toHaveFocus();
+    fireEvent.click(open);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the switch after its skill", () => {
+    renderCard(SKILL);
+    expect(screen.getByRole("switch", { name: "Enable uncovered-branches" })).toBeInTheDocument();
   });
 });

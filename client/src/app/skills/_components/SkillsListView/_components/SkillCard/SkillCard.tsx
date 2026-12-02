@@ -20,11 +20,11 @@ export function SkillCard({
   return (
     <div onClick={onOpen} style={s.card(skill.enabled)}>
       <div style={s.headerRow}>
-        <span style={s.name} title={skill.name}>
+        <button type="button" style={s.name} title={skill.name}>
           {skill.name}
-        </span>
+        </button>
         <div onClick={(e) => e.stopPropagation()}>
-          <Toggle on={skill.enabled} onChange={onToggle} size={14} label={t("card.toggleLabel")} />
+          <Toggle on={skill.enabled} onChange={onToggle} size={14} label={t("card.toggleLabel", { name: skill.name })} />
         </div>
       </div>
       <p style={s.description}>{skill.description}</p>

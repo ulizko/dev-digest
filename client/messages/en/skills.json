@@ -100,6 +100,6 @@
   },
   "card": {
     "agentCount": "{count, plural, one {# agent} other {# agents}}",
-    "toggleLabel": "Enable skill"
+    "toggleLabel": "Enable {name}"
   }
 }
