@@ -1,0 +1,58 @@
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { SkillListItem } from "@devdigest/shared";
+import messages from "../../../../../../../messages/en/skills.json";
+import { SkillCard } from "./SkillCard";
+
+afterEach(cleanup);
+
+const SKILL: SkillListItem = {
+  id: "sk1",
+  name: "uncovered-branches",
+  description: "Use when a PR adds branches without tests.",
+  type: "rubric",
+  source: "manual",
+  body: "# Rule",
+  enabled: true,
+  version: 1,
+  evidence_files: null,
+  agent_count: 2,
+};
+
+function renderCard(skill: SkillListItem, onOpen = vi.fn(), onToggle = vi.fn()) {
+  render(
+    <NextIntlClientProvider locale="en" messages={{ skills: messages }}>
+      <SkillCard skill={skill} onOpen={onOpen} onToggle={onToggle} />
+    </NextIntlClientProvider>,
+  );
+  return { onOpen, onToggle };
+}
+
+describe("SkillCard", () => {
+  it("renders name, type, description and agent count", () => {
+    renderCard(SKILL);
+    expect(screen.getByText("uncovered-branches")).toBeInTheDocument();
+    expect(screen.getByText("rubric")).toBeInTheDocument();
+    expect(screen.getByText("Use when a PR adds branches without tests.")).toBeInTheDocument();
+    expect(screen.getByText("2 agents")).toBeInTheDocument();
+  });
+
+  it("uses the singular for one agent", () => {
+    renderCard({ ...SKILL, agent_count: 1 });
+    expect(screen.getByText("1 agent")).toBeInTheDocument();
+  });
+
+  it("toggling calls onToggle and does not open the preview", () => {
+    const { onOpen, onToggle } = renderCard(SKILL);
+    fireEvent.click(screen.getByRole("switch"));
+    expect(onToggle).toHaveBeenCalledWith(false);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("clicking the card opens the preview", () => {
+    const { onOpen } = renderCard(SKILL);
+    fireEvent.click(screen.getByText("uncovered-branches"));
+    expect(onOpen).toHaveBeenCalled();
+  });
+});

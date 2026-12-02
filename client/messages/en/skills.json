@@ -13,8 +13,7 @@
     },
     "empty": {
       "title": "No skills yet",
-      "body": "Import a skill from a file, a URL, or the community catalog.",
-      "cta": "Import from file"
+      "body": "Skills you create will show up here."
     },
     "selectPrompt": {
       "title": "Select a skill",
@@ -96,6 +95,11 @@
     "untrustedNotice": "This skill came from an untrusted source. Its body is stored as data (delimiter-wrapped) and must be vetted before it is enabled for an agent.",
     "bodyLabel": "Skill body (Markdown)",
     "bodyHint": "Saving a changed body creates a new immutable version.",
-    "version": "v{version}"
+    "version": "v{version}",
+    "descriptionLabel": "Description"
+  },
+  "card": {
+    "agentCount": "{count, plural, one {# agent} other {# agents}}",
+    "toggleLabel": "Enable skill"
   }
 }
