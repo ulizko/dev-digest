@@ -25,8 +25,15 @@ export function LinkSkillsMenu({
     const close = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", escape);
+    };
   }, [open]);
 
   const toggle = (id: string) =>
@@ -39,7 +46,15 @@ export function LinkSkillsMenu({
 
   return (
     <div ref={ref} style={s.wrap}>
-      <Button size="sm" icon="Plus" iconRight="ChevronDown" disabled={disabled} onClick={() => setOpen((o) => !o)}>
+      <Button
+        size="sm"
+        icon="Plus"
+        iconRight="ChevronDown"
+        disabled={disabled}
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
         {t("skills.link")}
       </Button>
       {open && (

@@ -65,6 +65,7 @@
     "save": "Import skill",
     "ignoredTitle": "Not imported ({count, plural, one {# file} other {# files}})",
     "imported": "Imported \"{name}\" — enable it after review",
-    "tooLarge": "{name} is larger than 512 KB."
+    "tooLarge": "{name} is larger than 512 KB.",
+    "readFailed": "Could not read {name}."
   }
 }

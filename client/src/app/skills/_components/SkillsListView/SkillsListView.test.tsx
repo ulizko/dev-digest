@@ -21,6 +21,13 @@ vi.mock("../../../../lib/hooks/skills", () => ({
   useImportSkill: () => ({ mutate: importMutate, isPending: false }),
 }));
 vi.mock("../../../../lib/toast", () => ({ notify: { success: vi.fn(), error: (m: string) => notifyError(m) } }));
+const readFailure = { fail: false };
+vi.mock("./helpers", async (importActual) => {
+  const actual = await importActual<typeof import("./helpers")>();
+  return {
+    readAsBase64: (file: File) => (readFailure.fail ? Promise.reject(new Error("read failed")) : actual.readAsBase64(file)),
+  };
+});
 vi.mock("../../../../components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -277,6 +284,19 @@ describe("SkillsListView", () => {
     fireEvent.click(button("Cancel"));
     expect(importMutate).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("tells the user when the file cannot be read", async () => {
+    readFailure.fail = true;
+    try {
+      skillsQuery.data = [];
+      renderView();
+      pickFile(new File(["x"], "broken.md"));
+      await vi.waitFor(() => expect(notifyError).toHaveBeenCalledWith("Could not read broken.md."));
+      expect(previewMutate).not.toHaveBeenCalled();
+    } finally {
+      readFailure.fail = false;
+    }
   });
 
   it("does not upload a file over 512 KB", () => {

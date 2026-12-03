@@ -128,6 +128,18 @@ describe("SkillsTab", () => {
     expect(screen.queryByRole("checkbox", { name: "skill-e" })).not.toBeInTheDocument();
   });
 
+  it("announces the Link skill panel and closes it on Escape", () => {
+    renderTab();
+    const trigger = button("Link skill");
+    expect(trigger).toHaveAttribute("aria-haspopup", "true");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("checkbox", { name: "skill-d" })).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("unpicking a skill leaves it out", () => {
     renderTab();
     fireEvent.click(button("Link skill"));

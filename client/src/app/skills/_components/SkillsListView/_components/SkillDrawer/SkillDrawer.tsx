@@ -96,7 +96,7 @@ export function SkillDrawer({
 
   const startEdit = () => {
     if (!skill) return;
-    setDraft(skill);
+    setDraft(draftOf(skill));
     setConfirmingDelete(false);
     onChange({ mode: "edit", id: skill.id });
   };

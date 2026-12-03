@@ -31,8 +31,15 @@ export function SkillsListView() {
       notify.error(t("import.tooLarge", { name: file.name }));
       return;
     }
+    let content_base64: string;
+    try {
+      content_base64 = await readAsBase64(file);
+    } catch {
+      notify.error(t("import.readFailed", { name: file.name }));
+      return;
+    }
     preview.mutate(
-      { filename: file.name, content_base64: await readAsBase64(file) },
+      { filename: file.name, content_base64 },
       { onSuccess: (p) => setDrawer({ mode: "import", preview: p }) },
     );
   };
