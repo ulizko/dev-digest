@@ -50,8 +50,8 @@ export function listZipEntries(buf: Buffer): ZipEntry[] {
   const eocd = findEocd(buf);
   const count = buf.readUInt16LE(eocd + 10);
   const cdOffset = buf.readUInt32LE(eocd + 16);
-  if (count > MAX_ENTRIES) throw new ValidationError(`Too many files in archive (max ${MAX_ENTRIES})`);
   if (count === 0xffff || cdOffset === ZIP64_MARK) throw new ValidationError('zip64 archives are not supported');
+  if (count > MAX_ENTRIES) throw new ValidationError(`Too many files in archive (max ${MAX_ENTRIES})`);
 
   const entries: ZipEntry[] = [];
   let p = cdOffset;

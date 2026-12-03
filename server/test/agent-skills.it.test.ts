@@ -94,6 +94,18 @@ d('agent skill links API', () => {
     await app.close();
   });
 
+  it('returns 404 for an unknown agent or an unknown skill id', async () => {
+    const app = await makeApp();
+    const agentId = await createAgent(app, 'Missing');
+    const skill = await createSkill(app, 'missing-own');
+    const unknown = '00000000-0000-4000-8000-000000000000';
+
+    expect((await save(app, unknown, [{ skill_id: skill, enabled: true }])).statusCode).toBe(404);
+    expect((await save(app, agentId, [{ skill_id: unknown, enabled: true }])).statusCode).toBe(404);
+    expect(await links(app, agentId)).toEqual([]);
+    await app.close();
+  });
+
   it('rejects duplicate skill ids', async () => {
     const app = await makeApp();
     const agentId = await createAgent(app, 'Dupes');

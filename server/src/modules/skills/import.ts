@@ -24,7 +24,7 @@ function parseMarkdown(
   fallbackName: (heading: string | undefined) => string,
   ignored: string[],
 ): SkillImportPreview {
-  const fm = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+  const fm = /^---\r?\n(?:([\s\S]*?)\r?\n)?---\r?\n?/.exec(text);
   const fields: Record<string, string> = {};
   for (const line of fm?.[1]?.split(/\r?\n/) ?? []) {
     const m = /^(name|description):(.*)$/.exec(line);

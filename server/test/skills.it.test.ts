@@ -145,6 +145,15 @@ d('skills API', () => {
     });
     expect(bad.statusCode).toBe(422);
     expect(bad.json().error.message).toMatch(/\.md and \.zip/);
+
+    // Buffer.from(…, 'base64') silently skips the stray '*', so only schema validation catches it.
+    const valid = Buffer.from('# Rule\nCheck empty lists.').toString('base64');
+    const notBase64 = await app.inject({
+      method: 'POST',
+      url: '/skills/import/preview',
+      payload: { filename: 'x.md', content_base64: `${valid.slice(0, 4)}*${valid.slice(4)}` },
+    });
+    expect(notBase64.statusCode).toBe(422);
     await app.close();
   });
 

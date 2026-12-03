@@ -36,6 +36,14 @@ describe('listZipEntries', () => {
     expect(() => listZipEntries(makeZip([{ path: 'SKILL.md', data: 'x', flags: 1 }]))).toThrow(ValidationError);
   });
 
+  it('names zip64 archives as unsupported instead of "too many files"', () => {
+    const zip = makeZip([{ path: 'SKILL.md', data: 'x' }]);
+    const eocd = zip.length - 22;
+    zip.writeUInt16LE(0xffff, eocd + 8);
+    zip.writeUInt16LE(0xffff, eocd + 10);
+    expect(() => listZipEntries(zip)).toThrow(/zip64/);
+  });
+
   it('rejects a buffer that is not a zip', () => {
     expect(() => listZipEntries(Buffer.from('not a zip at all'))).toThrow(ValidationError);
   });
@@ -58,6 +66,12 @@ describe('extractEntry', () => {
     const zip = makeZip([{ path: 'SKILL.md', data: '# Rule', crc: 1234 }]);
     const [entry] = listZipEntries(zip);
     expect(() => extractEntry(zip, entry!, 100 * KB)).toThrow(ValidationError);
+  });
+
+  it('rejects an unsupported compression method', () => {
+    const zip = makeZip([{ path: 'SKILL.md', data: '# Rule', method: 12 }]);
+    const [entry] = listZipEntries(zip);
+    expect(() => extractEntry(zip, entry!, 100 * KB)).toThrow(/Unsupported compression/);
   });
 
   it('rejects a size mismatch', () => {

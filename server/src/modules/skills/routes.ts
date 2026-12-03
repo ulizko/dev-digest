@@ -22,10 +22,10 @@ const CreateSkillBody = z.object({
 
 const ImportPreviewBody = z.object({
   filename: z.string().min(1).max(255),
-  content_base64: z.string().min(1),
+  content_base64: z.string().min(1).base64(),
 });
 
-const UpdateSkillBody =CreateSkillBody.partial()
+const UpdateSkillBody = CreateSkillBody.partial()
   .extend({ enabled: z.boolean().optional() })
   .refine((b) => Object.keys(b).length > 0, { message: 'Provide at least one field to update' });
 

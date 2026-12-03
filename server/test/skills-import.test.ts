@@ -26,6 +26,13 @@ describe('parseSkillFile — markdown', () => {
     expect(parseSkillFile('flaky-tests.md', md('Just a rule.')).description).toBe('');
   });
 
+  it('strips an empty frontmatter block', () => {
+    expect(parseSkillFile('rule.md', md('---\n---\nCheck empty lists.'))).toMatchObject({
+      name: 'rule',
+      body: 'Check empty lists.',
+    });
+  });
+
   it('rejects invalid UTF-8', () => {
     expect(() => parseSkillFile('x.md', Buffer.from([0x23, 0x20, 0xff, 0xfe]))).toThrow(ValidationError);
   });

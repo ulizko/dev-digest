@@ -3,7 +3,8 @@ import zlib from 'node:zlib';
 export interface ZipSpec {
   path: string;
   data: Buffer | string;
-  method?: 0 | 8;
+  /** 0 stored, 8 deflate; any other number is written as-is with raw data. */
+  method?: number;
   /** Override the uncompressed size written to the headers (forge a lie). */
   declaredSize?: number;
   /** Override the CRC32 written to the headers. */
