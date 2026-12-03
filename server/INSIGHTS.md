@@ -16,6 +16,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-02 — `agent_skills` has no `workspace_id`, and `AgentsService.setSkills/linkSkill` validate only the agent, so a link to another workspace's skill can exist; count links by joining the other side with the same `workspace_id`, and validate the skill's workspace when touching linking (`src/modules/skills/repository.ts:38`, `src/modules/agents/service.ts:149`)
 
+- 2026-12-03 — A full-set replace (delete all rows + insert) is not safe in a bare transaction: two concurrent saves both delete, then both insert and collide on the PK; lock the parent row first (`SELECT … FOR UPDATE` on `agents`) so the saves serialize (`src/modules/agents/repository.ts:235`)
+
 ## Tool & Library Notes
 
 - 2026-12-02 — Route-schema (zod) validation failures return 422, not 400 — the app's error handler maps them (`src/app.ts:133`); assert 422 in it-tests
@@ -39,4 +41,9 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-02
 - M3.1 skills CRUD (`specs/M3-skills-storage.md`): `GET /skills` with `agent_count`, `GET /agents` with `skill_count`, body-only versioning under `SELECT … FOR UPDATE` (`src/modules/skills/repository.ts:66`).
 
+### 2026-12-03
+- M3.3 agent skills (`specs/M3-agent-skills.md`): `agent_skills.enabled`, workspace-checked full-set `POST /agents/:id/skills`, enabled skills passed to the prompt as `### <name>` blocks (`src/modules/reviews/run-executor.ts:187`).
+
 ## Open Questions
+
+- 2026-12-03 — `/runs/:id/events`, cancel and `/runs/:id/trace` never check the run's workspace; since M3.3 a trace carries full skill bodies. Fine for a single-user local tool — needs its own ticket before multi-tenant use (`src/modules/reviews/routes.ts:48`)

@@ -14,6 +14,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-02 — When building a partial PUT from a form, compare the raw field to the stored value and trim only fields the user touched; trimming before comparing sends untouched fields whose stored value has surrounding whitespace (e.g. markdown ending in `\n`) and bumps the skill version for nothing (`src/app/skills/_components/SkillsListView/_components/SkillDrawer/helpers.ts:17`)
 
+- 2026-12-03 — A mutation that sends a whole set built from queries (e.g. an agent's skill links) must not be reachable until every source query has data: `data ?? []` while loading makes the set look empty, and one click replaces it with a single item, wiping the rest. Render Skeleton/ErrorState until all queries succeed (`src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx:23`)
+
 ## Tool & Library Notes
 
 ## Recurring Errors & Fixes
@@ -28,5 +30,8 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-02
 - M3.1 Skills page: `/skills` card grid + preview Drawer, `N skills` on agent cards; live check caught `1 skills` and the `build`-vs-`dev` `.next` clash (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:12`).
 - M3.2 skill editor (`specs/M3-skill-editor.md`): `SkillDrawer` view/edit/create modes, Add Skill, delete with in-footer confirm; Codex caught the trim-before-compare spurious version (`src/app/skills/_components/SkillsListView/_components/SkillDrawer/SkillDrawer.tsx:17`).
+
+### 2026-12-03
+- M3.3 Skills tab in the agent editor (`../server/specs/M3-agent-skills.md`): ordered links with per-agent enable, multi-select Link, `≈ N tokens` per trace prompt block; Codex caught the load-race wipe (`src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx:23`).
 
 ## Open Questions
