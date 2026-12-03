@@ -271,4 +271,34 @@ d('skills API', () => {
     expect(agents.find((a: { id: string }) => a.id === bare.json().id).skill_count).toBe(0);
     await app.close();
   });
+
+  it('skill_count counts only skills that reach the prompt', async () => {
+    const app = await makeApp();
+    const on = await createSkill(app, 'count-on');
+    const offForAgent = await createSkill(app, 'count-off-agent');
+    const offGlobally = await createSkill(app, 'count-off-global');
+    await app.inject({ method: 'PUT', url: `/skills/${offGlobally.id}`, payload: { enabled: false } });
+    const agentId = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Partly', provider: 'openai', model: 'gpt-4o-mini', system_prompt: 'x' },
+      })
+    ).json().id as string;
+    await app.inject({
+      method: 'POST',
+      url: `/agents/${agentId}/skills`,
+      payload: {
+        skills: [
+          { skill_id: on.id, enabled: true },
+          { skill_id: offForAgent.id, enabled: false },
+          { skill_id: offGlobally.id, enabled: true },
+        ],
+      },
+    });
+
+    const agents = (await app.inject({ method: 'GET', url: '/agents' })).json();
+    expect(agents.find((a: { id: string }) => a.id === agentId).skill_count).toBe(1);
+    await app.close();
+  });
 });

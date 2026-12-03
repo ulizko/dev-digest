@@ -56,10 +56,14 @@ export class AgentsRepository {
     return this.db
       .select({ ...getTableColumns(t.agents), skillCount: count(t.skills.id) })
       .from(t.agents)
-      .leftJoin(t.agentSkills, eq(t.agentSkills.agentId, t.agents.id))
+      .leftJoin(t.agentSkills, and(eq(t.agentSkills.agentId, t.agents.id), eq(t.agentSkills.enabled, true)))
       .leftJoin(
         t.skills,
-        and(eq(t.skills.id, t.agentSkills.skillId), eq(t.skills.workspaceId, t.agents.workspaceId)),
+        and(
+          eq(t.skills.id, t.agentSkills.skillId),
+          eq(t.skills.workspaceId, t.agents.workspaceId),
+          eq(t.skills.enabled, true),
+        ),
       )
       .where(eq(t.agents.workspaceId, workspaceId))
       .groupBy(t.agents.id);
