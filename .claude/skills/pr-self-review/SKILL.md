@@ -18,7 +18,7 @@ git diff HEAD --stat                        # size per file (staged + unstaged)
 git diff HEAD -- <path>                     # hunks to review, per bucket
 ```
 
-Untracked files have no diff: read them whole. Nothing changed → report "nothing to review" and stop.
+Untracked files have no diff: read them whole. Nothing uncommitted → review the branch instead (`git diff main...HEAD`) and say so in the report; nothing there either → report "nothing to review" and stop.
 
 ## 2. Route paths to skills
 
@@ -41,7 +41,7 @@ Match each changed path to every row that applies. Load the listed skills (Skill
 - Review only added and changed lines. Code the diff did not touch is out of scope, even when it breaks a rule (the architecture skills list known legacy).
 - Check each hunk against the loaded skills' rules and review checklists and the package AGENTS.md "Do not touch".
 - Also ask what is missing: a new route without a test, a new port method without its mock, a new string without a `messages/en` key.
-- Diff spans client and server and is over ~400 changed lines → review each bucket in its own subagent, in parallel, with this table row and the diff for that bucket only.
+- Diff spans client and server and is over ~400 changed lines → review each bucket in its own subagent, in parallel, with this table row and the diff for that bucket only. Each subagent must return, besides its findings, one line per skill in its row: the skill name, its finding count, and one checklist item from that `SKILL.md`, quoted, that it checked against the diff.
 
 ## 4. Report
 
@@ -57,4 +57,15 @@ Use `[bug]` for a defect no skill rule covers (wrong port call, contract mismatc
 - `warning` — likely to cost later (missing test, wrong place, drift).
 - `nit` — naming or style.
 
-End with one verdict line: `READY` (no blockers) or `NOT READY — <n> blocker(s)`. Then stop and wait; do not start fixing.
+Then the **Skills applied** block — required, one line per skill the routing table selected, grouped by bucket:
+
+```
+Skills applied
+- server: onion-architecture (0) — checked "<checklist item quoted from its SKILL.md>"
+- server: drizzle-orm-patterns (1) — checked "<…>"
+- client: ui-architecture (2) — checked "<…>"
+```
+
+A selected skill nobody opened is written `<skill> NOT READ`. Zero findings with a quoted checklist item means "read, nothing found"; without the quote it means nothing.
+
+End with one verdict line: `READY` (no blockers, every selected skill read) or `NOT READY — <n> blocker(s)` (add `, <m> skill(s) not read` when any is). Then stop and wait; do not start fixing.
