@@ -1,0 +1,86 @@
+import type { FastifyBaseLogger } from 'fastify';
+import type { ConventionCandidate } from '@devdigest/shared';
+import type { Container } from '../../platform/container.js';
+import { readContainedFile } from '../../platform/contained-read.js';
+import { NotFoundError, ValidationError } from '../../platform/errors.js';
+import { RepoRepository, type RepoRow } from '../repos/repository.js';
+import { resolveFeatureModel } from '../settings/feature-models.js';
+import { CONFIG_FILES, SAMPLE_FILES } from './constants.js';
+import {
+  ExtractionResponse,
+  buildMessages,
+  truncateSample,
+  verifyCandidates,
+  type Sample,
+} from './helpers.js';
+import { ConventionsRepository, type ConventionRow } from './repository.js';
+
+function toCandidate(row: ConventionRow): ConventionCandidate {
+  const { evidencePath, evidenceSnippet, confidence } = row;
+  if (evidencePath === null || evidenceSnippet === null || confidence === null) {
+    throw new Error(`Convention ${row.id} has no evidence`);
+  }
+  return {
+    id: row.id,
+    rule: row.rule,
+    evidence_path: evidencePath,
+    evidence_snippet: evidenceSnippet,
+    confidence,
+    accepted: row.accepted,
+  };
+}
+
+export class ConventionsService {
+  private repo: ConventionsRepository;
+  private repos: RepoRepository;
+
+  constructor(private container: Container) {
+    this.repo = new ConventionsRepository(container.db);
+    this.repos = new RepoRepository(container.db);
+  }
+
+  private async requireRepo(workspaceId: string, repoId: string): Promise<RepoRow> {
+    const repo = await this.repos.getById(workspaceId, repoId);
+    if (!repo) throw new NotFoundError('Repository not found');
+    return repo;
+  }
+
+  async list(workspaceId: string, repoId: string): Promise<ConventionCandidate[]> {
+    await this.requireRepo(workspaceId, repoId);
+    return (await this.repo.list(repoId)).map(toCandidate);
+  }
+
+  async extract(workspaceId: string, repoId: string, log: FastifyBaseLogger): Promise<ConventionCandidate[]> {
+    const repo = await this.requireRepo(workspaceId, repoId);
+    if (!repo.clonePath) throw new ValidationError('Repository is not cloned yet');
+
+    const samples = await this.sample(repo.clonePath, repoId);
+    if (samples.length === 0) throw new ValidationError('Nothing to sample — index the repo first');
+
+    const { provider, model } = await resolveFeatureModel(this.container, workspaceId, 'conventions');
+    const llm = await this.container.llm(provider);
+    const { data } = await llm.completeStructured({
+      model,
+      schema: ExtractionResponse,
+      schemaName: 'ConventionExtraction',
+      messages: buildMessages(samples),
+      temperature: 0,
+    });
+
+    const { kept, dropped } = verifyCandidates(data.conventions, samples);
+    log.info({ repoId, kept: kept.length, dropped }, 'conventions: extracted');
+    await this.repo.replacePending(repoId, workspaceId, kept);
+    return this.list(workspaceId, repoId);
+  }
+
+  private async sample(clonePath: string, repoId: string): Promise<Sample[]> {
+    const ranked = await this.container.repoIntel.getConventionSamples(repoId, SAMPLE_FILES);
+    const paths = [...new Set<string>([...CONFIG_FILES, ...ranked])];
+    const samples: Sample[] = [];
+    for (const path of paths) {
+      const text = await readContainedFile(clonePath, path);
+      if (text !== null) samples.push({ path, text: truncateSample(text) });
+    }
+    return samples;
+  }
+}
