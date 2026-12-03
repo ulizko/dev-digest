@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import { Badge, Toggle } from "@devdigest/ui";
 import type { SkillListItem } from "@devdigest/shared";
 import { SKILL_TYPE_COLOR } from "../../../../../../lib/skill-type-color";
+import { isUnvetted } from "../../../../../../lib/skill-trust";
+import { VettingBadge } from "../VettingBadge";
 import { s } from "./styles";
 
 export function SkillCard({
@@ -32,6 +34,7 @@ export function SkillCard({
         <Badge mono color={typeColor.color} bg={typeColor.bg}>
           {t(`listItem.type.${skill.type}`)}
         </Badge>
+        {isUnvetted(skill) && <VettingBadge />}
         <span>{t("card.agentCount", { count: skill.agent_count })}</span>
       </div>
     </div>

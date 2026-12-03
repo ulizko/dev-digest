@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { AgentSkillLink, Skill, SkillListItem } from "@devdigest/shared";
+import type { AgentSkillLink, Skill, SkillImportPreview, SkillListItem } from "@devdigest/shared";
 
 export type SkillDraft = Pick<Skill, "name" | "description" | "type" | "body">;
 export type SkillPatch = Partial<SkillDraft> & { enabled?: boolean };
@@ -32,6 +32,21 @@ export function useUpdateSkill() {
   const invalidate = useInvalidateSkills();
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: SkillPatch }) => api.put<Skill>(`/skills/${id}`, patch),
+    onSuccess: invalidate,
+  });
+}
+
+export function usePreviewSkillImport() {
+  return useMutation({
+    mutationFn: (file: { filename: string; content_base64: string }) =>
+      api.post<SkillImportPreview>("/skills/import/preview", file),
+  });
+}
+
+export function useImportSkill() {
+  const invalidate = useInvalidateSkills();
+  return useMutation({
+    mutationFn: (draft: SkillDraft) => api.post<Skill>("/skills/import", draft),
     onSuccess: invalidate,
   });
 }

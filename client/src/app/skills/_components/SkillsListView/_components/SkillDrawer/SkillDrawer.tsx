@@ -7,6 +7,8 @@ import type { SkillListItem } from "@devdigest/shared";
 import { useCreateSkill, useDeleteSkill, useUpdateSkill, type SkillDraft } from "../../../../../../lib/hooks/skills";
 import { notify } from "../../../../../../lib/toast";
 import { SKILL_TYPE_COLOR } from "../../../../../../lib/skill-type-color";
+import { isUnvetted } from "../../../../../../lib/skill-trust";
+import { VettingBadge } from "../VettingBadge";
 import { SkillForm } from "./_components/SkillForm";
 import { EMPTY_DRAFT } from "./constants";
 import { changedFields, isComplete, trimDraft } from "./helpers";
@@ -150,6 +152,7 @@ function SkillPreview({ skill }: { skill: SkillListItem }) {
         </Badge>
         <span>{t(`listItem.source.${skill.source}`)}</span>
         <span>{t("preview.version", { version: skill.version })}</span>
+        {isUnvetted(skill) && <VettingBadge />}
       </div>
       <section>
         <div style={s.label}>{t("preview.descriptionLabel")}</div>

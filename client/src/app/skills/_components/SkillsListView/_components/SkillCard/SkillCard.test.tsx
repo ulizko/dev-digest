@@ -29,6 +29,23 @@ function renderCard(skill: SkillListItem, onOpen = vi.fn(), onToggle = vi.fn()) 
   return { onOpen, onToggle };
 }
 
+describe("SkillCard — needs vetting", () => {
+  it("flags an imported skill that is still disabled", () => {
+    renderCard({ ...SKILL, source: "imported_file", enabled: false });
+    expect(screen.getByText("needs vetting")).toHaveAttribute("title", "Untrusted source — vet before enabling");
+  });
+
+  it("drops the flag once the imported skill is enabled", () => {
+    renderCard({ ...SKILL, source: "imported_file", enabled: true });
+    expect(screen.queryByText("needs vetting")).not.toBeInTheDocument();
+  });
+
+  it("never flags a manual skill", () => {
+    renderCard({ ...SKILL, source: "manual", enabled: false });
+    expect(screen.queryByText("needs vetting")).not.toBeInTheDocument();
+  });
+});
+
 describe("SkillCard", () => {
   it("renders name, type, description and agent count", () => {
     renderCard(SKILL);
