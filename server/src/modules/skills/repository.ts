@@ -14,6 +14,7 @@ export interface InsertSkill {
   body: string;
   source: SkillSource;
   enabled?: boolean;
+  evidenceFiles?: string[];
 }
 
 export interface UpdateSkill {

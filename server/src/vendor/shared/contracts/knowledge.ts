@@ -164,6 +164,12 @@ export const ConventionCandidate = z.object({
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
 
+export const ConventionUpdate = z.object({
+  rule: z.string().trim().min(1).max(500).optional(),
+  accepted: z.boolean().optional(),
+});
+export type ConventionUpdate = z.infer<typeof ConventionUpdate>;
+
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a
 // custom baseURL) — used by the CI runner for cheap models (DeepSeek/GLM/MiniMax).

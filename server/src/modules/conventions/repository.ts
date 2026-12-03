@@ -16,6 +16,35 @@ export class ConventionsRepository {
       .orderBy(desc(t.conventions.accepted), desc(t.conventions.confidence));
   }
 
+  async update(
+    repoId: string,
+    id: string,
+    patch: { rule?: string; accepted?: boolean },
+  ): Promise<ConventionRow | undefined> {
+    const [row] = await this.db
+      .update(t.conventions)
+      .set(patch)
+      .where(and(eq(t.conventions.repoId, repoId), eq(t.conventions.id, id)))
+      .returning();
+    return row;
+  }
+
+  async remove(repoId: string, id: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(t.conventions)
+      .where(and(eq(t.conventions.repoId, repoId), eq(t.conventions.id, id)))
+      .returning({ id: t.conventions.id });
+    return rows.length > 0;
+  }
+
+  async acceptedPaths(repoId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ path: t.conventions.evidencePath })
+      .from(t.conventions)
+      .where(and(eq(t.conventions.repoId, repoId), eq(t.conventions.accepted, true)));
+    return rows.map((r) => r.path).filter((p): p is string => p !== null);
+  }
+
   /**
    * Drop the repo's pending candidates and insert `rows`, skipping any whose
    * rule matches an accepted one. The repo row lock serializes concurrent scans.

@@ -5,21 +5,14 @@ import { SkillType } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
-import { SKILL_LIMITS } from './constants.js';
+import { SkillBody, SkillDescription, SkillName } from './constants.js';
 import { SkillsService } from './service.js';
 
-// The name lands in the prompt as `### <name>`: one line, no control characters.
-const SkillName = z
-  .string()
-  .trim()
-  .min(1)
-  .max(SKILL_LIMITS.name)
-  .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u, 'Name must be a single line');
 const CreateSkillBody = z.object({
   name: SkillName,
-  description: z.string().trim().min(1).max(SKILL_LIMITS.description),
+  description: SkillDescription,
   type: SkillType,
-  body: z.string().min(1).max(SKILL_LIMITS.body),
+  body: SkillBody,
 });
 
 const ImportPreviewBody = z.object({

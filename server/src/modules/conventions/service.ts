@@ -1,10 +1,12 @@
 import type { FastifyBaseLogger } from 'fastify';
-import type { ConventionCandidate } from '@devdigest/shared';
+import type { ConventionCandidate, ConventionUpdate, Skill } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { readContainedFile } from '../../platform/contained-read.js';
 import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import { RepoRepository, type RepoRow } from '../repos/repository.js';
 import { resolveFeatureModel } from '../settings/feature-models.js';
+import { toSkillDto } from '../skills/helpers.js';
+import { SkillsRepository } from '../skills/repository.js';
 import { CONFIG_FILES, SAMPLE_FILES } from './constants.js';
 import {
   ExtractionResponse,
@@ -33,10 +35,12 @@ function toCandidate(row: ConventionRow): ConventionCandidate {
 export class ConventionsService {
   private repo: ConventionsRepository;
   private repos: RepoRepository;
+  private skills: SkillsRepository;
 
   constructor(private container: Container) {
     this.repo = new ConventionsRepository(container.db);
     this.repos = new RepoRepository(container.db);
+    this.skills = new SkillsRepository(container.db);
   }
 
   private async requireRepo(workspaceId: string, repoId: string): Promise<RepoRow> {
@@ -48,6 +52,37 @@ export class ConventionsService {
   async list(workspaceId: string, repoId: string): Promise<ConventionCandidate[]> {
     await this.requireRepo(workspaceId, repoId);
     return (await this.repo.list(repoId)).map(toCandidate);
+  }
+
+  async update(workspaceId: string, repoId: string, id: string, patch: ConventionUpdate): Promise<ConventionCandidate> {
+    await this.requireRepo(workspaceId, repoId);
+    const row = await this.repo.update(repoId, id, patch);
+    if (!row) throw new NotFoundError('Convention not found');
+    return toCandidate(row);
+  }
+
+  async reject(workspaceId: string, repoId: string, id: string): Promise<void> {
+    await this.requireRepo(workspaceId, repoId);
+    if (!(await this.repo.remove(repoId, id))) throw new NotFoundError('Convention not found');
+  }
+
+  async createSkill(
+    workspaceId: string,
+    repoId: string,
+    input: { name: string; description: string; body: string },
+  ): Promise<Skill> {
+    await this.requireRepo(workspaceId, repoId);
+    const evidenceFiles = await this.repo.acceptedPaths(repoId);
+    if (evidenceFiles.length === 0) throw new ValidationError('Accept at least one convention first');
+    const row = await this.skills.insert({
+      workspaceId,
+      ...input,
+      type: 'convention',
+      source: 'extracted',
+      enabled: true,
+      evidenceFiles,
+    });
+    return toSkillDto(row);
   }
 
   async extract(workspaceId: string, repoId: string, log: FastifyBaseLogger): Promise<ConventionCandidate[]> {

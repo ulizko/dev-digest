@@ -152,6 +152,70 @@ d('conventions API', () => {
     expect(res.json().error.message).toBe('Nothing to sample — index the repo first');
   });
 
+  async function extractOne() {
+    const { app } = makeApp([grounded('Use async/await')]);
+    const a = await app;
+    const [c] = (await a.inject({ method: 'POST', url: `/repos/${repoId}/conventions/extract` })).json() as Candidate[];
+    return { app: a, id: c!.id, url: `/repos/${repoId}/conventions/${c!.id}` };
+  }
+
+  it('edits the rule and toggles accepted', async () => {
+    const { app, url } = await extractOne();
+    const edited = await app.inject({ method: 'PATCH', url, payload: { rule: '  New rule ' } });
+    expect(edited.statusCode).toBe(200);
+    expect(edited.json()).toMatchObject({ rule: 'New rule', accepted: false });
+    const accepted = await app.inject({ method: 'PATCH', url, payload: { accepted: true } });
+    expect(accepted.json()).toMatchObject({ rule: 'New rule', accepted: true });
+  });
+
+  it.each([
+    ['a blank rule', { rule: '   ' }],
+    ['a rule over 500 characters', { rule: 'r'.repeat(501) }],
+    ['no fields', {}],
+  ])('rejects a patch with %s', async (_name, payload) => {
+    const { app, url } = await extractOne();
+    expect((await app.inject({ method: 'PATCH', url, payload })).statusCode).toBe(422);
+  });
+
+  it("returns 404 for a candidate of another repo", async () => {
+    const { app, id } = await extractOne();
+    const other = await addRepo(`other-${Math.random()}`, { clonePath: clone });
+    const url = `/repos/${other}/conventions/${id}`;
+    expect((await app.inject({ method: 'PATCH', url, payload: { accepted: true } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(404);
+  });
+
+  it('rejects a candidate by deleting it', async () => {
+    const { app, id, url } = await extractOne();
+    expect((await app.inject({ method: 'DELETE', url })).json()).toEqual({ deleted: id });
+    expect((await app.inject({ method: 'GET', url: `/repos/${repoId}/conventions` })).json()).toEqual([]);
+  });
+
+  it('saves accepted conventions as an extracted convention skill', async () => {
+    const { app, url } = await extractOne();
+    const skillUrl = `/repos/${repoId}/conventions/skill`;
+    const payload = { name: 'repo-conventions', description: 'Conventions of acme/payments-api.', body: '- Use async/await' };
+
+    const none = await app.inject({ method: 'POST', url: skillUrl, payload });
+    expect(none.statusCode).toBe(422);
+    expect(none.json().error.message).toBe('Accept at least one convention first');
+
+    await app.inject({ method: 'PATCH', url, payload: { accepted: true } });
+    const res = await app.inject({ method: 'POST', url: skillUrl, payload });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({
+      ...payload,
+      type: 'convention',
+      source: 'extracted',
+      enabled: true,
+      version: 1,
+      evidence_files: ['src/a.ts'],
+    });
+
+    const badName = await app.inject({ method: 'POST', url: skillUrl, payload: { ...payload, name: 'a\n## x' } });
+    expect(badName.statusCode).toBe(422);
+  });
+
   it("returns 404 for another workspace's repo", async () => {
     const [ws] = await pg.handle.db.insert(t.workspaces).values({ name: `other-${Math.random()}` }).returning();
     const id = await addRepo('foreign', { clonePath: clone, workspaceId: ws!.id });
