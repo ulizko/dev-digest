@@ -47,4 +47,8 @@ describe("changedFields", () => {
   it("returns only the changed field, trimmed", () => {
     expect(changedFields(draft, { ...draft, body: " new " })).toEqual({ body: "new" });
   });
+
+  it("includes a changed type", () => {
+    expect(changedFields(draft, { ...draft, type: "security" })).toEqual({ type: "security" });
+  });
 });
