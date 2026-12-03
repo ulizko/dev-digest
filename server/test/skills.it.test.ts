@@ -119,6 +119,35 @@ d('skills API', () => {
     await app.close();
   });
 
+  it('import preview parses the file and writes nothing', async () => {
+    const app = await makeApp();
+    const before = (await pg.handle.db.select().from(t.skills)).length;
+    const file = '---\nname: edge-cases\ndescription: Use when a diff adds a branch.\n---\nCheck empty lists.';
+    const res = await app.inject({
+      method: 'POST',
+      url: '/skills/import/preview',
+      payload: { filename: 'edge.md', content_base64: Buffer.from(file).toString('base64') },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      name: 'edge-cases',
+      description: 'Use when a diff adds a branch.',
+      type: 'custom',
+      body: 'Check empty lists.',
+      ignored: [],
+    });
+    expect((await pg.handle.db.select().from(t.skills)).length).toBe(before);
+
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/skills/import/preview',
+      payload: { filename: 'x.txt', content_base64: Buffer.from('x').toString('base64') },
+    });
+    expect(bad.statusCode).toBe(422);
+    expect(bad.json().error.message).toMatch(/\.md and \.zip/);
+    await app.close();
+  });
+
   it('import saves a disabled imported_file skill', async () => {
     const app = await makeApp();
     const res = await app.inject({

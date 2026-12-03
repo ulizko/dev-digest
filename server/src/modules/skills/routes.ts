@@ -16,7 +16,12 @@ const CreateSkillBody = z.object({
   body: z.string().min(1).max(50_000),
 });
 
-const UpdateSkillBody = CreateSkillBody.partial()
+const ImportPreviewBody = z.object({
+  filename: z.string().min(1).max(255),
+  content_base64: z.string().min(1),
+});
+
+const UpdateSkillBody =CreateSkillBody.partial()
   .extend({ enabled: z.boolean().optional() })
   .refine((b) => Object.keys(b).length > 0, { message: 'Provide at least one field to update' });
 
@@ -40,6 +45,11 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
     const { workspaceId } = await getContext(app.container, req);
     const skill = await service.create(workspaceId, req.body);
     return reply.code(201).send(skill);
+  });
+
+  app.post('/skills/import/preview', { schema: { body: ImportPreviewBody } }, async (req) => {
+    await getContext(app.container, req);
+    return service.previewImport(req.body.filename, req.body.content_base64);
   });
 
   app.post('/skills/import', { schema: { body: CreateSkillBody } }, async (req, reply) => {

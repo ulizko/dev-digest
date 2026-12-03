@@ -1,5 +1,6 @@
 import type { Container } from '../../platform/container.js';
-import type { Skill, SkillListItem, SkillType } from '@devdigest/shared';
+import type { Skill, SkillImportPreview, SkillListItem, SkillType } from '@devdigest/shared';
+import { parseSkillFile } from './import.js';
 import { SkillsRepository, type UpdateSkill } from './repository.js';
 import { toSkillDto, toSkillListItem } from './helpers.js';
 
@@ -28,6 +29,10 @@ export class SkillsService {
 
   async create(workspaceId: string, input: CreateSkillInput): Promise<Skill> {
     return toSkillDto(await this.repo.insert({ workspaceId, ...input, source: 'manual' }));
+  }
+
+  previewImport(filename: string, contentBase64: string): SkillImportPreview {
+    return parseSkillFile(filename, Buffer.from(contentBase64, 'base64'));
   }
 
   /** Imported skills are someone else's instructions: saved disabled until vetted. */
