@@ -18,6 +18,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-03 — A full-set replace (delete all rows + insert) is not safe in a bare transaction: two concurrent saves both delete, then both insert and collide on the PK; lock the parent row first (`SELECT … FOR UPDATE` on `agents`) so the saves serialize (`src/modules/agents/repository.ts:235`)
 
+- 2026-12-03 — When a link table gains a flag (`agent_skills.enabled`), every count derived from those links must apply it too; the agent card kept showing "4 skills" with `0 of 4 enabled` until `skill_count` filtered on the link and skill `enabled` (`src/modules/agents/repository.ts:59`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
@@ -50,6 +52,7 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-03
 - M3.3 agent skills (`specs/M3-agent-skills.md`): `agent_skills.enabled`, workspace-checked full-set `POST /agents/:id/skills`, enabled skills passed to the prompt as `### <name>` blocks (`src/modules/reviews/run-executor.ts:187`).
 - M3.4 skill import (`specs/M3-skill-import.md`): `.md`/`.zip` preview without writes, own zip reader on `zlib`, imports saved disabled as `imported_file`, shared name/description/body limits (`src/modules/skills/import.ts:56`).
+- M3.5 Test Quality Reviewer + 4 skills (3 created, 1 imported) and the skills-on/off control experiment on ulizko/dev-digest#2 (`../docs/experiments/m3-5-test-quality-skills.md`); `skill_count` now counts only skills that reach the prompt (`src/modules/agents/repository.ts:59`).
 
 ## Open Questions
 

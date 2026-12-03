@@ -8,6 +8,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-02 — Don't run `pnpm build` while `pnpm dev` is up: both write `.next/`, and the dev server then serves an empty page (bare container + alert in the a11y tree). Stop dev first, or after the build `rm -rf .next` and restart dev (`package.json:7`)
 
+- 2026-12-03 — An absolutely positioned popover inside the agent editor was clipped: the wrapper had `flex: 1` but was not a flex container, so the editor body (`overflow: auto`) shrank to its content and cut everything past it. Before adding a popover inside a scroll pane, check the pane actually stretches (`src/app/agents/[id]/page.tsx:118`)
+
 ## Codebase Patterns
 
 - 2026-12-03 — `SkillDrawer` seeds its draft in a `useState` initializer, so when an async result (an import preview) switches an already-open drawer to another mode the form keeps stale values; key the drawer by mode family (`key={mode === "import" ? "import" : "skill"}`) so it remounts (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:44`)
@@ -36,5 +38,6 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-03
 - M3.3 Skills tab in the agent editor (`../server/specs/M3-agent-skills.md`): ordered links with per-agent enable, multi-select Link, `≈ N tokens` per trace prompt block; Codex caught the load-race wipe (`src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx:23`).
 - M3.4 skill import (`../server/specs/M3-skill-import.md`): Add Skill menu, `.md`/`.zip` preview in the drawer, "needs vetting" badge; dropped unused template copy that promised "untrusted data" wrapping (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:26`).
+- M3.5 (`../docs/experiments/m3-5-test-quality-skills.md`): using the UI for the lab surfaced two bugs tests could not — the clipped Link skill panel and a skill count that ignored per-agent enable (`src/app/agents/[id]/page.tsx:118`).
 
 ## Open Questions
