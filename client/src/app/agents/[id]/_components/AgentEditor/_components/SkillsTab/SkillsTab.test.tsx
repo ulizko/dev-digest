@@ -6,11 +6,22 @@ import agentMessages from "../../../../../../../../messages/en/agents.json";
 import skillMessages from "../../../../../../../../messages/en/skills.json";
 
 const mutate = vi.fn();
-const state = { links: [] as AgentSkillLink[], skills: [] as SkillListItem[], isPending: false };
+const refetchLinks = vi.fn();
+const state = {
+  links: [] as AgentSkillLink[] | undefined,
+  skills: [] as SkillListItem[] | undefined,
+  linksError: false,
+  isPending: false,
+};
 
 vi.mock("../../../../../../../lib/hooks/skills", () => ({
-  useSkills: () => ({ data: state.skills }),
-  useAgentSkillLinks: () => ({ data: state.links }),
+  useSkills: () => ({ data: state.skills, isLoading: state.skills === undefined, isError: false, refetch: vi.fn() }),
+  useAgentSkillLinks: () => ({
+    data: state.links,
+    isLoading: state.links === undefined && !state.linksError,
+    isError: state.linksError,
+    refetch: refetchLinks,
+  }),
   useSetAgentSkills: () => ({ mutate, isPending: state.isPending }),
 }));
 
@@ -48,7 +59,9 @@ const button = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
   mutate.mockReset();
+  refetchLinks.mockReset();
   state.isPending = false;
+  state.linksError = false;
   state.skills = [skill("a"), skill("b"), skill("c", false), skill("d")];
   state.links = [link("a", 0), link("b", 1, false), link("c", 2)];
 });
@@ -62,7 +75,9 @@ describe("SkillsTab", () => {
 
   it("marks a globally disabled skill", () => {
     renderTab();
-    expect(screen.getByText("skill-c").closest("li")).toHaveTextContent("disabled globally");
+    expect(screen.getByText("skill-c").closest("li")).toHaveTextContent(
+      "disabled globally — won't run until enabled on the Skills page",
+    );
   });
 
   it("unchecking sends the whole set in the same order", () => {
@@ -112,6 +127,29 @@ describe("SkillsTab", () => {
       expect(el).toBeDisabled();
     }
     expect(button("Link skill")).toBeDisabled();
+  });
+
+  it("offers no edits while the links are still loading", () => {
+    state.links = undefined;
+    renderTab();
+    expect(screen.queryByRole("button", { name: "Link skill" })).not.toBeInTheDocument();
+    expect(screen.queryByText("No skills linked yet.")).not.toBeInTheDocument();
+  });
+
+  it("offers no edits while the skills are still loading", () => {
+    state.skills = undefined;
+    renderTab();
+    expect(screen.queryByRole("button", { name: "Link skill" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("shows an error with retry instead of edits when the links fail to load", () => {
+    state.links = undefined;
+    state.linksError = true;
+    renderTab();
+    expect(screen.queryByRole("button", { name: "Link skill" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(refetchLinks).toHaveBeenCalled();
   });
 
   it("shows an empty hint when nothing is linked", () => {

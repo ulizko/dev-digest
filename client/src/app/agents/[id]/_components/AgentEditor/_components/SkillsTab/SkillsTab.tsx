@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Button, Dropdown } from "@devdigest/ui";
+import { Button, Dropdown, ErrorState, Skeleton } from "@devdigest/ui";
+import type { AgentSkillLink, SkillListItem } from "@devdigest/shared";
 import { useAgentSkillLinks, useSetAgentSkills, useSkills, type SkillLinkInput } from "../../../../../../../lib/hooks/skills";
 import { SkillLinkRow } from "./_components/SkillLinkRow";
 import { appendLink, moveLink, removeLink, toggleLink } from "./helpers";
@@ -9,8 +10,29 @@ import { s } from "./styles";
 
 export function SkillsTab({ agentId }: { agentId: string }) {
   const t = useTranslations("agents");
-  const { data: skills = [] } = useSkills();
-  const { data: links = [] } = useAgentSkillLinks(agentId);
+  const skillsQuery = useSkills();
+  const linksQuery = useAgentSkillLinks(agentId);
+  if (skillsQuery.isError || linksQuery.isError) {
+    const retry = () => {
+      skillsQuery.refetch();
+      linksQuery.refetch();
+    };
+    return <ErrorState body={t("skills.loadError")} onRetry={retry} />;
+  }
+  if (!skillsQuery.data || !linksQuery.data) return <Skeleton height={160} />;
+  return <LoadedSkillsTab agentId={agentId} skills={skillsQuery.data} links={linksQuery.data} />;
+}
+
+function LoadedSkillsTab({
+  agentId,
+  skills,
+  links,
+}: {
+  agentId: string;
+  skills: SkillListItem[];
+  links: AgentSkillLink[];
+}) {
+  const t = useTranslations("agents");
   const save = useSetAgentSkills();
   const busy = save.isPending;
 
