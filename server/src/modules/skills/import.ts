@@ -32,7 +32,9 @@ function parseMarkdown(
   }
   const body = (fm ? text.slice(fm[0].length) : text).trim();
   if (!body) throw new ValidationError('The skill body is empty');
-  if (body.length > SKILL_LIMITS.body) throw new ValidationError('The skill body is longer than 50 000 characters');
+  if (body.length > SKILL_LIMITS.body) {
+    throw new ValidationError(`The skill body is longer than ${SKILL_LIMITS.body.toLocaleString('en')} characters`);
+  }
   const heading = /^#[ \t]+(.+)$/m.exec(body)?.[1]?.trim();
   return {
     name: fields.name || fallbackName(heading),

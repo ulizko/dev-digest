@@ -11,12 +11,13 @@ import { SkillsService } from './service.js';
 // The name lands in the prompt as `### <name>`: one line, no control characters.
 const SkillName = z
   .string()
+  .trim()
   .min(1)
   .max(SKILL_LIMITS.name)
   .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u, 'Name must be a single line');
 const CreateSkillBody = z.object({
   name: SkillName,
-  description: z.string().min(1).max(SKILL_LIMITS.description),
+  description: z.string().trim().min(1).max(SKILL_LIMITS.description),
   type: SkillType,
   body: z.string().min(1).max(SKILL_LIMITS.body),
 });

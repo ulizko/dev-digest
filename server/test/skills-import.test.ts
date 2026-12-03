@@ -51,7 +51,7 @@ describe('parseSkillFile — markdown', () => {
   });
 
   it('rejects a body over 50 000 characters', () => {
-    expect(() => parseSkillFile('x.md', md('b'.repeat(50_001)))).toThrow(/50 000/);
+    expect(() => parseSkillFile('x.md', md('b'.repeat(50_001)))).toThrow(/50,000/);
   });
 
   it('rejects other extensions and files over 512 KB', () => {

@@ -68,6 +68,19 @@ describe('extractEntry', () => {
     expect(() => extractEntry(zip, entry!, 100 * KB)).toThrow(/larger than/i);
   });
 
+  it('rejects an entry whose offset does not point at a local header', () => {
+    const zip = makeZip([{ path: 'SKILL.md', data: '# Rule' }]);
+    const [entry] = listZipEntries(zip);
+    zip.writeUInt32LE(0, 0);
+    expect(() => extractEntry(zip, entry!, 100 * KB)).toThrow(/damaged/);
+  });
+
+  it('rejects an entry whose data is cut short', () => {
+    const zip = makeZip([{ path: 'SKILL.md', data: '# Rule' }]);
+    const [entry] = listZipEntries(zip);
+    expect(() => extractEntry(zip, { ...entry!, compressedSize: zip.length }, 100 * KB)).toThrow(/damaged/);
+  });
+
   it('rejects a CRC mismatch', () => {
     const zip = makeZip([{ path: 'SKILL.md', data: '# Rule', crc: 1234 }]);
     const [entry] = listZipEntries(zip);
