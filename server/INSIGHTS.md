@@ -20,6 +20,12 @@ Append-only — written via the engineering-insights skill.
 
 ## Tool & Library Notes
 
+- 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
+
+- 2026-12-03 — `\p{Cc}` does not cover U+2028/U+2029 (they are `Zl`/`Zp`); a "single line" check for text that lands in a prompt needs `[^\p{Cc}\p{Zl}\p{Zp}]` (`src/modules/skills/routes.ts:15`)
+
+- 2026-12-03 — `vi.spyOn` on an ESM module export does not reliably intercept calls from other modules; prove "X is never called" through an observable side effect instead (e.g. give the skipped zip entry a broken CRC so extracting it would throw) (`test/skills-import.test.ts:49`)
+
 - 2026-12-02 — Route-schema (zod) validation failures return 422, not 400 — the app's error handler maps them (`src/app.ts:133`); assert 422 in it-tests
 
 - 2026-11-20 — Drizzle `sum()` returns `string | null` (Postgres numeric), not a number — convert with `Number()` before putting it in a `z.number()` contract, and assert `typeof === 'number'` in the it-test (`src/modules/pulls/routes.ts:140`)
@@ -43,6 +49,7 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-12-03
 - M3.3 agent skills (`specs/M3-agent-skills.md`): `agent_skills.enabled`, workspace-checked full-set `POST /agents/:id/skills`, enabled skills passed to the prompt as `### <name>` blocks (`src/modules/reviews/run-executor.ts:187`).
+- M3.4 skill import (`specs/M3-skill-import.md`): `.md`/`.zip` preview without writes, own zip reader on `zlib`, imports saved disabled as `imported_file`, shared name/description/body limits (`src/modules/skills/import.ts:56`).
 
 ## Open Questions
 

@@ -10,6 +10,8 @@ Append-only — written via the engineering-insights skill.
 
 ## Codebase Patterns
 
+- 2026-12-03 — `SkillDrawer` seeds its draft in a `useState` initializer, so when an async result (an import preview) switches an already-open drawer to another mode the form keeps stale values; key the drawer by mode family (`key={mode === "import" ? "import" : "skill"}`) so it remounts (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:44`)
+
 - 2026-12-02 — `FormField`'s `<label>` is not tied to its input (no `htmlFor`), so fields have no accessible name and `getByRole("textbox", { name })` finds nothing; name each control itself — `aria-label` on `TextInput`, the `label` prop on `Textarea`/`SelectInput`/`Toggle` (`src/vendor/ui/kit/FormField.tsx:19`, `src/app/skills/_components/SkillsListView/_components/SkillDrawer/_components/SkillForm/SkillForm.tsx:29`)
 
 - 2026-12-02 — When building a partial PUT from a form, compare the raw field to the stored value and trim only fields the user touched; trimming before comparing sends untouched fields whose stored value has surrounding whitespace (e.g. markdown ending in `\n`) and bumps the skill version for nothing (`src/app/skills/_components/SkillsListView/_components/SkillDrawer/helpers.ts:17`)
@@ -33,5 +35,6 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-12-03
 - M3.3 Skills tab in the agent editor (`../server/specs/M3-agent-skills.md`): ordered links with per-agent enable, multi-select Link, `≈ N tokens` per trace prompt block; Codex caught the load-race wipe (`src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx:23`).
+- M3.4 skill import (`../server/specs/M3-skill-import.md`): Add Skill menu, `.md`/`.zip` preview in the drawer, "needs vetting" badge; dropped unused template copy that promised "untrusted data" wrapping (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:26`).
 
 ## Open Questions
