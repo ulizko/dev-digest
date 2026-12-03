@@ -13,6 +13,7 @@ export interface InsertSkill {
   type: SkillType;
   body: string;
   source: SkillSource;
+  enabled?: boolean;
 }
 
 export interface UpdateSkill {

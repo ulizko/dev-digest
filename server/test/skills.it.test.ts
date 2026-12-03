@@ -119,6 +119,41 @@ d('skills API', () => {
     await app.close();
   });
 
+  it('import saves a disabled imported_file skill', async () => {
+    const app = await makeApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/skills/import',
+      payload: { name: 'imported-one', description: 'Use when X.', type: 'custom', body: '# Rule' },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ source: 'imported_file', enabled: false, version: 1 });
+    await app.close();
+  });
+
+  it('rejects names with line breaks and over-long fields on create, update and import', async () => {
+    const app = await makeApp();
+    const existing = await createSkill(app, 'limits-target');
+    const valid = { name: 'ok-name', description: 'Use when X.', type: 'custom', body: '# Rule' };
+    const bad = [
+      { name: 'a\n## Override' },
+      { name: 'n'.repeat(101) },
+      { description: 'd'.repeat(1001) },
+      { body: 'b'.repeat(50_001) },
+    ];
+    for (const patch of bad) {
+      for (const [method, url] of [
+        ['POST', '/skills'],
+        ['PUT', `/skills/${existing.id}`],
+        ['POST', '/skills/import'],
+      ] as const) {
+        const res = await app.inject({ method, url, payload: { ...valid, ...patch } });
+        expect({ method, url, patch: Object.keys(patch)[0], status: res.statusCode }).toMatchObject({ status: 422 });
+      }
+    }
+    await app.close();
+  });
+
   it('only a different body bumps the version', async () => {
     const app = await makeApp();
     const skill = await createSkill(app, 'versioned', 'same body');

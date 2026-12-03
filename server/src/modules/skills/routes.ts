@@ -7,11 +7,13 @@ import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { SkillsService } from './service.js';
 
+// The name lands in the prompt as `### <name>`: one line, no control characters.
+const SkillName = z.string().min(1).max(100).regex(/^\P{Cc}+$/u, 'Name must be a single line');
 const CreateSkillBody = z.object({
-  name: z.string().min(1),
-  description: z.string().min(1),
+  name: SkillName,
+  description: z.string().min(1).max(1000),
   type: SkillType,
-  body: z.string().min(1),
+  body: z.string().min(1).max(50_000),
 });
 
 const UpdateSkillBody = CreateSkillBody.partial()
@@ -37,6 +39,12 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
   app.post('/skills', { schema: { body: CreateSkillBody } }, async (req, reply) => {
     const { workspaceId } = await getContext(app.container, req);
     const skill = await service.create(workspaceId, req.body);
+    return reply.code(201).send(skill);
+  });
+
+  app.post('/skills/import', { schema: { body: CreateSkillBody } }, async (req, reply) => {
+    const { workspaceId } = await getContext(app.container, req);
+    const skill = await service.importSkill(workspaceId, req.body);
     return reply.code(201).send(skill);
   });
 

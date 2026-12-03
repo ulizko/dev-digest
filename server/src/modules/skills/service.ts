@@ -30,6 +30,13 @@ export class SkillsService {
     return toSkillDto(await this.repo.insert({ workspaceId, ...input, source: 'manual' }));
   }
 
+  /** Imported skills are someone else's instructions: saved disabled until vetted. */
+  async importSkill(workspaceId: string, input: CreateSkillInput): Promise<Skill> {
+    return toSkillDto(
+      await this.repo.insert({ workspaceId, ...input, source: 'imported_file', enabled: false }),
+    );
+  }
+
   async update(workspaceId: string, id: string, patch: UpdateSkill): Promise<Skill | undefined> {
     const row = await this.repo.update(workspaceId, id, patch);
     return row && toSkillDto(row);
