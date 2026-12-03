@@ -91,7 +91,15 @@
     "title": "Skills",
     "enabledCount": "{linked} of {total} enabled",
     "filterPlaceholder": "Filter skills…",
-    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Toggle to attach."
+    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt.",
+    "link": "Link skill",
+    "allLinked": "All skills are linked",
+    "empty": "No skills linked yet.",
+    "disabledGlobally": "disabled globally",
+    "enableFor": "Enable {name} for this agent",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "unlink": "Unlink {name}"
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
