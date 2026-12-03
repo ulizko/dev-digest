@@ -1,20 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-
-const style = {
-  fontSize: 11,
-  fontWeight: 600,
-  padding: "2px 7px",
-  borderRadius: 5,
-  color: "var(--warn)",
-  background: "var(--warn-bg)",
-} as const;
+import { s } from "./styles";
 
 export function VettingBadge() {
   const t = useTranslations("skills");
   return (
-    <span title={t("listItem.vettingTitle")} style={style}>
+    <span title={t("listItem.vettingTitle")} style={s.badge}>
       {t("listItem.needsVetting")}
     </span>
   );

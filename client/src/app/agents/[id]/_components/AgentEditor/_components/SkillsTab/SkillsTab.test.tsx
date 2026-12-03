@@ -140,6 +140,25 @@ describe("SkillsTab", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("names the panel, returns focus on Escape and forgets an unsent pick", () => {
+    renderTab();
+    const trigger = button("Link skill");
+    fireEvent.click(trigger);
+    expect(screen.getByRole("dialog", { name: "Link skill" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "skill-d" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole("checkbox", { name: "skill-d" })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("closes the panel on a click outside", () => {
+    renderTab();
+    fireEvent.click(button("Link skill"));
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("unpicking a skill leaves it out", () => {
     renderTab();
     fireEvent.click(button("Link skill"));

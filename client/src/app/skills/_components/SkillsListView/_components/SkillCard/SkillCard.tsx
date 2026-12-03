@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Badge, Toggle } from "@devdigest/ui";
 import type { SkillListItem } from "@devdigest/shared";
 import { SKILL_TYPE_COLOR } from "../../../../../../lib/skill-type-color";
-import { isUnvetted } from "../../../../../../lib/skill-trust";
+import { isUnvetted } from "../../helpers";
 import { VettingBadge } from "../VettingBadge";
 import { s } from "./styles";
 

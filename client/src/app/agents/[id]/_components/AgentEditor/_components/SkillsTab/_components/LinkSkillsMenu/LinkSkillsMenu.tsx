@@ -20,18 +20,25 @@ export function LinkSkillsMenu({
   const [picked, setPicked] = React.useState<string[]>([]);
   const ref = React.useRef<HTMLDivElement>(null);
 
+  const close = () => {
+    setOpen(false);
+    setPicked([]);
+  };
+
   React.useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    const outside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      close();
+      ref.current?.querySelector("button")?.focus();
     };
-    document.addEventListener("mousedown", close);
+    document.addEventListener("mousedown", outside);
     document.addEventListener("keydown", escape);
     return () => {
-      document.removeEventListener("mousedown", close);
+      document.removeEventListener("mousedown", outside);
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
@@ -40,8 +47,7 @@ export function LinkSkillsMenu({
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const link = () => {
     onLink(picked);
-    setPicked([]);
-    setOpen(false);
+    close();
   };
 
   return (
@@ -53,12 +59,12 @@ export function LinkSkillsMenu({
         disabled={disabled}
         aria-haspopup="true"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         {t("skills.link")}
       </Button>
       {open && (
-        <div style={s.panel}>
+        <div role="dialog" aria-label={t("skills.link")} style={s.panel}>
           {skills.length === 0 ? (
             <p style={s.none}>{t("skills.allLinked")}</p>
           ) : (

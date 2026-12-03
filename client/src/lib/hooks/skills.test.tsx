@@ -8,6 +8,7 @@ vi.mock("../api", () => ({
 }));
 
 import { useDeleteSkill, useUpdateSkill } from "./skills";
+import { useDeleteAgent } from "./agents";
 
 function setup<T>(hook: () => T) {
   const qc = new QueryClient();
@@ -23,6 +24,12 @@ describe("skill mutations refresh everything that shows skills", () => {
     const { result, keys } = setup(useUpdateSkill);
     await result.current.mutateAsync({ id: "s1", patch: { enabled: false } });
     expect(keys()).toEqual(expect.arrayContaining([["skills"], ["agents"], ["agent-skills"]]));
+  });
+
+  it("deleting an agent refreshes skill agent counts", async () => {
+    const { result, keys } = setup(useDeleteAgent);
+    await result.current.mutateAsync("a1");
+    expect(keys()).toEqual(expect.arrayContaining([["agents"], ["skills"]]));
   });
 
   it("deleting a skill refreshes the same queries", async () => {

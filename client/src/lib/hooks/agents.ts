@@ -75,6 +75,8 @@ export function useDeleteAgent() {
     mutationFn: (id: string) => api.del<{ ok: boolean }>(`/agents/${id}`),
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: ["agents"] });
+      // Deleting an agent drops its skill links, so skill cards' agent counts change.
+      qc.invalidateQueries({ queryKey: ["skills"] });
       qc.removeQueries({ queryKey: ["agent", id] });
     },
   });

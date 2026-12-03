@@ -25,6 +25,7 @@ const readFailure = { fail: false };
 vi.mock("./helpers", async (importActual) => {
   const actual = await importActual<typeof import("./helpers")>();
   return {
+    ...actual,
     readAsBase64: (file: File) => (readFailure.fail ? Promise.reject(new Error("read failed")) : actual.readAsBase64(file)),
   };
 });
@@ -233,7 +234,7 @@ describe("SkillsListView", () => {
   it("previews an imported file with an honest notice and the skipped files", async () => {
     const name = await importPreview();
     expect(previewMutate).toHaveBeenCalledWith(
-      { filename: "skill.zip", content_base64: expect.any(String) },
+      { filename: "skill.zip", content_base64: btoa("---\nname: x\n---\nbody") },
       expect.anything(),
     );
     expect(name).toHaveValue("uncovered-branches");
