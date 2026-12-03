@@ -20,7 +20,11 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-03 — A mutation that sends a whole set built from queries (e.g. an agent's skill links) must not be reachable until every source query has data: `data ?? []` while loading makes the set look empty, and one click replaces it with a single item, wiping the rest. Render Skeleton/ErrorState until all queries succeed (`src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx:23`)
 
+- 2026-12-03 — Every failed mutation already gets a toast with the server's message from the global `MutationCache.onError`, so don't add a per-call `onError` just to notify; a review agent on PR #3 called a missing `onError` on the import preview a bug, and it was a false positive. Add a per-call `onError` only for local UI state (`src/lib/providers.tsx:41`)
+
 ## Tool & Library Notes
+
+- 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)
 
 ## Recurring Errors & Fixes
 
@@ -39,5 +43,6 @@ Append-only — written via the engineering-insights skill.
 - M3.3 Skills tab in the agent editor (`../server/specs/M3-agent-skills.md`): ordered links with per-agent enable, multi-select Link, `≈ N tokens` per trace prompt block; Codex caught the load-race wipe (`src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx:23`).
 - M3.4 skill import (`../server/specs/M3-skill-import.md`): Add Skill menu, `.md`/`.zip` preview in the drawer, "needs vetting" badge; dropped unused template copy that promised "untrusted data" wrapping (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:26`).
 - M3.5 (`../docs/experiments/m3-5-test-quality-skills.md`): using the UI for the lab surfaced two bugs tests could not — the clipped Link skill panel and a skill count that ignored per-agent enable (`src/app/agents/[id]/page.tsx:118`).
+- Agent runs on PR #3: 1 of 6 findings was real (an untested `type` branch, now covered); the rest missed the global mutation toast, the FK cascade and TanStack's awaited `onSuccess` (`src/app/skills/_components/SkillsListView/_components/SkillDrawer/helpers.test.ts:51`).
 
 ## Open Questions
