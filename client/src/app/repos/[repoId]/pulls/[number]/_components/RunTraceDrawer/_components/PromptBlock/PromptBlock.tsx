@@ -35,6 +35,9 @@ export function PromptBlock({ label, text, color }: { label: string; text: strin
       <div onClick={() => setOpen((o) => !o)} style={s.promptHead}>
         <span style={s.promptDot(color)} />
         <span style={s.promptLabel}>{label}</span>
+        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+          {t("trace.prompt.tokens", { count: Math.ceil(text.length / 4) })}
+        </span>
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
           <button
             type="button"

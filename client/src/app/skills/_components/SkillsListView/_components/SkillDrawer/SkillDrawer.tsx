@@ -6,7 +6,7 @@ import { Badge, Button, Drawer, Markdown } from "@devdigest/ui";
 import type { SkillListItem } from "@devdigest/shared";
 import { useCreateSkill, useDeleteSkill, useUpdateSkill, type SkillDraft } from "../../../../../../lib/hooks/skills";
 import { notify } from "../../../../../../lib/toast";
-import { SKILL_TYPE_COLOR } from "../SkillCard/constants";
+import { SKILL_TYPE_COLOR } from "../../../../../../lib/skill-type-color";
 import { SkillForm } from "./_components/SkillForm";
 import { EMPTY_DRAFT } from "./constants";
 import { changedFields, isComplete, trimDraft } from "./helpers";

@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { Skill, SkillListItem } from "@devdigest/shared";
+import type { AgentSkillLink, Skill, SkillListItem } from "@devdigest/shared";
 
 export type SkillDraft = Pick<Skill, "name" | "description" | "type" | "body">;
 export type SkillPatch = Partial<SkillDraft> & { enabled?: boolean };
@@ -33,6 +33,29 @@ export function useUpdateSkill() {
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: SkillPatch }) => api.put<Skill>(`/skills/${id}`, patch),
     onSuccess: invalidate,
+  });
+}
+
+export type SkillLinkInput = { skill_id: string; enabled: boolean };
+
+export function useAgentSkillLinks(agentId: string) {
+  return useQuery({
+    queryKey: ["agent-skills", agentId],
+    queryFn: () => api.get<AgentSkillLink[]>(`/agents/${agentId}/skills`),
+  });
+}
+
+export function useSetAgentSkills() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ agentId, skills }: { agentId: string; skills: SkillLinkInput[] }) =>
+      api.post<AgentSkillLink[]>(`/agents/${agentId}/skills`, { skills }),
+    onSuccess: (_d, { agentId }) =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["agent-skills", agentId] }),
+        qc.invalidateQueries({ queryKey: ["agents"] }),
+        qc.invalidateQueries({ queryKey: ["skills"] }),
+      ]),
   });
 }
 

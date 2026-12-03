@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Badge, Toggle } from "@devdigest/ui";
 import type { SkillListItem } from "@devdigest/shared";
-import { SKILL_TYPE_COLOR } from "./constants";
+import { SKILL_TYPE_COLOR } from "../../../../../../lib/skill-type-color";
 import { s } from "./styles";
 
 export function SkillCard({
