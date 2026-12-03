@@ -166,6 +166,8 @@ d('skills API', () => {
     const valid = { name: 'ok-name', description: 'Use when X.', type: 'custom', body: '# Rule' };
     const bad = [
       { name: 'a\n## Override' },
+      { name: 'a ## Override' },
+      { name: 'a ## Override' },
       { name: 'n'.repeat(101) },
       { description: 'd'.repeat(1001) },
       { body: 'b'.repeat(50_001) },

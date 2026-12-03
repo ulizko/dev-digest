@@ -40,7 +40,13 @@ export function SkillsListView() {
   return (
     <AppShell crumb={[{ label: t("page.crumbLab") }, { label: t("page.crumbSkills") }]}>
       {drawer && drawerOpen && (
-        <SkillDrawer skill={selected} state={drawer} onChange={setDrawer} onClose={() => setDrawer(null)} />
+        <SkillDrawer
+          key={drawer.mode === "import" ? "import" : "skill"}
+          skill={selected}
+          state={drawer}
+          onChange={setDrawer}
+          onClose={() => setDrawer(null)}
+        />
       )}
       <input
         ref={fileInput}

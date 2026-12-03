@@ -98,7 +98,7 @@ export function extractEntry(buf: Buffer, entry: ZipEntry, maxBytes: number): Bu
     try {
       out = zlib.inflateRawSync(data, { maxOutputLength: maxBytes });
     } catch (err) {
-      throw (err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE' || err instanceof RangeError ? tooLarge : broken();
+      throw err instanceof RangeError ? tooLarge : broken();
     }
   } else {
     throw new ValidationError(`Unsupported compression in ${entry.path}`);

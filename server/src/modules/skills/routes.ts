@@ -8,7 +8,11 @@ import { NotFoundError } from '../../platform/errors.js';
 import { SkillsService } from './service.js';
 
 // The name lands in the prompt as `### <name>`: one line, no control characters.
-const SkillName = z.string().min(1).max(100).regex(/^\P{Cc}+$/u, 'Name must be a single line');
+const SkillName = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u, 'Name must be a single line');
 const CreateSkillBody = z.object({
   name: SkillName,
   description: z.string().min(1).max(1000),

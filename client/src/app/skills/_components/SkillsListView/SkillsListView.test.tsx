@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { SkillListItem } from "@devdigest/shared";
 import messages from "../../../../../messages/en/skills.json";
@@ -255,6 +255,21 @@ describe("SkillsListView", () => {
     );
     expect(button("Edit")).toBeInTheDocument();
     expect(screen.getAllByText("needs vetting").length).toBeGreaterThan(0);
+  });
+
+  it("fills the import form from a preview that lands after another drawer opened", async () => {
+    skillsQuery.data = [];
+    renderView();
+    let land: ((p: typeof PREVIEW) => void) | undefined;
+    previewMutate.mockImplementation((_f, opts) => {
+      land = opts.onSuccess;
+    });
+    pickFile(new File(["x"], "skill.zip"));
+    await vi.waitFor(() => expect(land).toBeDefined());
+    const addButtons = screen.getAllByRole("button", { name: "Add Skill" });
+    fireEvent.click(addButtons[addButtons.length - 1]!);
+    act(() => land!(PREVIEW));
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue("uncovered-branches");
   });
 
   it("cancel discards the import", async () => {
