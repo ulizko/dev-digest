@@ -58,6 +58,11 @@ describe('parseSkillFile — zip', () => {
     });
   });
 
+  it('names a zip skill after its folder even when SKILL.md has a heading', () => {
+    const archive = makeZip([{ path: 'over-mocking/SKILL.md', data: '# Over mocking\nRule' }]);
+    expect(parseSkillFile('bundle.zip', archive).name).toBe('over-mocking');
+  });
+
   it('picks the shallowest SKILL.md, case-insensitively', () => {
     const archive = makeZip([
       { path: 'a/b/SKILL.md', data: 'deep' },

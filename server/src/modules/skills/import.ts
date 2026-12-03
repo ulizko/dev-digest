@@ -18,7 +18,12 @@ function decodeUtf8(bytes: Uint8Array, what: string): string {
 
 const unquote = (v: string) => v.trim().replace(/^(["'])(.*)\1$/, '$2');
 
-function parseMarkdown(text: string, fallbackName: string, ignored: string[]): SkillImportPreview {
+/** `fallbackName` gets the first `#` heading and decides when frontmatter has no name. */
+function parseMarkdown(
+  text: string,
+  fallbackName: (heading: string | undefined) => string,
+  ignored: string[],
+): SkillImportPreview {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
   const fields: Record<string, string> = {};
   for (const line of fm?.[1]?.split(/\r?\n/) ?? []) {
@@ -30,7 +35,7 @@ function parseMarkdown(text: string, fallbackName: string, ignored: string[]): S
   if (body.length > MAX_BODY_CHARS) throw new ValidationError('The skill body is longer than 50 000 characters');
   const heading = /^#\s+(.+)$/m.exec(body)?.[1]?.trim();
   return {
-    name: fields.name || heading || fallbackName,
+    name: fields.name || fallbackName(heading),
     description: fields.description ?? '',
     type: 'custom',
     body,
@@ -51,7 +56,9 @@ function pickSkillMd(entries: ZipEntry[]): ZipEntry {
 export function parseSkillFile(filename: string, bytes: Buffer): SkillImportPreview {
   if (bytes.length > MAX_FILE_BYTES) throw new ValidationError('The file is larger than 512 KB');
   const ext = /\.([^.]+)$/.exec(filename)?.[1]?.toLowerCase();
-  if (ext === 'md') return parseMarkdown(decodeUtf8(bytes, filename), stem(filename), []);
+  if (ext === 'md') {
+    return parseMarkdown(decodeUtf8(bytes, filename), (heading) => heading || stem(filename), []);
+  }
   if (ext !== 'zip') throw new ValidationError('Only .md and .zip files can be imported');
 
   const entries = listZipEntries(bytes);
@@ -59,5 +66,5 @@ export function parseSkillFile(filename: string, bytes: Buffer): SkillImportPrev
   const text = decodeUtf8(extractEntry(bytes, core, MAX_SKILL_MD_BYTES), core.path);
   const folder = core.path.split('/').slice(-2, -1)[0];
   const ignored = entries.filter((e) => e !== core && !e.isDir).map((e) => e.path);
-  return parseMarkdown(text, folder ?? stem(filename), ignored);
+  return parseMarkdown(text, () => folder ?? stem(filename), ignored);
 }
