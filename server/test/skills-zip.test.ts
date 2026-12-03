@@ -62,6 +62,12 @@ describe('extractEntry', () => {
     expect(() => extractEntry(zip, entry!, 100 * KB)).toThrow(/larger than/i);
   });
 
+  it('applies the byte limit to stored entries too', () => {
+    const zip = makeZip([{ path: 'SKILL.md', data: Buffer.alloc(200 * KB, 'a'), method: 0 }]);
+    const [entry] = listZipEntries(zip);
+    expect(() => extractEntry(zip, entry!, 100 * KB)).toThrow(/larger than/i);
+  });
+
   it('rejects a CRC mismatch', () => {
     const zip = makeZip([{ path: 'SKILL.md', data: '# Rule', crc: 1234 }]);
     const [entry] = listZipEntries(zip);

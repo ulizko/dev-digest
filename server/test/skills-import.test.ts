@@ -26,6 +26,15 @@ describe('parseSkillFile — markdown', () => {
     expect(parseSkillFile('flaky-tests.md', md('Just a rule.')).description).toBe('');
   });
 
+  it('does not close frontmatter on a longer dash line', () => {
+    const text = '---\nname: x\n----\nBody';
+    expect(parseSkillFile('rule.md', md(text))).toMatchObject({ name: 'rule', body: text });
+  });
+
+  it('does not take a heading from a bare "#" line', () => {
+    expect(parseSkillFile('rule.md', md('#\nCheck empty lists.')).name).toBe('rule');
+  });
+
   it('strips an empty frontmatter block', () => {
     expect(parseSkillFile('rule.md', md('---\n---\nCheck empty lists.'))).toMatchObject({
       name: 'rule',

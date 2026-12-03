@@ -106,6 +106,16 @@ d('agent skill links API', () => {
     await app.close();
   });
 
+  it('unlinks the last skill with an empty set', async () => {
+    const app = await makeApp();
+    const agentId = await createAgent(app, 'Emptied');
+    const skill = await createSkill(app, 'emptied-skill');
+    await save(app, agentId, [{ skill_id: skill, enabled: true }]);
+    expect((await save(app, agentId, [])).statusCode).toBe(200);
+    expect(await links(app, agentId)).toEqual([]);
+    await app.close();
+  });
+
   it('rejects duplicate skill ids', async () => {
     const app = await makeApp();
     const agentId = await createAgent(app, 'Dupes');

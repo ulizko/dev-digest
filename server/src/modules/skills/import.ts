@@ -1,10 +1,10 @@
 import type { SkillImportPreview } from '@devdigest/shared';
 import { ValidationError } from '../../platform/errors.js';
+import { SKILL_LIMITS } from './constants.js';
 import { extractEntry, listZipEntries, type ZipEntry } from './zip.js';
 
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_SKILL_MD_BYTES = 100 * 1024;
-const MAX_BODY_CHARS = 50_000;
 
 const stem = (path: string) => path.replace(/^.*\//, '').replace(/\.[^.]+$/, '');
 
@@ -24,7 +24,7 @@ function parseMarkdown(
   fallbackName: (heading: string | undefined) => string,
   ignored: string[],
 ): SkillImportPreview {
-  const fm = /^---\r?\n(?:([\s\S]*?)\r?\n)?---\r?\n?/.exec(text);
+  const fm = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(text);
   const fields: Record<string, string> = {};
   for (const line of fm?.[1]?.split(/\r?\n/) ?? []) {
     const m = /^(name|description):(.*)$/.exec(line);
@@ -32,8 +32,8 @@ function parseMarkdown(
   }
   const body = (fm ? text.slice(fm[0].length) : text).trim();
   if (!body) throw new ValidationError('The skill body is empty');
-  if (body.length > MAX_BODY_CHARS) throw new ValidationError('The skill body is longer than 50 000 characters');
-  const heading = /^#\s+(.+)$/m.exec(body)?.[1]?.trim();
+  if (body.length > SKILL_LIMITS.body) throw new ValidationError('The skill body is longer than 50 000 characters');
+  const heading = /^#[ \t]+(.+)$/m.exec(body)?.[1]?.trim();
   return {
     name: fields.name || fallbackName(heading),
     description: fields.description ?? '',
