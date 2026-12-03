@@ -155,6 +155,15 @@ describe("SkillsListView", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("names the drawer after its title and closes it on Escape", () => {
+    skillsQuery.data = [skill("a", "edge-cases", "Check the empty list case.")];
+    renderView();
+    fireEvent.click(screen.getByText("edge-cases"));
+    expect(screen.getByRole("dialog", { name: "edge-cases" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("creates a skill from Add Skill and shows its preview", () => {
     skillsQuery.data = [];
     renderView();

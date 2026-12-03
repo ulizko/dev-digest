@@ -131,7 +131,7 @@ describe("SkillsTab", () => {
   it("announces the Link skill panel and closes it on Escape", () => {
     renderTab();
     const trigger = button("Link skill");
-    expect(trigger).toHaveAttribute("aria-haspopup", "true");
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");

@@ -90,7 +90,6 @@
   "skills": {
     "title": "Skills",
     "enabledCount": "{linked} of {total} enabled",
-    "filterPlaceholder": "Filter skills…",
     "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt.",
     "link": "Link skill",
     "allLinked": "All skills are linked",

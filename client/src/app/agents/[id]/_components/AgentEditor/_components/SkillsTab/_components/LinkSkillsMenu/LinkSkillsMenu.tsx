@@ -57,7 +57,7 @@ export function LinkSkillsMenu({
         icon="Plus"
         iconRight="ChevronDown"
         disabled={disabled}
-        aria-haspopup="true"
+        aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
