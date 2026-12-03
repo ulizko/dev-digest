@@ -8,14 +8,19 @@ const skillsQuery = { data: undefined as SkillListItem[] | undefined, isLoading:
 const mutate = vi.fn();
 const createMutate = vi.fn();
 const removeMutate = vi.fn();
+const previewMutate = vi.fn();
+const importMutate = vi.fn();
+const notifyError = vi.fn();
 
 vi.mock("../../../../lib/hooks/skills", () => ({
   useSkills: () => skillsQuery,
   useUpdateSkill: () => ({ mutate, isPending: false }),
   useCreateSkill: () => ({ mutate: createMutate, isPending: false }),
   useDeleteSkill: () => ({ mutate: removeMutate, isPending: false }),
+  usePreviewSkillImport: () => ({ mutate: previewMutate, isPending: false }),
+  useImportSkill: () => ({ mutate: importMutate, isPending: false }),
 }));
-vi.mock("../../../../lib/toast", () => ({ notify: { success: vi.fn() } }));
+vi.mock("../../../../lib/toast", () => ({ notify: { success: vi.fn(), error: (m: string) => notifyError(m) } }));
 vi.mock("../../../../components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -48,13 +53,42 @@ beforeEach(() => {
   mutate.mockReset();
   createMutate.mockReset();
   removeMutate.mockReset();
+  previewMutate.mockReset();
+  importMutate.mockReset();
+  notifyError.mockReset();
 });
 
 const field = (name: string) => screen.getByRole("textbox", { name });
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const button = (name: string) => screen.getByRole("button", { name });
 
-const clickAddSkill = () => fireEvent.click(screen.getAllByRole("button", { name: "Add Skill" })[0]!);
+const openAddMenu = () => fireEvent.click(screen.getAllByRole("button", { name: "Add Skill" })[0]!);
+const clickAddSkill = () => {
+  openAddMenu();
+  fireEvent.click(screen.getByText("Create skill"));
+};
+
+const PREVIEW = {
+  name: "uncovered-branches",
+  description: "Use when a PR adds branches.",
+  type: "custom" as const,
+  body: "Flag untested else paths.",
+  ignored: ["uncovered-branches/scripts/run.sh"],
+};
+
+function pickFile(file: File) {
+  openAddMenu();
+  fireEvent.click(screen.getByText("Import from file"));
+  fireEvent.change(screen.getByTestId("skill-file-input"), { target: { files: [file] } });
+}
+
+async function importPreview() {
+  skillsQuery.data = [];
+  renderView();
+  previewMutate.mockImplementation((_f, opts) => opts.onSuccess(PREVIEW));
+  pickFile(new File(["---\nname: x\n---\nbody"], "skill.zip"));
+  return screen.findByRole("textbox", { name: "Name" });
+}
 
 function fillNewSkill() {
   clickAddSkill();
@@ -187,6 +221,55 @@ describe("SkillsListView", () => {
     fireEvent.click(button("Confirm delete"));
     expect(removeMutate).toHaveBeenCalledWith("a", expect.anything());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("previews an imported file with an honest notice and the skipped files", async () => {
+    const name = await importPreview();
+    expect(previewMutate).toHaveBeenCalledWith(
+      { filename: "skill.zip", content_base64: expect.any(String) },
+      expect.anything(),
+    );
+    expect(name).toHaveValue("uncovered-branches");
+    expect(screen.getByText(/saved disabled/)).toBeInTheDocument();
+    expect(screen.getByText("uncovered-branches/scripts/run.sh")).toBeInTheDocument();
+    expect(screen.queryByText(/untrusted data/i)).not.toBeInTheDocument();
+  });
+
+  it("imports the reviewed draft and shows the new skill", async () => {
+    await importPreview();
+    type("Description", "Use when a PR adds branches without tests.");
+    importMutate.mockImplementation((draft, opts) => {
+      const saved = { ...skill("n", draft.name, draft.body), source: "imported_file" as const, enabled: false };
+      skillsQuery.data = [saved];
+      opts.onSuccess(saved);
+    });
+    fireEvent.click(button("Import skill"));
+    expect(importMutate).toHaveBeenCalledWith(
+      {
+        name: "uncovered-branches",
+        description: "Use when a PR adds branches without tests.",
+        type: "custom",
+        body: "Flag untested else paths.",
+      },
+      expect.anything(),
+    );
+    expect(button("Edit")).toBeInTheDocument();
+    expect(screen.getAllByText("needs vetting").length).toBeGreaterThan(0);
+  });
+
+  it("cancel discards the import", async () => {
+    await importPreview();
+    fireEvent.click(button("Cancel"));
+    expect(importMutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does not upload a file over 512 KB", () => {
+    skillsQuery.data = [];
+    renderView();
+    pickFile(new File([new Uint8Array(600_000)], "big.md"));
+    expect(previewMutate).not.toHaveBeenCalled();
+    expect(notifyError).toHaveBeenCalledWith("big.md is larger than 512 KB.");
   });
 
   it("offers Add Skill in the empty state", () => {

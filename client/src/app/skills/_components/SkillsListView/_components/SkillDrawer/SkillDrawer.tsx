@@ -3,8 +3,14 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, Drawer, Markdown } from "@devdigest/ui";
-import type { SkillListItem } from "@devdigest/shared";
-import { useCreateSkill, useDeleteSkill, useUpdateSkill, type SkillDraft } from "../../../../../../lib/hooks/skills";
+import type { SkillImportPreview, SkillListItem } from "@devdigest/shared";
+import {
+  useCreateSkill,
+  useDeleteSkill,
+  useImportSkill,
+  useUpdateSkill,
+  type SkillDraft,
+} from "../../../../../../lib/hooks/skills";
 import { notify } from "../../../../../../lib/toast";
 import { SKILL_TYPE_COLOR } from "../../../../../../lib/skill-type-color";
 import { isUnvetted } from "../../../../../../lib/skill-trust";
@@ -14,7 +20,12 @@ import { EMPTY_DRAFT } from "./constants";
 import { changedFields, isComplete, trimDraft } from "./helpers";
 import { s } from "./styles";
 
-export type DrawerState = { mode: "view" | "edit"; id: string } | { mode: "create" };
+export type DrawerState =
+  | { mode: "view" | "edit"; id: string }
+  | { mode: "create" }
+  | { mode: "import"; preview: SkillImportPreview };
+
+const draftOf = ({ name, description, type, body }: SkillDraft): SkillDraft => ({ name, description, type, body });
 
 export function SkillDrawer({
   skill,
@@ -31,13 +42,25 @@ export function SkillDrawer({
   const create = useCreateSkill();
   const update = useUpdateSkill();
   const remove = useDeleteSkill();
-  const [draft, setDraft] = React.useState<SkillDraft>(EMPTY_DRAFT);
+  const importSkill = useImportSkill();
+  const [draft, setDraft] = React.useState<SkillDraft>(() =>
+    state.mode === "import" ? draftOf(state.preview) : EMPTY_DRAFT,
+  );
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
-  const pending = create.isPending || update.isPending || remove.isPending;
+  const pending = create.isPending || update.isPending || remove.isPending || importSkill.isPending;
 
   const view = (id: string) => onChange({ mode: "view", id });
 
   const save = () => {
+    if (state.mode === "import") {
+      importSkill.mutate(trimDraft(draft), {
+        onSuccess: (saved) => {
+          notify.success(t("import.imported", { name: saved.name }));
+          view(saved.id);
+        },
+      });
+      return;
+    }
     if (state.mode === "create") {
       create.mutate(trimDraft(draft), {
         onSuccess: (created) => {
@@ -80,7 +103,7 @@ export function SkillDrawer({
 
   const saveButton = (
     <Button kind="primary" icon="Check" onClick={save} disabled={pending || !isComplete(draft)}>
-      {pending ? t("form.saving") : t("form.save")}
+      {pending ? t("form.saving") : state.mode === "import" ? t("import.save") : t("form.save")}
     </Button>
   );
 
@@ -93,7 +116,7 @@ export function SkillDrawer({
         </Button>
       </div>
     );
-  } else if (state.mode === "create") {
+  } else if (state.mode === "create" || state.mode === "import") {
     footer = (
       <div style={s.footer}>
         {saveButton}
@@ -128,14 +151,36 @@ export function SkillDrawer({
     );
   }
 
-  const title = state.mode === "create" ? t("form.createTitle") : <span className="mono">{skill?.name}</span>;
+  const title =
+    state.mode === "create" ? (
+      t("form.createTitle")
+    ) : state.mode === "import" ? (
+      t("import.title")
+    ) : (
+      <span className="mono">{skill?.name}</span>
+    );
 
   return (
     <Drawer title={title} onClose={onClose} footer={footer}>
       {state.mode === "view" && skill ? (
         <SkillPreview skill={skill} />
       ) : (
-        <SkillForm value={draft} onChange={setDraft} isEdit={state.mode === "edit"} />
+        <>
+          {state.mode === "import" && <p style={s.notice}>{t("import.notice")}</p>}
+          <SkillForm value={draft} onChange={setDraft} isEdit={state.mode === "edit"} />
+          {state.mode === "import" && state.preview.ignored.length > 0 && (
+            <section>
+              <div style={s.label}>{t("import.ignoredTitle", { count: state.preview.ignored.length })}</div>
+              <ul style={s.ignored}>
+                {state.preview.ignored.map((path) => (
+                  <li key={path} className="mono">
+                    {path}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
     </Drawer>
   );
