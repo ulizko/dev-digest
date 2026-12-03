@@ -112,12 +112,36 @@ describe("SkillsTab", () => {
     expect(sent().skills.map((l: { skill_id: string }) => l.skill_id)).toEqual(["b", "c"]);
   });
 
-  it("links an unlinked skill at the end, enabled", () => {
+  it("links several skills at once, at the end, in the order picked", () => {
+    state.skills = [...state.skills!, skill("e")];
     renderTab();
     fireEvent.click(button("Link skill"));
-    fireEvent.click(screen.getByText("skill-d"));
-    expect(sent().skills.at(-1)).toEqual({ skill_id: "d", enabled: true });
-    expect(sent().skills).toHaveLength(4);
+    expect(button("Link 0 skills")).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "skill-e" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "skill-d" }));
+    fireEvent.click(button("Link 2 skills"));
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(sent().skills.slice(3)).toEqual([
+      { skill_id: "e", enabled: true },
+      { skill_id: "d", enabled: true },
+    ]);
+    expect(screen.queryByRole("checkbox", { name: "skill-e" })).not.toBeInTheDocument();
+  });
+
+  it("unpicking a skill leaves it out", () => {
+    renderTab();
+    fireEvent.click(button("Link skill"));
+    const d = screen.getByRole("checkbox", { name: "skill-d" });
+    fireEvent.click(d);
+    fireEvent.click(d);
+    expect(button("Link 0 skills")).toBeDisabled();
+  });
+
+  it("says when every skill is already linked", () => {
+    state.skills = state.skills!.filter((sk) => sk.id !== "d");
+    renderTab();
+    fireEvent.click(button("Link skill"));
+    expect(screen.getByText("All skills are linked")).toBeInTheDocument();
   });
 
   it("disables every control while a save is in flight", () => {

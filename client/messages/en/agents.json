@@ -94,6 +94,7 @@
     "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt.",
     "link": "Link skill",
     "allLinked": "All skills are linked",
+    "linkSelected": "Link {count, plural, one {# skill} other {# skills}}",
     "empty": "No skills linked yet.",
     "loadError": "Could not load this agent's skills.",
     "disabledGlobally": "disabled globally — won't run until enabled on the Skills page",

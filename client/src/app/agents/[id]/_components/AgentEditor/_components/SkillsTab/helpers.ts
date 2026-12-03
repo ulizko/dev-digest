@@ -13,7 +13,7 @@ export const toggleLink = (links: SkillLinkInput[], skillId: string): SkillLinkI
 export const removeLink = (links: SkillLinkInput[], skillId: string): SkillLinkInput[] =>
   links.filter((l) => l.skill_id !== skillId);
 
-export const appendLink = (links: SkillLinkInput[], skillId: string): SkillLinkInput[] => [
+export const appendLinks = (links: SkillLinkInput[], skillIds: string[]): SkillLinkInput[] => [
   ...links,
-  { skill_id: skillId, enabled: true },
+  ...skillIds.map((skill_id) => ({ skill_id, enabled: true })),
 ];

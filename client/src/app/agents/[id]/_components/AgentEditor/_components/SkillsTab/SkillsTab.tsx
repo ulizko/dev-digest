@@ -1,11 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Button, Dropdown, ErrorState, Skeleton } from "@devdigest/ui";
+import { ErrorState, Skeleton } from "@devdigest/ui";
 import type { AgentSkillLink, SkillListItem } from "@devdigest/shared";
 import { useAgentSkillLinks, useSetAgentSkills, useSkills, type SkillLinkInput } from "../../../../../../../lib/hooks/skills";
 import { SkillLinkRow } from "./_components/SkillLinkRow";
-import { appendLink, moveLink, removeLink, toggleLink } from "./helpers";
+import { LinkSkillsMenu } from "./_components/LinkSkillsMenu";
+import { appendLinks, moveLink, removeLink, toggleLink } from "./helpers";
 import { s } from "./styles";
 
 export function SkillsTab({ agentId }: { agentId: string }) {
@@ -46,10 +47,6 @@ function LoadedSkillsTab({
 
   const enabledCount = rows.filter((r) => r.enabled && r.skill.enabled).length;
   const unlinked = skills.filter((sk) => !links.some((l) => l.skill_id === sk.id));
-  const linkItems =
-    unlinked.length > 0
-      ? unlinked.map((sk) => ({ label: sk.name, onClick: () => send(appendLink(current, sk.id)) }))
-      : [{ label: t("skills.allLinked"), muted: true }];
 
   return (
     <div style={s.wrap}>
@@ -57,15 +54,7 @@ function LoadedSkillsTab({
         <h2 style={s.h2}>{t("skills.title")}</h2>
         <span style={s.count}>{t("skills.enabledCount", { linked: enabledCount, total: rows.length })}</span>
         <span style={s.spacer} />
-        <Dropdown
-          align="right"
-          trigger={
-            <Button size="sm" icon="Plus" iconRight="ChevronDown" disabled={busy}>
-              {t("skills.link")}
-            </Button>
-          }
-          items={linkItems}
-        />
+        <LinkSkillsMenu skills={unlinked} disabled={busy} onLink={(ids) => send(appendLinks(current, ids))} />
       </div>
       <p style={s.hint}>{t("skills.orderHint")}</p>
       {rows.length === 0 ? (
