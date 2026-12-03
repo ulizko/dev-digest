@@ -15,9 +15,13 @@ export function useSkills() {
   });
 }
 
+/** Skill changes move counts on skill and agent cards and the agents' Skills tabs. */
 function useInvalidateSkills() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: ["skills"] });
+  return () =>
+    Promise.all(
+      [["skills"], ["agents"], ["agent-skills"]].map((queryKey) => qc.invalidateQueries({ queryKey })),
+    );
 }
 
 export function useCreateSkill() {
@@ -61,16 +65,11 @@ export function useAgentSkillLinks(agentId: string) {
 }
 
 export function useSetAgentSkills() {
-  const qc = useQueryClient();
+  const invalidate = useInvalidateSkills();
   return useMutation({
     mutationFn: ({ agentId, skills }: { agentId: string; skills: SkillLinkInput[] }) =>
       api.post<AgentSkillLink[]>(`/agents/${agentId}/skills`, { skills }),
-    onSuccess: (_d, { agentId }) =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: ["agent-skills", agentId] }),
-        qc.invalidateQueries({ queryKey: ["agents"] }),
-        qc.invalidateQueries({ queryKey: ["skills"] }),
-      ]),
+    onSuccess: invalidate,
   });
 }
 
