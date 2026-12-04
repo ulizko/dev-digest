@@ -20,6 +20,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-03 — When a link table gains a flag (`agent_skills.enabled`), every count derived from those links must apply it too; the agent card kept showing "4 skills" with `0 of 4 enabled` until `skill_count` filtered on the link and skill `enabled` (`src/modules/agents/repository.ts:59`)
 
+- 2026-12-04 — Conventions are listed by `accepted DESC, confidence DESC` with no tiebreaker, and most candidates score 1.0, so after an edit or accept the refetch can reorder equal-confidence cards; locate a card by its rule text, never by position, in tests and scripted demos (`src/modules/conventions/repository.ts:16`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)

@@ -26,6 +26,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-04 — `Modal` and `Drawer` each close on Escape through their own `document` keydown listener, with no stack. A Modal opened inside a Drawer (the prompt fullscreen in `RunTraceDrawer`) closes together with the Drawer on one Escape. If only the top layer should close, add a shared overlay stack (`src/vendor/ui/kit/Modal.tsx:19`)
 
+- 2026-12-04 — The active repo comes from the URL path, then `localStorage["dd-repo"]`, then the first repo from the API, so a fresh browser (Playwright, e2e, a demo recording) shows `acme/payments-api` on repo-less pages like /skills and /agents; seed `dd-repo` with the repo id in an init script before the first page load (`src/lib/repo-context.tsx:31`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)
@@ -33,6 +35,8 @@ Append-only — written via the engineering-insights skill.
 ## Recurring Errors & Fixes
 
 - 2026-11-22 — `Module not found: Can't resolve './contracts/findings.js'` (from `src/vendor/shared/index.ts`) in the Next dev build means a component imports a runtime VALUE from `@devdigest/shared` (e.g. `Severity.options`); tsc and vitest still pass because vite resolves `.js`→`.ts`, webpack does not. Use only `import type` from `@devdigest/shared` and mirror values locally, then check the page in the running app (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts:4`, precedent `src/lib/feature-models.ts:5`)
+
+- 2026-12-04 — `/settings` returns the Next 404 page: there is no index route, only `/settings/:section`. Link or navigate to `/settings/api-keys`; Feature Models is a section link from there (`src/app/settings/[section]/page.tsx:3`)
 
 ## Session Notes
 
