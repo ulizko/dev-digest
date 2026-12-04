@@ -48,6 +48,8 @@ describe('verifyCandidates', () => {
   it.each([
     ['a paraphrased snippet', { evidence_snippet: 'const user = db.find(id)' }],
     ['an empty snippet', { evidence_snippet: '   ' }],
+    ['a single-token snippet', { evidence_snippet: '}' }],
+    ['a snippet under 10 non-space characters', { evidence_snippet: 'export' }],
     ['a snippet longer than 15 lines', { evidence_snippet: Array(16).fill(QUOTE).join('\n') }],
     ['a snippet longer than 2 000 characters', { evidence_snippet: `${QUOTE} ${'x'.repeat(2000)}` }],
     ['a file the model was not shown', { evidence_path: 'src/b.ts' }],

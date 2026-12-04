@@ -18,6 +18,7 @@ export const SAMPLE_MAX_LINES = 200;
 export const SAMPLE_MAX_CHARS = 8000;
 
 export const MAX_CANDIDATES = 15;
+export const SNIPPET_MIN_CHARS = 10;
 export const SNIPPET_MAX_LINES = 15;
 export const SNIPPET_MAX_CHARS = 2000;
 export const RULE_MAX = 500;

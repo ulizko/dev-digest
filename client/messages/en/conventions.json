@@ -9,6 +9,7 @@
     "rescan": "Re-scan",
     "runExtraction": "Run extraction",
     "extractionFailed": "Extraction failed",
+    "noneFound": "No conventions with verifiable evidence found — try Re-scan.",
     "loadError": "Could not load conventions.",
     "empty": {
       "title": "No conventions extracted yet",

@@ -8,6 +8,8 @@ import messages from "../../../../../../../messages/en/conventions.json";
 vi.mock("../../../../../../components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
+const notifyInfo = vi.fn();
+vi.mock("../../../../../../lib/toast", () => ({ notify: { info: (m: string) => notifyInfo(m), success: vi.fn() } }));
 
 import { ConventionsView } from "./ConventionsView";
 
@@ -46,6 +48,7 @@ function renderView() {
 beforeEach(() => {
   routes = {};
   fetchMock.mockClear();
+  notifyInfo.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -63,6 +66,16 @@ describe("ConventionsView", () => {
     expect(await screen.findByText("Use named exports")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url, init]) => init?.method === "POST" && url.endsWith("/repos/r1/conventions/extract"))).toBe(
       true,
+    );
+  });
+
+  it("says so when a scan finds nothing grounded", async () => {
+    routes["GET /repos/r1/conventions"] = () => json([]);
+    routes["POST /repos/r1/conventions/extract"] = () => json([]);
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "Run extraction" }));
+    await vi.waitFor(() =>
+      expect(notifyInfo).toHaveBeenCalledWith("No conventions with verifiable evidence found — try Re-scan."),
     );
   });
 

@@ -10,6 +10,7 @@ import {
   useRejectConvention,
   useUpdateConvention,
 } from "../../../../../../lib/hooks/conventions";
+import { notify } from "../../../../../../lib/toast";
 import { ConventionCard } from "./_components/ConventionCard";
 import { ConventionSkillModal } from "./_components/ConventionSkillModal";
 import { s } from "./styles";
@@ -23,6 +24,12 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
   const [modalOpen, setModalOpen] = React.useState(false);
   const accepted = candidates?.filter((c) => c.accepted) ?? [];
   const fullName = repoName ?? t("page.repoFallback");
+  const scan = () =>
+    extract.mutate(undefined, {
+      onSuccess: (list) => {
+        if (list.length === 0) notify.info(t("page.noneFound"));
+      },
+    });
 
   return (
     <AppShell crumb={[{ label: t("page.crumbLab") }, { label: t("page.crumbConventions") }]}>
@@ -45,7 +52,7 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
           </div>
           <div style={s.actions}>
             {candidates && candidates.length > 0 && (
-              <Button icon="RefreshCw" disabled={extract.isPending} onClick={() => extract.mutate()}>
+              <Button icon="RefreshCw" disabled={extract.isPending} onClick={scan}>
                 {extract.isPending ? t("page.scanning") : t("page.rescan")}
               </Button>
             )}
@@ -68,7 +75,7 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
             body={t("page.empty.body")}
             cta={extract.isPending ? t("page.scanning") : t("page.empty.cta")}
             ctaLoading={extract.isPending}
-            onCta={() => extract.mutate()}
+            onCta={scan}
           />
         )}
         {candidates && candidates.length > 0 && (

@@ -8,6 +8,7 @@ import {
   SAMPLE_MAX_LINES,
   SNIPPET_MAX_CHARS,
   SNIPPET_MAX_LINES,
+  SNIPPET_MIN_CHARS,
 } from './constants.js';
 
 export const ExtractionResponse = z.object({
@@ -47,7 +48,9 @@ function isGrounded(c: ExtractedConvention, sampleText: Map<string, string>): bo
   const rule = c.rule.trim();
   if (!rule || rule.length > RULE_MAX) return false;
   const snippet = normalizeSnippet(c.evidence_snippet);
-  if (!snippet || c.evidence_snippet.length > SNIPPET_MAX_CHARS) return false;
+  if (snippet.replace(/ /g, '').length < SNIPPET_MIN_CHARS || c.evidence_snippet.length > SNIPPET_MAX_CHARS) {
+    return false;
+  }
   if (c.evidence_snippet.trim().split('\n').length > SNIPPET_MAX_LINES) return false;
   const text = sampleText.get(c.evidence_path);
   return text !== undefined && text.includes(snippet);
@@ -78,7 +81,7 @@ const SYSTEM_PROMPT = [
   'For each convention:',
   '- rule: one imperative sentence a reviewer can check;',
   '- evidence_path: exactly the `path:` line of the block the evidence comes from;',
-  '- evidence_snippet: a verbatim quote of 1–15 lines from that file;',
+  '- evidence_snippet: a verbatim quote of 1–15 lines from that file, at least 10 non-space characters;',
   '- confidence: 0–1, how consistently the files follow the rule.',
 ].join('\n');
 
