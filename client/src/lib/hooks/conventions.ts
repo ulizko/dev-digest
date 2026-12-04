@@ -3,7 +3,8 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { ConventionCandidate, ConventionUpdate } from "@devdigest/shared";
+import type { ConventionCandidate, ConventionUpdate, Skill } from "@devdigest/shared";
+import { useInvalidateSkills } from "./skills";
 
 const key = (repoId: string) => ["conventions", repoId];
 
@@ -36,5 +37,14 @@ export function useRejectConvention(repoId: string) {
   return useMutation({
     mutationFn: (id: string) => api.del<{ deleted: string }>(`/repos/${repoId}/conventions/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: key(repoId) }),
+  });
+}
+
+export function useCreateConventionSkill(repoId: string) {
+  const invalidate = useInvalidateSkills();
+  return useMutation({
+    mutationFn: (input: { name: string; description: string; body: string }) =>
+      api.post<Skill>(`/repos/${repoId}/conventions/skill`, input),
+    onSuccess: invalidate,
   });
 }

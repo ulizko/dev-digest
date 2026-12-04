@@ -21,7 +21,6 @@
     "confidence": "Confidence",
     "accepted": "Accepted",
     "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill",
     "accept": "Accept",
     "undo": "Undo",
     "edit": "Edit",
@@ -30,5 +29,16 @@
     "cancel": "Cancel",
     "ruleLabel": "Convention rule",
     "evidence": "Evidence"
+  },
+  "skill": {
+    "open": "Accept as Skill ({count})",
+    "title": "Create skill from conventions",
+    "name": "Name",
+    "description": "Description",
+    "body": "Skill body",
+    "save": "Save skill",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "saved": "Saved skill \"{name}\" — link it to an agent in its Skills tab"
   }
 }

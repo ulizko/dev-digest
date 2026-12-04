@@ -82,6 +82,27 @@ describe("ConventionsView", () => {
     expect(scanning.disabled).toBe(true);
   });
 
+  it("keeps Accept as Skill disabled while loading and while nothing is accepted", async () => {
+    let resolve!: (r: Response) => void;
+    routes["GET /repos/r1/conventions"] = () => new Promise((r) => (resolve = r));
+    renderView();
+    const open = () => screen.getByRole("button", { name: "Accept as Skill (0)" }) as HTMLButtonElement;
+    expect(open().disabled).toBe(true);
+    resolve(new Response(JSON.stringify([CANDIDATE]), { status: 200 }));
+    await screen.findByText("Use named exports");
+    expect(open().disabled).toBe(true);
+  });
+
+  it("opens the skill modal with only the accepted rules", async () => {
+    const accepted = { ...CANDIDATE, id: "c2", rule: "Prefer early returns", accepted: true };
+    routes["GET /repos/r1/conventions"] = () => json([accepted, CANDIDATE]);
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "Accept as Skill (1)" }));
+    const body = (screen.getByRole("textbox", { name: "Skill body" }) as HTMLTextAreaElement).value;
+    expect(body).toContain("Prefer early returns");
+    expect(body).not.toContain("Use named exports");
+  });
+
   it("shows an error when the list fails to load", async () => {
     routes["GET /repos/r1/conventions"] = () => json({ error: { message: "boom" } }, 500);
     renderView();

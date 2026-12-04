@@ -16,7 +16,7 @@ export function useSkills() {
 }
 
 /** Skill changes move counts on skill and agent cards and the agents' Skills tabs. */
-function useInvalidateSkills() {
+export function useInvalidateSkills() {
   const qc = useQueryClient();
   return () =>
     Promise.all(
