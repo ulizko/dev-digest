@@ -10,6 +10,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-03 — An absolutely positioned popover inside the agent editor was clipped: the wrapper had `flex: 1` but was not a flex container, so the editor body (`overflow: auto`) shrank to its content and cut everything past it. Before adding a popover inside a scroll pane, check the pane actually stretches (`src/app/agents/[id]/page.tsx:118`)
 
+- 2026-12-04 — A single Bash call that stops dev with `pkill -f "next dev"`, builds and then runs `rm -rf .next` was denied by the auto-mode classifier. Run separate steps instead: `kill` the PID from `lsof -ti tcp:3000`, then `pnpm build`, then `git check-ignore .next && rm -rf .next` (`package.json:7`)
+
 ## Codebase Patterns
 
 - 2026-12-03 — `SkillDrawer` seeds its draft in a `useState` initializer, so when an async result (an import preview) switches an already-open drawer to another mode the form keeps stale values; key the drawer by mode family (`key={mode === "import" ? "import" : "skill"}`) so it remounts (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:44`)
@@ -21,6 +23,8 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-03 — A mutation that sends a whole set built from queries (e.g. an agent's skill links) must not be reachable until every source query has data: `data ?? []` while loading makes the set look empty, and one click replaces it with a single item, wiping the rest. Render Skeleton/ErrorState until all queries succeed (`src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx:23`)
 
 - 2026-12-03 — Every failed mutation already gets a toast with the server's message from the global `MutationCache.onError`, so don't add a per-call `onError` just to notify; a review agent on PR #3 called a missing `onError` on the import preview a bug, and it was a false positive. Add a per-call `onError` only for local UI state (`src/lib/providers.tsx:41`)
+
+- 2026-12-04 — `Modal` and `Drawer` each close on Escape through their own `document` keydown listener, with no stack. A Modal opened inside a Drawer (the prompt fullscreen in `RunTraceDrawer`) closes together with the Drawer on one Escape. If only the top layer should close, add a shared overlay stack (`src/vendor/ui/kit/Modal.tsx:19`)
 
 ## Tool & Library Notes
 
@@ -44,5 +48,8 @@ Append-only — written via the engineering-insights skill.
 - M3.4 skill import (`../server/specs/M3-skill-import.md`): Add Skill menu, `.md`/`.zip` preview in the drawer, "needs vetting" badge; dropped unused template copy that promised "untrusted data" wrapping (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:26`).
 - M3.5 (`../docs/experiments/m3-5-test-quality-skills.md`): using the UI for the lab surfaced two bugs tests could not — the clipped Link skill panel and a skill count that ignored per-agent enable (`src/app/agents/[id]/page.tsx:118`).
 - Agent runs on PR #3: 1 of 6 findings was real (an untested `type` branch, now covered); the rest missed the global mutation toast, the FK cascade and TanStack's awaited `onSuccess` (`src/app/skills/_components/SkillsListView/_components/SkillDrawer/helpers.test.ts:51`).
+
+### 2026-12-04
+- M4 Conventions page (`../server/specs/M4-conventions.md`): accept / edit / reject cards, Re-scan, and "Accept as Skill (N)" modal → `convention`/`extracted` skill. Checked live end to end: extract → skill → linked to General Reviewer → in the trace prompt (`src/app/repos/[repoId]/conventions/_components/ConventionsView/ConventionsView.tsx:15`).
 
 ## Open Questions
