@@ -9,6 +9,7 @@
     "rescan": "Re-scan",
     "runExtraction": "Run extraction",
     "extractionFailed": "Extraction failed",
+    "noneFound": "No conventions with verifiable evidence found — try Re-scan.",
     "loadError": "Could not load conventions.",
     "empty": {
       "title": "No conventions extracted yet",
@@ -21,6 +22,24 @@
     "confidence": "Confidence",
     "accepted": "Accepted",
     "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill"
+    "accept": "Accept",
+    "undo": "Undo",
+    "edit": "Edit",
+    "reject": "Reject",
+    "save": "Save",
+    "cancel": "Cancel",
+    "ruleLabel": "Convention rule",
+    "evidence": "Evidence"
+  },
+  "skill": {
+    "open": "Accept as Skill ({count})",
+    "title": "Create skill from conventions",
+    "name": "Name",
+    "description": "Description",
+    "body": "Skill body",
+    "save": "Save skill",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "saved": "Saved skill \"{name}\" — link it to an agent in its Skills tab"
   }
 }

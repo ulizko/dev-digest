@@ -11,7 +11,7 @@ Two triggers: **as you go** (right after a non-obvious thing is confirmed, not g
 Path of the files the insight is about → that package's `INSIGHTS.md`:
 `server/**` (incl. `src/modules/repo-intel`, `src/vendor/shared`) → `server/INSIGHTS.md` ·
 `client/**` → `client/INSIGHTS.md` · `reviewer-core/**` → `reviewer-core/INSIGHTS.md` · `e2e/**` → `e2e/INSIGHTS.md`.
-Spans packages → write to each affected one. Repo-wide (scripts/, CI, docker) → propose it for root `CLAUDE.md`, don't write.
+Spans packages → write to each affected one. Repo-wide (scripts/, CI, docker) → propose it for root `AGENTS.md`, don't write.
 
 ## Rubric → section
 | Section | Write when |
@@ -25,7 +25,7 @@ Spans packages → write to each affected one. Repo-wide (scripts/, CI, docker) 
 | Open Questions | unresolved, worth checking next time |
 
 ## Quality gate — all three or don't write
-1. Not obvious to anyone reading the code or the package's CLAUDE.md/README.
+1. Not obvious to anyone reading the code or the package's AGENTS.md/README.
 2. Would change what the next session does (saves ≥5 min).
 3. Specific: names the thing, the condition, what to do, with evidence `path:line`.
 

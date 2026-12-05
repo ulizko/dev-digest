@@ -3,12 +3,12 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { Agent, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
+import type { Agent, AgentListItem, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
   return useQuery({
     queryKey: ["agents"],
-    queryFn: () => api.get<Agent[]>("/agents"),
+    queryFn: () => api.get<AgentListItem[]>("/agents"),
   });
 }
 
@@ -75,6 +75,8 @@ export function useDeleteAgent() {
     mutationFn: (id: string) => api.del<{ ok: boolean }>(`/agents/${id}`),
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: ["agents"] });
+      // Deleting an agent drops its skill links, so skill cards' agent counts change.
+      qc.invalidateQueries({ queryKey: ["skills"] });
       qc.removeQueries({ queryKey: ["agent", id] });
     },
   });
