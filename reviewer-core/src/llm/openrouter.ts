@@ -148,7 +148,7 @@ export class OpenRouterProvider implements LLMProvider {
         provider: 'openrouter' as const,
         label: m.name ?? null,
         pricing,
-        contextLength: m.context_length ?? null,
+        context_window: m.context_length ?? null,
       };
     });
     return models.sort(

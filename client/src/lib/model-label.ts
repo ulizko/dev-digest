@@ -11,7 +11,7 @@
 export interface PricedModel {
   id: string;
   pricing?: { promptPerM: number; completionPerM: number } | null;
-  contextLength?: number | null;
+  context_window?: number | null;
 }
 
 /** Compact USD-per-1M formatter for the model price label. */
@@ -24,7 +24,7 @@ const ctx = (n: number) => (n >= 1_000_000 ? `${Math.round(n / 1_000_000)}M` : `
 export function modelLabel(m: PricedModel): string {
   const parts: string[] = [];
   if (m.pricing) parts.push(`$${fmt(m.pricing.promptPerM)}/$${fmt(m.pricing.completionPerM)} per 1M`);
-  if (m.contextLength) parts.push(`${ctx(m.contextLength)} ctx`);
+  if (m.context_window) parts.push(`${ctx(m.context_window)} ctx`);
   return parts.length ? `${m.id} — ${parts.join(" · ")}` : m.id;
 }
 
@@ -33,6 +33,6 @@ export function toModelOptions(
   models: PricedModel[] | undefined,
 ): (string | { value: string; label: string })[] {
   return (models ?? []).map((m) =>
-    m.pricing || m.contextLength ? { value: m.id, label: modelLabel(m) } : m.id,
+    m.pricing || m.context_window ? { value: m.id, label: modelLabel(m) } : m.id,
   );
 }

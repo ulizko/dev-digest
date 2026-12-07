@@ -84,7 +84,7 @@ export function useDeleteAgent() {
 export function useProviderModels(provider: Provider | null | undefined) {
   return useQuery({
     queryKey: ["provider-models", provider],
-    queryFn: () => api.get<ModelInfo[]>(`/providers/${provider}/models`),
+    queryFn: () => api.get<ModelInfo[]>(`/models?provider=${provider}`),
     enabled: !!provider,
     staleTime: 5 * 60_000,
   });
