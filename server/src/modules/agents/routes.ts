@@ -7,8 +7,7 @@ import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { AgentsService } from './service.js';
 
-/** `/providers/:id` addresses a provider by name, not a uuid. */
-const ProviderParams = z.object({ id: Provider });
+const ModelsQuery = z.object({ provider: Provider });
 
 /** `/agents/:id/versions/:version` — id is a uuid, version a positive integer. */
 const VersionParams = z.object({
@@ -27,7 +26,7 @@ const VersionParams = z.object({
  *   GET    /agents/:id/skills       → linked skills (ordered)
  *   POST   /agents/:id/skills       → set/reorder linked skills OR link one
  *   GET    /agents/:id/models       → dynamic model list for the agent's provider
- *   GET    /providers/:id/models    → dynamic model list for a provider (editor)
+ *   GET    /models?provider=        → dynamic model list for a provider (editor)
  */
 
 const CreateAgentBody = z.object({
@@ -171,8 +170,8 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
     return service.listModels(agent.provider);
   });
 
-  app.get('/providers/:id/models', { schema: { params: ProviderParams } }, async (req) => {
+  app.get('/models', { schema: { querystring: ModelsQuery } }, async (req) => {
     await getContext(app.container, req);
-    return service.listModels(req.params.id);
+    return service.listModels(req.query.provider);
   });
 }

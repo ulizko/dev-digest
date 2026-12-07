@@ -7,7 +7,7 @@ const MODELS: ModelInfo[] = [
     id: 'deepseek/deepseek-v4-flash',
     provider: 'openrouter',
     pricing: { promptPerM: 0.14, completionPerM: 0.28 },
-    contextLength: 1_000_000,
+    context_window: 1_000_000,
   },
 ];
 
