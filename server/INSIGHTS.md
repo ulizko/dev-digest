@@ -14,7 +14,23 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-11-22 — "Run all enabled agents" writes one `reviews` row per agent as each finishes, so "the PR's latest review" is just the last agent to finish and hides the others' findings (PR #2296 showed 0 FINDINGS / SCORE 100 while another agent had a CRITICAL / 62); aggregate PR-level numbers over the latest review per `(pr_id, agent_id)` instead (`src/modules/pulls/routes.ts:129`)
 
+- 2026-12-02 — `agent_skills` has no `workspace_id`, and `AgentsService.setSkills/linkSkill` validate only the agent, so a link to another workspace's skill can exist; count links by joining the other side with the same `workspace_id`, and validate the skill's workspace when touching linking (`src/modules/skills/repository.ts:38`, `src/modules/agents/service.ts:149`)
+
+- 2026-12-03 — A full-set replace (delete all rows + insert) is not safe in a bare transaction: two concurrent saves both delete, then both insert and collide on the PK; lock the parent row first (`SELECT … FOR UPDATE` on `agents`) so the saves serialize (`src/modules/agents/repository.ts:235`)
+
+- 2026-12-03 — When a link table gains a flag (`agent_skills.enabled`), every count derived from those links must apply it too; the agent card kept showing "4 skills" with `0 of 4 enabled` until `skill_count` filtered on the link and skill `enabled` (`src/modules/agents/repository.ts:59`)
+
+- 2026-12-04 — Conventions are listed by `accepted DESC, confidence DESC` with no tiebreaker, and most candidates score 1.0, so after an edit or accept the refetch can reorder equal-confidence cards; locate a card by its rule text, never by position, in tests and scripted demos (`src/modules/conventions/repository.ts:16`)
+
 ## Tool & Library Notes
+
+- 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
+
+- 2026-12-03 — `\p{Cc}` does not cover U+2028/U+2029 (they are `Zl`/`Zp`); a "single line" check for text that lands in a prompt needs `[^\p{Cc}\p{Zl}\p{Zp}]` (`src/modules/skills/routes.ts:15`)
+
+- 2026-12-03 — `vi.spyOn` on an ESM module export does not reliably intercept calls from other modules; prove "X is never called" through an observable side effect instead (e.g. give the skipped zip entry a broken CRC so extracting it would throw) (`test/skills-import.test.ts:49`)
+
+- 2026-12-02 — Route-schema (zod) validation failures return 422, not 400 — the app's error handler maps them (`src/app.ts:133`); assert 422 in it-tests
 
 - 2026-11-20 — Drizzle `sum()` returns `string | null` (Postgres numeric), not a number — convert with `Number()` before putting it in a `z.number()` contract, and assert `typeof === 'number'` in the it-test (`src/modules/pulls/routes.ts:140`)
 
@@ -32,4 +48,20 @@ Append-only — written via the engineering-insights skill.
 ### 2026-11-22
 - M2 severity counters shipped (`specs/M2-severity-counters.md`): PR list `severity_counts`/`review_ids`, SCORE = min over each agent's latest review, index on `findings(review_id)` (`src/modules/pulls/routes.ts:192`, `src/db/schema/reviews.ts:47`).
 
+### 2026-12-02
+- M3.1 skills CRUD (`specs/M3-skills-storage.md`): `GET /skills` with `agent_count`, `GET /agents` with `skill_count`, body-only versioning under `SELECT … FOR UPDATE` (`src/modules/skills/repository.ts:66`).
+
+### 2026-12-03
+- M3.3 agent skills (`specs/M3-agent-skills.md`): `agent_skills.enabled`, workspace-checked full-set `POST /agents/:id/skills`, enabled skills passed to the prompt as `### <name>` blocks (`src/modules/reviews/run-executor.ts:187`).
+- M3.4 skill import (`specs/M3-skill-import.md`): `.md`/`.zip` preview without writes, own zip reader on `zlib`, imports saved disabled as `imported_file`, shared name/description/body limits (`src/modules/skills/import.ts:56`).
+- M3.5 Test Quality Reviewer + 4 skills (3 created, 1 imported) and the skills-on/off control experiment on ulizko/dev-digest#2 (`../docs/experiments/m3-5-test-quality-skills.md`); `skill_count` now counts only skills that reach the prompt (`src/modules/agents/repository.ts:59`).
+
+### 2026-12-04
+- M4 Conventions Extractor (`specs/M4-conventions.md`): configs + top-12 ranked samples → one structured call → evidence grounded against the same truncated sample text, Re-scan replaces pending under the repo row lock; live run on ulizko/dev-digest kept 8/8, skill reached the reviewer prompt (`src/modules/conventions/service.ts:88`).
+
 ## Open Questions
+
+- 2026-12-03 — `/runs/:id/events`, cancel and `/runs/:id/trace` never check the run's workspace; since M3.3 a trace carries full skill bodies. Fine for a single-user local tool — needs its own ticket before multi-tenant use (`src/modules/reviews/routes.ts:48`)
+- 2026-12-04 — Re-scan dedupes new candidates against accepted ones only by exact rule text (trim + lowercase), but the model rephrases accepted rules on every scan: live, 3 accepted rules came back as 3 near-duplicate pending ones. Consider deduping by `evidence_path` + snippet, or listing accepted rules in the prompt as "already known" (`src/modules/conventions/repository.ts:62`)
+- 2026-12-04 — Codex (gpt-5.6-sol) flagged a TOCTOU in `readContainedFile`: it validates with `realpath`/`stat`, then reopens the path with `readFile`, so a concurrent resync (`git reset --hard`) could swap in a symlink or a bigger file between the two. Pre-existing and shared by repo-intel, astgrep and conventions — fix in its own ticket (open once, `fstat` the descriptor, read ≤ maxBytes+1) (`src/platform/contained-read.ts:33`)
+- 2026-12-04 — `reviews.it.test.ts` "puts only skills enabled for the agent…" failed once in a full parallel `.it.test` run (`trace.prompt_assembly` undefined) and passed 3/3 alone; likely a race between the run finishing and the trace read. Re-run before chasing it, and file a ticket if it recurs (`test/reviews.it.test.ts:229`)

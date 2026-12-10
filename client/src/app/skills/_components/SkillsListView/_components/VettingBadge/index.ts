@@ -1,0 +1,1 @@
+export { VettingBadge } from "./VettingBadge";
