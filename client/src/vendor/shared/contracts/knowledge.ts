@@ -159,6 +159,15 @@ export const ConventionCandidate = z.object({
   rule: z.string(),
   evidence_path: z.string(),
   evidence_snippet: z.string(),
+  /** Where the snippet sits in the scanned commit; null for rows scanned before lines were stored. */
+  evidence_location: z
+    .object({
+      start_line: z.number().int().positive(),
+      end_line: z.number().int().positive(),
+      sha: z.string().min(1),
+    })
+    .refine((l) => l.end_line >= l.start_line, { message: 'end_line must not precede start_line' })
+    .nullable(),
   confidence: z.number().min(0).max(1),
   accepted: z.boolean(),
 });

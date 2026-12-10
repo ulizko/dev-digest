@@ -13,15 +13,18 @@ const candidate = (over: Partial<ConventionCandidate> = {}): ConventionCandidate
   rule: "Use named exports",
   evidence_path: "src/a.ts",
   evidence_snippet: "export function a() {}",
+  evidence_location: null,
   confidence: 0.91,
   accepted: false,
   ...over,
 });
 
-function renderCard(c = candidate()) {
+const REPO = { fullName: "acme/payments-api", defaultBranch: "main" };
+
+function renderCard(c = candidate(), repo: { fullName: string; defaultBranch: string } | null = REPO) {
   render(
     <NextIntlClientProvider locale="en" messages={{ conventions: messages }}>
-      <ConventionCard candidate={c} onUpdate={onUpdate} onReject={onReject} />
+      <ConventionCard candidate={c} repo={repo} onUpdate={onUpdate} onReject={onReject} />
     </NextIntlClientProvider>,
   );
 }
@@ -41,6 +44,34 @@ describe("ConventionCard", () => {
     expect(screen.getByText("src/a.ts")).toBeTruthy();
     expect(screen.getByText("export function a() {}")).toBeTruthy();
     expect(screen.getByText("91%")).toBeTruthy();
+  });
+
+  it("links the evidence to its lines in the scanned commit", () => {
+    renderCard(candidate({ evidence_location: { start_line: 33, end_line: 36, sha: "abc123" } }));
+    const link = screen.getByRole("link", { name: "src/a.ts:33–36" });
+    expect(link.getAttribute("href")).toBe("https://github.com/acme/payments-api/blob/abc123/src/a.ts#L33-L36");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
+  });
+
+  it("links a one-line quote to that line", () => {
+    renderCard(candidate({ evidence_location: { start_line: 25, end_line: 25, sha: "abc123" } }));
+    expect(screen.getByRole("link", { name: "src/a.ts:25" }).getAttribute("href")).toBe(
+      "https://github.com/acme/payments-api/blob/abc123/src/a.ts#L25",
+    );
+  });
+
+  it("links a row without a location to the file on the default branch", () => {
+    renderCard();
+    expect(screen.getByRole("link", { name: "src/a.ts" }).getAttribute("href")).toBe(
+      "https://github.com/acme/payments-api/blob/main/src/a.ts",
+    );
+  });
+
+  it("shows the path as plain text until the repo is known", () => {
+    renderCard(candidate({ evidence_location: { start_line: 2, end_line: 3, sha: "abc123" } }), null);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("src/a.ts:2–3")).toBeTruthy();
   });
 
   it("accepts a pending candidate", () => {

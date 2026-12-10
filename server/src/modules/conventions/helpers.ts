@@ -33,6 +33,8 @@ export interface VerifiedConvention {
   rule: string;
   evidencePath: string;
   evidenceSnippet: string;
+  evidenceStartLine: number;
+  evidenceEndLine: number;
   confidence: number;
 }
 
@@ -44,16 +46,43 @@ export function normalizeSnippet(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-function isGrounded(c: ExtractedConvention, sampleText: Map<string, string>): boolean {
+/**
+ * 1-based lines of the first place `snippet` occurs in `text`, comparing both
+ * with whitespace runs collapsed (as `normalizeSnippet` does).
+ */
+export function locateSnippet(text: string, snippet: string): { start: number; end: number } | null {
+  const needle = normalizeSnippet(snippet);
+  if (!needle) return null;
+  let flat = '';
+  const lineAt: number[] = [];
+  let line = 1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (/\s/.test(ch)) {
+      if (!flat.endsWith(' ')) {
+        flat += ' ';
+        lineAt.push(line);
+      }
+      if (ch === '\n') line++;
+    } else {
+      flat += ch;
+      lineAt.push(line);
+    }
+  }
+  const at = flat.indexOf(needle);
+  return at < 0 ? null : { start: lineAt[at]!, end: lineAt[at + needle.length - 1]! };
+}
+
+function locate(c: ExtractedConvention, sampleText: Map<string, string>): { start: number; end: number } | null {
   const rule = c.rule.trim();
-  if (!rule || rule.length > RULE_MAX) return false;
+  if (!rule || rule.length > RULE_MAX) return null;
   const snippet = normalizeSnippet(c.evidence_snippet);
   if (snippet.replace(/ /g, '').length < SNIPPET_MIN_CHARS || c.evidence_snippet.length > SNIPPET_MAX_CHARS) {
-    return false;
+    return null;
   }
-  if (c.evidence_snippet.trim().split('\n').length > SNIPPET_MAX_LINES) return false;
+  if (c.evidence_snippet.trim().split('\n').length > SNIPPET_MAX_LINES) return null;
   const text = sampleText.get(c.evidence_path);
-  return text !== undefined && text.includes(snippet);
+  return text === undefined ? null : locateSnippet(text, snippet);
 }
 
 /** Keeps only candidates quoted verbatim from a file the model was shown. */
@@ -61,16 +90,20 @@ export function verifyCandidates(
   candidates: ExtractedConvention[],
   samples: Sample[],
 ): { kept: VerifiedConvention[]; dropped: number } {
-  const sampleText = new Map(samples.map((s) => [s.path, normalizeSnippet(s.text)]));
-  const kept = candidates
-    .slice(0, MAX_CANDIDATES)
-    .filter((c) => isGrounded(c, sampleText))
-    .map((c) => ({
+  const sampleText = new Map(samples.map((s) => [s.path, s.text]));
+  const kept: VerifiedConvention[] = [];
+  for (const c of candidates.slice(0, MAX_CANDIDATES)) {
+    const lines = locate(c, sampleText);
+    if (!lines) continue;
+    kept.push({
       rule: c.rule.trim(),
       evidencePath: c.evidence_path,
       evidenceSnippet: c.evidence_snippet,
+      evidenceStartLine: lines.start,
+      evidenceEndLine: lines.end,
       confidence: c.confidence,
-    }));
+    });
+  }
   return { kept, dropped: candidates.length - kept.length };
 }
 

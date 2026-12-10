@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildMessages,
+  locateSnippet,
   truncateSample,
   verifyCandidates,
   type ExtractedConvention,
@@ -31,12 +32,51 @@ describe('truncateSample', () => {
   });
 });
 
+describe('locateSnippet', () => {
+  const file = ['import x from "x";', '', 'export function f() {', '    const a = 1;', '    return a;', '}'].join('\n');
+
+  it('finds a single-line quote', () => {
+    expect(locateSnippet(file, 'const a = 1;')).toEqual({ start: 4, end: 4 });
+  });
+
+  it('maps a multi-line quote with other indentation back to the original lines', () => {
+    expect(locateSnippet(file, 'export function f() {\n  const a = 1;\n  return a;')).toEqual({ start: 3, end: 5 });
+  });
+
+  it('finds a quote on the first line', () => {
+    expect(locateSnippet(file, 'import x from "x";')).toEqual({ start: 1, end: 1 });
+  });
+
+  it('is not shifted by blank lines at the top of the file', () => {
+    expect(locateSnippet(`\n\n  \n${file}`, 'return a;')).toEqual({ start: 8, end: 8 });
+  });
+
+  it('counts \\r\\n as one line break', () => {
+    expect(locateSnippet(file.replace(/\n/g, '\r\n'), 'return a;\n}')).toEqual({ start: 5, end: 6 });
+  });
+
+  it('points to the first occurrence of a repeated quote', () => {
+    expect(locateSnippet('const a = 1;\nx\nconst a = 1;', 'const a = 1;')).toEqual({ start: 1, end: 1 });
+  });
+
+  it('returns null when the quote is not in the file', () => {
+    expect(locateSnippet(file, 'const b = 2;')).toBeNull();
+  });
+});
+
 describe('verifyCandidates', () => {
-  it('keeps an exact quote and trims the rule', () => {
+  it('keeps an exact quote with its lines and trims the rule', () => {
     const { kept, dropped } = verifyCandidates([candidate({ rule: '  Use async/await  ' })], samples);
     expect(dropped).toBe(0);
     expect(kept).toEqual([
-      { rule: 'Use async/await', evidencePath: 'src/a.ts', evidenceSnippet: QUOTE, confidence: 0.9 },
+      {
+        rule: 'Use async/await',
+        evidencePath: 'src/a.ts',
+        evidenceSnippet: QUOTE,
+        evidenceStartLine: 2,
+        evidenceEndLine: 2,
+        confidence: 0.9,
+      },
     ]);
   });
 

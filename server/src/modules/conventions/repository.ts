@@ -49,7 +49,7 @@ export class ConventionsRepository {
    * Drop the repo's pending candidates and insert `rows`, skipping any whose
    * rule matches an accepted one. The repo row lock serializes concurrent scans.
    */
-  async replacePending(repoId: string, workspaceId: string, rows: VerifiedConvention[]): Promise<void> {
+  async replacePending(repoId: string, workspaceId: string, rows: VerifiedConvention[], sha: string): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.select({ id: t.repos.id }).from(t.repos).where(eq(t.repos.id, repoId)).for('update');
       await tx
@@ -62,7 +62,9 @@ export class ConventionsRepository {
       const taken = new Set(accepted.map((r) => r.rule.trim().toLowerCase()));
       const fresh = rows.filter((r) => !taken.has(r.rule.toLowerCase()));
       if (fresh.length === 0) return;
-      await tx.insert(t.conventions).values(fresh.map((r) => ({ ...r, repoId, workspaceId, accepted: false })));
+      await tx
+        .insert(t.conventions)
+        .values(fresh.map((r) => ({ ...r, evidenceSha: sha, repoId, workspaceId, accepted: false })));
     });
   }
 }

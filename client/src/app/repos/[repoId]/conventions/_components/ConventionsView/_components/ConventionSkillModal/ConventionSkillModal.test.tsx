@@ -14,7 +14,7 @@ vi.mock("../../../../../../../../lib/toast", () => ({ notify: { success: (m: str
 import { ConventionSkillModal } from "./ConventionSkillModal";
 
 const ACCEPTED: ConventionCandidate[] = [
-  { id: "c1", rule: "Use named exports", evidence_path: "src/a.ts", evidence_snippet: "x", confidence: 0.9, accepted: true },
+  { id: "c1", rule: "Use named exports", evidence_path: "src/a.ts", evidence_snippet: "x", evidence_location: null, confidence: 0.9, accepted: true },
 ];
 const onClose = vi.fn();
 

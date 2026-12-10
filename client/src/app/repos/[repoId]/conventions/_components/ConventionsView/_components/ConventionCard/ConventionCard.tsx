@@ -4,16 +4,26 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, ProgressBar, Textarea } from "@devdigest/ui";
 import type { ConventionCandidate, ConventionUpdate } from "@devdigest/shared";
+import { githubBlobUrl } from "../../../../../../../../lib/github-urls";
 import { s } from "./styles";
 
 const HIGH_CONFIDENCE = 0.8;
 
+function evidenceLabel({ evidence_path, evidence_location: loc }: ConventionCandidate): string {
+  if (!loc) return evidence_path;
+  return loc.start_line === loc.end_line
+    ? `${evidence_path}:${loc.start_line}`
+    : `${evidence_path}:${loc.start_line}–${loc.end_line}`;
+}
+
 export function ConventionCard({
   candidate,
+  repo,
   onUpdate,
   onReject,
 }: {
   candidate: ConventionCandidate;
+  repo: { fullName: string; defaultBranch: string } | null;
   onUpdate: (patch: ConventionUpdate) => void;
   onReject: () => void;
 }) {
@@ -41,7 +51,24 @@ export function ConventionCard({
       )}
       <div style={s.evidence}>
         <span style={s.evidenceLabel}>{t("card.evidence")}</span>
-        <code style={s.path}>{candidate.evidence_path}</code>
+        {repo ? (
+          <a
+            style={s.path}
+            href={githubBlobUrl(
+              repo.fullName,
+              candidate.evidence_location?.sha ?? repo.defaultBranch,
+              candidate.evidence_path,
+              candidate.evidence_location?.start_line,
+              candidate.evidence_location?.end_line,
+            )}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {evidenceLabel(candidate)}
+          </a>
+        ) : (
+          <code style={s.path}>{evidenceLabel(candidate)}</code>
+        )}
         <pre style={s.snippet}>{candidate.evidence_snippet}</pre>
       </div>
       <div style={s.confidence}>

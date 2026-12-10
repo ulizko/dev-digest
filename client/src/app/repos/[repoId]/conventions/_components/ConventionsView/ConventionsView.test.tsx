@@ -18,6 +18,7 @@ const CANDIDATE: ConventionCandidate = {
   rule: "Use named exports",
   evidence_path: "src/a.ts",
   evidence_snippet: "export function a() {}",
+  evidence_location: null,
   confidence: 0.91,
   accepted: false,
 };

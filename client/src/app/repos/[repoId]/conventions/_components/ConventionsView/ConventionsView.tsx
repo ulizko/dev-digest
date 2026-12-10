@@ -15,7 +15,15 @@ import { ConventionCard } from "./_components/ConventionCard";
 import { ConventionSkillModal } from "./_components/ConventionSkillModal";
 import { s } from "./styles";
 
-export function ConventionsView({ repoId, repoName }: { repoId: string; repoName?: string }) {
+export function ConventionsView({
+  repoId,
+  repoName,
+  defaultBranch,
+}: {
+  repoId: string;
+  repoName?: string;
+  defaultBranch?: string;
+}) {
   const t = useTranslations("conventions");
   const { data: candidates, isLoading, isError, refetch } = useConventions(repoId);
   const extract = useExtractConventions(repoId);
@@ -24,6 +32,7 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
   const [modalOpen, setModalOpen] = React.useState(false);
   const accepted = candidates?.filter((c) => c.accepted) ?? [];
   const fullName = repoName ?? t("page.repoFallback");
+  const linkTarget = repoName && defaultBranch ? { fullName: repoName, defaultBranch } : null;
   const scan = () =>
     extract.mutate(undefined, {
       onSuccess: (list) => {
@@ -86,6 +95,7 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
                 <ConventionCard
                   key={c.id}
                   candidate={c}
+                  repo={linkTarget}
                   onUpdate={(patch) => update.mutate({ id: c.id, patch })}
                   onReject={() => reject.mutate(c.id)}
                 />

@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ConventionCandidate, ConventionUpdate, Skill } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { readContainedFile } from '../../platform/contained-read.js';
-import { NotFoundError, ValidationError } from '../../platform/errors.js';
+import { AppError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import { RepoRepository, type RepoRow } from '../repos/repository.js';
 import { resolveFeatureModel } from '../settings/feature-models.js';
 import { toSkillDto } from '../skills/helpers.js';
@@ -18,7 +18,7 @@ import {
 import { ConventionsRepository, type ConventionRow } from './repository.js';
 
 function toCandidate(row: ConventionRow): ConventionCandidate {
-  const { evidencePath, evidenceSnippet, confidence } = row;
+  const { evidencePath, evidenceSnippet, evidenceStartLine, evidenceEndLine, evidenceSha, confidence } = row;
   if (evidencePath === null || evidenceSnippet === null || confidence === null) {
     throw new Error(`Convention ${row.id} has no evidence`);
   }
@@ -27,6 +27,10 @@ function toCandidate(row: ConventionRow): ConventionCandidate {
     rule: row.rule,
     evidence_path: evidencePath,
     evidence_snippet: evidenceSnippet,
+    evidence_location:
+      evidenceStartLine !== null && evidenceEndLine !== null && evidenceSha !== null
+        ? { start_line: evidenceStartLine, end_line: evidenceEndLine, sha: evidenceSha }
+        : null,
     confidence,
     accepted: row.accepted,
   };
@@ -89,6 +93,8 @@ export class ConventionsService {
     const repo = await this.requireRepo(workspaceId, repoId);
     if (!repo.clonePath) throw new ValidationError('Repository is not cloned yet');
 
+    const ref = { owner: repo.owner, name: repo.name };
+    const sha = await this.container.git.currentHead(ref);
     const samples = await this.sample(repo.clonePath, repoId);
     if (samples.length === 0) throw new ValidationError('Nothing to sample — index the repo first');
 
@@ -102,9 +108,13 @@ export class ConventionsService {
       temperature: 0,
     });
 
+    if ((await this.container.git.currentHead(ref)) !== sha) {
+      throw new AppError('repo_changed', 'Repository changed during the scan — run it again', 409);
+    }
+
     const { kept, dropped } = verifyCandidates(data.conventions, samples);
     log.info({ repoId, kept: kept.length, dropped }, 'conventions: extracted');
-    await this.repo.replacePending(repoId, workspaceId, kept);
+    await this.repo.replacePending(repoId, workspaceId, kept, sha);
     return this.list(workspaceId, repoId);
   }
 

@@ -13,7 +13,13 @@ export const s = {
   rule: { fontSize: 14, fontWeight: 600, lineHeight: 1.5 } satisfies CSSProperties,
   evidence: { display: "flex", flexDirection: "column", gap: 6 } satisfies CSSProperties,
   evidenceLabel: { fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" } satisfies CSSProperties,
-  path: { fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--accent-text)" } satisfies CSSProperties,
+  path: {
+    fontFamily: "var(--font-mono)",
+    fontSize: 12,
+    color: "var(--accent-text)",
+    textDecoration: "none",
+    alignSelf: "flex-start",
+  } satisfies CSSProperties,
   snippet: {
     margin: 0,
     padding: "8px 10px",

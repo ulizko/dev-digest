@@ -8,6 +8,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-11-20 — Don't run `npx prettier --write` on server files: there is no prettier config, so it rewrites every quote to double and reindents the file; edit by hand in the existing single-quote style (`src/db/schema/runs.ts`)
 
+- 2026-12-07 — `POST /pulls/:id/review` on a PR that only came in through `GET /repos/:id/pulls` reviews an EMPTY diff (score 100, "the diff is empty"): `pr_files` are written only when the PR detail is first loaded. Call `GET /pulls/:id` (or open the PR page) before the first review of a fresh PR, and delete the bogus run (`src/modules/pulls/routes.ts:216`)
+
 ## Codebase Patterns
 
 - 2026-11-20 — A run's persisted log is snapshotted when the trace object is built (`log: runLog.logFor(runId)`); anything logged after that, incl. `Run complete; trace persisted`, only reaches live SSE, not the trace — emit lines meant for the log tab before building the trace (`src/modules/reviews/run-executor.ts:287`)

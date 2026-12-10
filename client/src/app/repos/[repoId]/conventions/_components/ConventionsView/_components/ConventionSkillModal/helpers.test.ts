@@ -7,6 +7,7 @@ const c = (id: string, rule: string, path: string): ConventionCandidate => ({
   rule,
   evidence_path: path,
   evidence_snippet: "x",
+  evidence_location: null,
   confidence: 0.9,
   accepted: true,
 });
