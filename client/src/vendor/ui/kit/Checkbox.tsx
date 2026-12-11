@@ -37,6 +37,7 @@ export function Checkbox({
           opacity: disabled ? 0.5 : 1,
           width: 16,
           height: 16,
+          flexShrink: 0,
           borderRadius: 4,
           border: "1.5px solid " + (checked ? "var(--accent)" : "var(--border-strong)"),
           background: checked ? "var(--accent)" : "transparent",

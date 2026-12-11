@@ -34,6 +34,11 @@
   "skill": {
     "open": "Accept as Skill ({count})",
     "title": "Create skill from conventions",
+    "conventions": "Conventions ({selected} of {total})",
+    "conventionsGroup": "Conventions to include",
+    "selectionHint": "Changing the selection rebuilds the body — edit it last.",
+    "selectAll": "Select all",
+    "clearAll": "Clear all",
     "name": "Name",
     "description": "Description",
     "body": "Skill body",

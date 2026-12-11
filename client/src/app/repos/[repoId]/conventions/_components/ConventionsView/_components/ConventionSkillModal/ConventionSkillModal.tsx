@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Button, FormField, Modal, TextInput, Textarea } from "@devdigest/ui";
+import { Button, Checkbox, FormField, Modal, TextInput, Textarea } from "@devdigest/ui";
 import type { ConventionCandidate } from "@devdigest/shared";
 import { useCreateConventionSkill } from "../../../../../../../../lib/hooks/conventions";
 import { notify } from "../../../../../../../../lib/toast";
@@ -24,7 +24,20 @@ export function ConventionSkillModal({
   const create = useCreateConventionSkill(repoId);
   const [name, setName] = React.useState("repo-conventions");
   const [description, setDescription] = React.useState(`Coding conventions extracted from ${fullName}.`);
-  const [body, setBody] = React.useState(() => buildSkillBody(fullName, accepted));
+  const [items] = React.useState(accepted);
+  const [selected, setSelected] = React.useState(() => new Set(items.map((c) => c.id)));
+  const [body, setBody] = React.useState(() => buildSkillBody(fullName, items));
+
+  const select = (next: Set<string>) => {
+    setSelected(next);
+    setBody(buildSkillBody(fullName, items.filter((c) => next.has(c.id))));
+  };
+  const toggle = (id: string) => {
+    const next = new Set(selected);
+    if (!next.delete(id)) next.add(id);
+    select(next);
+  };
+  const allSelected = selected.size === items.length;
 
   const save = () =>
     create.mutate(
@@ -50,7 +63,7 @@ export function ConventionSkillModal({
           <Button
             kind="primary"
             onClick={save}
-            disabled={create.isPending || !name.trim() || !description.trim() || !body.trim()}
+            disabled={create.isPending || selected.size === 0 || !name.trim() || !description.trim() || !body.trim()}
           >
             {create.isPending ? t("skill.saving") : t("skill.save")}
           </Button>
@@ -58,6 +71,21 @@ export function ConventionSkillModal({
       }
     >
       <div style={s.body}>
+        <FormField
+          label={t("skill.conventions", { selected: selected.size, total: items.length })}
+          hint={t("skill.selectionHint")}
+          right={
+            <Button kind="tertiary" size="sm" onClick={() => select(new Set(allSelected ? [] : items.map((c) => c.id)))}>
+              {allSelected ? t("skill.clearAll") : t("skill.selectAll")}
+            </Button>
+          }
+        >
+          <div role="group" aria-label={t("skill.conventionsGroup")} style={s.list}>
+            {items.map((c) => (
+              <Checkbox key={c.id} checked={selected.has(c.id)} onChange={() => toggle(c.id)} label={c.rule} />
+            ))}
+          </div>
+        </FormField>
         <FormField label={t("skill.name")} required>
           <TextInput value={name} onChange={setName} mono aria-label={t("skill.name")} />
         </FormField>
