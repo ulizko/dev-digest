@@ -32,11 +32,32 @@
     }
   },
   "preview": {
-    "edit": "Edit",
     "bodyLabel": "Skill body (Markdown)",
     "bodyHint": "Saving a changed body creates a new immutable version.",
-    "version": "v{version}",
-    "descriptionLabel": "Description"
+    "version": "v{version}"
+  },
+  "editor": {
+    "loadError": "Could not load this skill.",
+    "tabs": {
+      "config": "Config",
+      "preview": "Preview",
+      "versioning": "Versioning"
+    },
+    "promptLabel": "As injected into the prompt",
+    "promptHint": "Agents that link and enable this skill get this block under \"Skills / rules\".",
+    "tokens": "≈ {count} tokens",
+    "versions": {
+      "loadError": "Could not load the versions.",
+      "current": "current",
+      "pick": "Pick an older version to see what restoring it would change.",
+      "diffTitle": "What restoring v{version} changes",
+      "same": "Same as current — nothing to restore.",
+      "restore": "Restore v{version}",
+      "restoreTitle": "Restore v{version}?",
+      "restoreBody": "Its body becomes the next version; the current body stays in history.",
+      "restoreConfirm": "Restore",
+      "restored": "Restored v{from} as v{to}"
+    }
   },
   "card": {
     "agentCount": "{count, plural, one {# agent} other {# agents}}",

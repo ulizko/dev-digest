@@ -1,6 +1,8 @@
-import type { SkillDraft } from "../../../../../../lib/hooks/skills";
+import type { SkillDraft } from "@/lib/hooks/skills";
 
 const TEXT_FIELDS = ["name", "description", "body"] as const;
+
+export const draftOf = ({ name, description, type, body }: SkillDraft): SkillDraft => ({ name, description, type, body });
 
 export function trimDraft(d: SkillDraft): SkillDraft {
   return { ...d, name: d.name.trim(), description: d.description.trim(), body: d.body.trim() };

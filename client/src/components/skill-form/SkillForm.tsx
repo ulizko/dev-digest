@@ -3,8 +3,8 @@
 import { useTranslations } from "next-intl";
 import { FormField, SelectInput, Textarea, TextInput } from "@devdigest/ui";
 import type { SkillType } from "@devdigest/shared";
-import type { SkillDraft } from "../../../../../../../../lib/hooks/skills";
-import { SKILL_TYPES } from "../../constants";
+import type { SkillDraft } from "@/lib/hooks/skills";
+import { SKILL_TYPES } from "./constants";
 
 export function SkillForm({
   value,

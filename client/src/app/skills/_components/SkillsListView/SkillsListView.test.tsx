@@ -1,15 +1,12 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent, act, within } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { SkillListItem } from "@devdigest/shared";
 import messages from "../../../../../messages/en/skills.json";
-import common from "../../../../../messages/en/common.json";
-import { ConfirmProvider } from "../../../../lib/confirm";
 
 const skillsQuery = { data: undefined as SkillListItem[] | undefined, isLoading: false, isError: false, refetch: vi.fn() };
 const mutate = vi.fn();
 const createMutate = vi.fn();
-const removeMutate = vi.fn();
 const previewMutate = vi.fn();
 const importMutate = vi.fn();
 const notifyError = vi.fn();
@@ -18,10 +15,11 @@ vi.mock("../../../../lib/hooks/skills", () => ({
   useSkills: () => skillsQuery,
   useUpdateSkill: () => ({ mutate, isPending: false }),
   useCreateSkill: () => ({ mutate: createMutate, isPending: false }),
-  useDeleteSkill: () => ({ mutate: removeMutate, isPending: false }),
   usePreviewSkillImport: () => ({ mutate: previewMutate, isPending: false }),
   useImportSkill: () => ({ mutate: importMutate, isPending: false }),
 }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("../../../../lib/toast", () => ({ notify: { success: vi.fn(), error: (m: string) => notifyError(m) } }));
 const readFailure = { fail: false };
 vi.mock("./helpers", async (importActual) => {
@@ -52,10 +50,8 @@ const skill = (id: string, name: string, body: string): SkillListItem => ({
 
 function renderView() {
   render(
-    <NextIntlClientProvider locale="en" messages={{ skills: messages, common }}>
-      <ConfirmProvider>
-        <SkillsListView />
-      </ConfirmProvider>
+    <NextIntlClientProvider locale="en" messages={{ skills: messages }}>
+      <SkillsListView />
     </NextIntlClientProvider>,
   );
 }
@@ -64,7 +60,7 @@ beforeEach(() => {
   Object.assign(skillsQuery, { data: undefined, isLoading: false, isError: false, refetch: vi.fn() });
   mutate.mockReset();
   createMutate.mockReset();
-  removeMutate.mockReset();
+  push.mockReset();
   previewMutate.mockReset();
   importMutate.mockReset();
   notifyError.mockReset();
@@ -109,12 +105,6 @@ function fillNewSkill() {
   type("Skill body (Markdown)", "Check the empty list case.");
 }
 
-function openEdit(body = "Check edges.") {
-  skillsQuery.data = [skill("a", "edge-cases", body)];
-  renderView();
-  fireEvent.click(screen.getByText("edge-cases"));
-  fireEvent.click(button("Edit"));
-}
 afterEach(cleanup);
 
 describe("SkillsListView", () => {
@@ -149,26 +139,24 @@ describe("SkillsListView", () => {
     expect(mutate).toHaveBeenCalledWith({ id: "a", patch: { enabled: false } });
   });
 
-  it("opens the preview drawer with the body and closes it", () => {
+  it("opens the skill's page from its card", () => {
     skillsQuery.data = [skill("a", "edge-cases", "Check the empty list case.")];
     renderView();
     fireEvent.click(screen.getByText("edge-cases"));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("Check the empty list case.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(push).toHaveBeenCalledWith("/skills/a");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("names the drawer after its title and closes it on Escape", () => {
-    skillsQuery.data = [skill("a", "edge-cases", "Check the empty list case.")];
+  it("names the create drawer and closes it on Escape", () => {
+    skillsQuery.data = [];
     renderView();
-    fireEvent.click(screen.getByText("edge-cases"));
-    expect(screen.getByRole("dialog", { name: "edge-cases" })).toBeInTheDocument();
+    clickAddSkill();
+    expect(screen.getByRole("dialog", { name: "New skill" })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("creates a skill from Add Skill and shows its preview", () => {
+  it("creates a skill from Add Skill and opens its page", () => {
     skillsQuery.data = [];
     renderView();
     fillNewSkill();
@@ -182,8 +170,7 @@ describe("SkillsListView", () => {
       { name: "edge-cases", description: "Use when a diff adds a branch.", type: "custom", body: "Check the empty list case." },
       expect.anything(),
     );
-    expect(screen.getByText("Check the empty list case.")).toBeInTheDocument();
-    expect(button("Edit")).toBeInTheDocument();
+    expect(push).toHaveBeenCalledWith("/skills/n");
   });
 
   it("keeps Save disabled until every field is filled", () => {
@@ -208,54 +195,6 @@ describe("SkillsListView", () => {
     expect(field("Name")).toHaveValue("  edge-cases ");
   });
 
-  it("sends only the changed body when editing", () => {
-    openEdit();
-    type("Skill body (Markdown)", "new");
-    fireEvent.click(button("Save skill"));
-    expect(mutate).toHaveBeenCalledWith({ id: "a", patch: { body: "new" } }, expect.anything());
-  });
-
-  it("returns to the preview without a request when nothing changed", () => {
-    openEdit();
-    fireEvent.click(button("Save skill"));
-    expect(mutate).not.toHaveBeenCalled();
-    expect(button("Edit")).toBeInTheDocument();
-  });
-
-  it("cancel in edit returns to the preview without a request", () => {
-    openEdit();
-    type("Skill body (Markdown)", "new");
-    fireEvent.click(button("Cancel"));
-    expect(mutate).not.toHaveBeenCalled();
-    expect(screen.getByText("Check edges.")).toBeInTheDocument();
-  });
-
-  it("deletes only after confirming and closes the drawer", async () => {
-    openEdit();
-    fireEvent.click(button("Delete"));
-    const confirm = await screen.findByRole("alertdialog", { name: /Delete skill "/ });
-    expect(within(confirm).getByRole("button", { name: "Cancel" })).toHaveFocus();
-    expect(removeMutate).not.toHaveBeenCalled();
-    removeMutate.mockImplementation((_id, opts) => {
-      skillsQuery.data = [];
-      opts.onSuccess();
-    });
-    fireEvent.click(within(confirm).getByRole("button", { name: "Delete skill" }));
-    await vi.waitFor(() => expect(removeMutate).toHaveBeenCalledWith("a", expect.anything()));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-  });
-
-  it("Escape in the delete confirmation keeps the drawer open and deletes nothing", async () => {
-    openEdit();
-    fireEvent.click(button("Delete"));
-    await screen.findByRole("alertdialog");
-    fireEvent.keyDown(document, { key: "Escape" });
-    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(removeMutate).not.toHaveBeenCalled();
-  });
-
   it("previews an imported file with an honest notice and the skipped files", async () => {
     const name = await importPreview();
     expect(previewMutate).toHaveBeenCalledWith(
@@ -268,7 +207,7 @@ describe("SkillsListView", () => {
     expect(screen.queryByText(/untrusted data/i)).not.toBeInTheDocument();
   });
 
-  it("imports the reviewed draft and shows the new skill", async () => {
+  it("imports the reviewed draft and opens its page", async () => {
     await importPreview();
     type("Description", "Use when a PR adds branches without tests.");
     importMutate.mockImplementation((draft, opts) => {
@@ -286,8 +225,7 @@ describe("SkillsListView", () => {
       },
       expect.anything(),
     );
-    expect(button("Edit")).toBeInTheDocument();
-    expect(screen.getAllByText("needs vetting").length).toBeGreaterThan(0);
+    expect(push).toHaveBeenCalledWith("/skills/n");
   });
 
   it("fills the import form from a preview that lands after another drawer opened", async () => {

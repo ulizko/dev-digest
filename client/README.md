@@ -29,13 +29,14 @@ flowchart TD
   CONV["/repos/:repoId/conventions<br/>extracted conventions · accept / edit / reject"]
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
-  SKILLS["/skills<br/>skill cards · create / edit / import drawer"]
+  SKILLS["/skills<br/>skill cards · create / import drawer"] --> SKILL["/skills/:id<br/>config · preview · versioning (diff · restore)"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
-  SKILLS -->|"/skills · /skills/:id · /skills/import(/preview)"| API
+  SKILLS -->|"/skills · /skills/import(/preview)"| API
+  SKILL -->|"/skills/:id · /skills/:id/versions · …/versions/:version/restore"| API
   CONV -->|"GET /repos/:id/conventions · POST …/extract<br/>PATCH · DELETE …/conventions/:conventionId"| API
   SETTINGS -->|"/settings · /providers"| API
 ```

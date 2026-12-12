@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { SkillDraft } from "../../../../../../lib/hooks/skills";
+import type { SkillDraft } from "@/lib/hooks/skills";
 import { changedFields, isComplete, trimDraft } from "./helpers";
 
 const draft: SkillDraft = {

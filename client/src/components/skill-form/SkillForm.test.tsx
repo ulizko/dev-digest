@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import type { SkillDraft } from "../../../../../../../../lib/hooks/skills";
-import messages from "../../../../../../../../../messages/en/skills.json";
+import type { SkillDraft } from "@/lib/hooks/skills";
+import messages from "../../../messages/en/skills.json";
 import { SkillForm } from "./SkillForm";
 
 const value: SkillDraft = { name: "edge-cases", description: "Use when…", type: "rubric", body: "# Edge" };

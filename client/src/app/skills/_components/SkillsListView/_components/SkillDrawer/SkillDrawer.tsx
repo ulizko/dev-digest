@@ -3,176 +3,69 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, Drawer } from "@devdigest/ui";
-import type { SkillImportPreview, SkillListItem } from "@devdigest/shared";
-import {
-  useCreateSkill,
-  useDeleteSkill,
-  useImportSkill,
-  useUpdateSkill,
-  type SkillDraft,
-} from "../../../../../../lib/hooks/skills";
-import { notify } from "../../../../../../lib/toast";
-import { useConfirm } from "../../../../../../lib/confirm";
-import { SkillForm } from "./_components/SkillForm";
-import { SkillPreview } from "./_components/SkillPreview";
-import { EMPTY_DRAFT } from "./constants";
-import { changedFields, isComplete, trimDraft } from "./helpers";
+import type { SkillImportPreview } from "@devdigest/shared";
+import { useCreateSkill, useImportSkill, type SkillDraft } from "@/lib/hooks/skills";
+import { notify } from "@/lib/toast";
+import { EMPTY_DRAFT, SkillForm, draftOf, isComplete, trimDraft } from "@/components/skill-form";
 import { s } from "./styles";
 
-export type DrawerState =
-  | { mode: "view" | "edit"; id: string }
-  | { mode: "create" }
-  | { mode: "import"; preview: SkillImportPreview };
+export type DrawerState = { mode: "create" } | { mode: "import"; preview: SkillImportPreview };
 
-const draftOf = ({ name, description, type, body }: SkillDraft): SkillDraft => ({ name, description, type, body });
-
+/** Creates or imports a skill; the skill's own page takes over once it is saved. */
 export function SkillDrawer({
-  skill,
   state,
-  onChange,
+  onSaved,
   onClose,
 }: {
-  skill?: SkillListItem;
   state: DrawerState;
-  onChange: (next: DrawerState) => void;
+  onSaved: (id: string) => void;
   onClose: () => void;
 }) {
   const t = useTranslations("skills");
   const create = useCreateSkill();
-  const update = useUpdateSkill();
-  const remove = useDeleteSkill();
   const importSkill = useImportSkill();
   const [draft, setDraft] = React.useState<SkillDraft>(() =>
     state.mode === "import" ? draftOf(state.preview) : EMPTY_DRAFT,
   );
-  const confirm = useConfirm();
-  const pending = create.isPending || update.isPending || remove.isPending || importSkill.isPending;
-
-  const view = (id: string) => onChange({ mode: "view", id });
+  const pending = create.isPending || importSkill.isPending;
 
   const save = () => {
-    if (state.mode === "import") {
-      importSkill.mutate(trimDraft(draft), {
-        onSuccess: (saved) => {
-          notify.success(t("import.imported", { name: saved.name }));
-          view(saved.id);
-        },
-      });
-      return;
-    }
-    if (state.mode === "create") {
-      create.mutate(trimDraft(draft), {
-        onSuccess: (created) => {
-          notify.success(t("form.created", { name: created.name }));
-          view(created.id);
-        },
-      });
-      return;
-    }
-    if (!skill) return;
-    const patch = changedFields(skill, draft);
-    if (Object.keys(patch).length === 0) return view(skill.id);
-    update.mutate(
-      { id: skill.id, patch },
-      {
-        onSuccess: (saved) => {
-          notify.success(t("form.saved", { name: saved.name, version: saved.version }));
-          view(saved.id);
-        },
-      },
-    );
-  };
-
-  const deleteSkill = async () => {
-    if (!skill) return;
-    const ok = await confirm({
-      title: t("form.deleteConfirmTitle", { name: skill.name }),
-      body: t("form.deleteConfirmBody"),
-      confirmLabel: t("form.deleteConfirm"),
-    });
-    if (!ok) return;
-    remove.mutate(skill.id, {
-      onSuccess: () => {
-        notify.success(t("form.deleted", { name: skill.name }));
-        onClose();
+    const [mutation, savedKey] =
+      state.mode === "import" ? ([importSkill, "import.imported"] as const) : ([create, "form.created"] as const);
+    mutation.mutate(trimDraft(draft), {
+      onSuccess: (saved) => {
+        notify.success(t(savedKey, { name: saved.name }));
+        onSaved(saved.id);
       },
     });
   };
 
-  const startEdit = () => {
-    if (!skill) return;
-    setDraft(draftOf(skill));
-    onChange({ mode: "edit", id: skill.id });
-  };
-
-  const saveButton = (
-    <Button kind="primary" icon="Check" onClick={save} disabled={pending || !isComplete(draft)}>
-      {pending ? t("form.saving") : state.mode === "import" ? t("import.save") : t("form.save")}
-    </Button>
+  const footer = (
+    <div style={s.footer}>
+      <Button kind="primary" icon="Check" onClick={save} disabled={pending || !isComplete(draft)}>
+        {pending ? t("form.saving") : state.mode === "import" ? t("import.save") : t("form.save")}
+      </Button>
+      <Button kind="ghost" onClick={onClose}>
+        {t("form.cancel")}
+      </Button>
+    </div>
   );
 
-  let footer: React.ReactNode;
-  if (state.mode === "view") {
-    footer = (
-      <div style={s.footer}>
-        <Button icon="Edit" onClick={startEdit}>
-          {t("preview.edit")}
-        </Button>
-      </div>
-    );
-  } else if (state.mode === "create" || state.mode === "import") {
-    footer = (
-      <div style={s.footer}>
-        {saveButton}
-        <Button kind="ghost" onClick={onClose}>
-          {t("form.cancel")}
-        </Button>
-      </div>
-    );
-  } else {
-    footer = (
-      <div style={s.footer}>
-        {saveButton}
-        <Button kind="ghost" onClick={() => view(state.id)}>
-          {t("form.cancel")}
-        </Button>
-        <Button kind="danger" icon="Trash" onClick={deleteSkill} disabled={pending} style={{ marginLeft: "auto" }}>
-          {t("form.delete")}
-        </Button>
-      </div>
-    );
-  }
-
-  const title =
-    state.mode === "create" ? (
-      t("form.createTitle")
-    ) : state.mode === "import" ? (
-      t("import.title")
-    ) : (
-      <span className="mono">{skill?.name}</span>
-    );
-
   return (
-    <Drawer title={title} onClose={onClose} footer={footer}>
-      {state.mode === "view" && skill ? (
-        <SkillPreview skill={skill} />
-      ) : (
-        <>
-          {state.mode === "import" && <p style={s.notice}>{t("import.notice")}</p>}
-          <SkillForm value={draft} onChange={setDraft} isEdit={state.mode === "edit"} />
-          {state.mode === "import" && state.preview.ignored.length > 0 && (
-            <section>
-              <div style={s.label}>{t("import.ignoredTitle", { count: state.preview.ignored.length })}</div>
-              <ul style={s.ignored}>
-                {state.preview.ignored.map((path) => (
-                  <li key={path} className="mono">
-                    {path}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
+    <Drawer title={state.mode === "import" ? t("import.title") : t("form.createTitle")} onClose={onClose} footer={footer}>
+      {state.mode === "import" && <p style={s.notice}>{t("import.notice")}</p>}
+      <SkillForm value={draft} onChange={setDraft} isEdit={false} />
+      {state.mode === "import" && state.preview.ignored.length > 0 && (
+        <section>
+          <div style={s.label}>{t("import.ignoredTitle", { count: state.preview.ignored.length })}</div>
+          <ul style={s.ignored}>
+            {state.preview.ignored.map((path) => (
+              <li key={path} className="mono">
+                {path}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </Drawer>
   );

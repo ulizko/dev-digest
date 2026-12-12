@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Dropdown, EmptyState, ErrorState, Skeleton } from "@devdigest/ui";
 import { AppShell } from "../../../../components/app-shell";
@@ -18,9 +19,9 @@ export function SkillsListView() {
   const update = useUpdateSkill();
   const preview = usePreviewSkillImport();
   const fileInput = React.useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const [drawer, setDrawer] = React.useState<DrawerState | null>(null);
-  const selected = drawer && "id" in drawer ? skills?.find((sk) => sk.id === drawer.id) : undefined;
-  const drawerOpen = drawer?.mode === "create" || drawer?.mode === "import" || selected !== undefined;
+  const openSkill = (id: string) => router.push(`/skills/${id}`);
   const openCreate = () => setDrawer({ mode: "create" });
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -46,15 +47,7 @@ export function SkillsListView() {
 
   return (
     <AppShell crumb={[{ label: t("page.crumbLab") }, { label: t("page.crumbSkills") }]}>
-      {drawer && drawerOpen && (
-        <SkillDrawer
-          key={drawer.mode === "import" ? "import" : "skill"}
-          skill={selected}
-          state={drawer}
-          onChange={setDrawer}
-          onClose={() => setDrawer(null)}
-        />
-      )}
+      {drawer && <SkillDrawer key={drawer.mode} state={drawer} onSaved={openSkill} onClose={() => setDrawer(null)} />}
       <input
         ref={fileInput}
         type="file"
@@ -101,7 +94,7 @@ export function SkillsListView() {
               <SkillCard
                 key={sk.id}
                 skill={sk}
-                onOpen={() => setDrawer({ mode: "view", id: sk.id })}
+                onOpen={() => openSkill(sk.id)}
                 onToggle={(enabled) => update.mutate({ id: sk.id, patch: { enabled } })}
               />
             ))}

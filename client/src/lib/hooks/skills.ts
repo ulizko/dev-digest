@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { AgentSkillLink, Skill, SkillImportPreview, SkillListItem } from "@devdigest/shared";
+import type { AgentSkillLink, Skill, SkillImportPreview, SkillListItem, SkillVersion } from "@devdigest/shared";
 
 export type SkillDraft = Pick<Skill, "name" | "description" | "type" | "body">;
 export type SkillPatch = Partial<SkillDraft> & { enabled?: boolean };
@@ -12,6 +12,29 @@ export function useSkills() {
   return useQuery({
     queryKey: ["skills"],
     queryFn: () => api.get<SkillListItem[]>("/skills"),
+  });
+}
+
+export function useSkill(id: string) {
+  return useQuery({
+    queryKey: ["skills", id],
+    queryFn: () => api.get<Skill>(`/skills/${id}`),
+  });
+}
+
+export function useSkillVersions(id: string) {
+  return useQuery({
+    queryKey: ["skills", id, "versions"],
+    queryFn: () => api.get<SkillVersion[]>(`/skills/${id}/versions`),
+  });
+}
+
+export function useRestoreSkillVersion() {
+  const invalidate = useInvalidateSkills();
+  return useMutation({
+    mutationFn: ({ id, version }: { id: string; version: number }) =>
+      api.post<Skill>(`/skills/${id}/versions/${version}/restore`),
+    onSuccess: invalidate,
   });
 }
 

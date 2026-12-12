@@ -15,6 +15,11 @@ const CreateSkillBody = z.object({
   body: SkillBody,
 });
 
+const VersionParams = z.object({
+  id: z.string().uuid(),
+  version: z.coerce.number().int().positive(),
+});
+
 const ImportPreviewBody = z.object({
   filename: z.string().min(1).max(255),
   content_base64: z.string().min(1).base64(),
@@ -61,6 +66,20 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
     const { workspaceId } = await getContext(app.container, req);
     const skill = await service.update(workspaceId, req.params.id, req.body);
     if (!skill) throw new NotFoundError('Skill not found');
+    return skill;
+  });
+
+  app.get('/skills/:id/versions', { schema: { params: IdParams } }, async (req) => {
+    const { workspaceId } = await getContext(app.container, req);
+    const versions = await service.listVersions(workspaceId, req.params.id);
+    if (!versions) throw new NotFoundError('Skill not found');
+    return versions;
+  });
+
+  app.post('/skills/:id/versions/:version/restore', { schema: { params: VersionParams } }, async (req) => {
+    const { workspaceId } = await getContext(app.container, req);
+    const skill = await service.restore(workspaceId, req.params.id, req.params.version);
+    if (!skill) throw new NotFoundError('Skill version not found');
     return skill;
   });
 

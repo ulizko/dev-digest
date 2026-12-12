@@ -1,5 +1,9 @@
-import type { Skill, SkillListItem, SkillSource, SkillType } from '@devdigest/shared';
-import type { SkillRow } from '../../db/rows.js';
+import type { Skill, SkillListItem, SkillSource, SkillType, SkillVersion } from '@devdigest/shared';
+import type { SkillRow, SkillVersionRow } from '../../db/rows.js';
+
+export function toSkillVersionDto(row: SkillVersionRow): SkillVersion {
+  return { skill_id: row.skillId, version: row.version, body: row.body, created_at: row.createdAt.toISOString() };
+}
 
 export function toSkillDto(row: SkillRow): Skill {
   return {

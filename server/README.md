@@ -73,7 +73,7 @@ flowchart TB
   end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
-    skills["skills<br/>/skills · /skills/:id · /skills/import · /skills/import/preview"]
+    skills["skills<br/>/skills · /skills/:id · /skills/:id/versions · /skills/:id/versions/:version/restore · /skills/import · /skills/import/preview"]
     conventions["conventions<br/>/repos/:id/conventions · /extract · /skill<br/>/repos/:id/conventions/:conventionId"]
   end
   subgraph Intel["Repo intelligence"]

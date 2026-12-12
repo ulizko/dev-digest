@@ -232,6 +232,73 @@ d('skills API', () => {
     await app.close();
   });
 
+  describe('versions and restore', () => {
+    async function editedTwice(app: App, name: string) {
+      const skill = await createSkill(app, name, 'body v1');
+      for (const body of ['body v2', 'body v3']) {
+        await app.inject({ method: 'PUT', url: `/skills/${skill.id}`, payload: { body } });
+      }
+      return skill.id;
+    }
+
+    it('lists versions newest first', async () => {
+      const app = await makeApp();
+      const id = await editedTwice(app, 'versions-list');
+      const res = await app.inject({ method: 'GET', url: `/skills/${id}/versions` });
+      expect(res.statusCode).toBe(200);
+      const versions = res.json() as Array<Record<string, unknown>>;
+      expect(versions.map((v) => [v.version, v.body])).toEqual([
+        [3, 'body v3'],
+        [2, 'body v2'],
+        [1, 'body v1'],
+      ]);
+      expect(Object.keys(versions[0]!).sort()).toEqual(['body', 'created_at', 'skill_id', 'version']);
+      expect(versions[0]!.skill_id).toBe(id);
+      expect(new Date(versions[0]!.created_at as string).toISOString()).toBe(versions[0]!.created_at);
+      await app.close();
+    });
+
+    it('restores an old body as the next version', async () => {
+      const app = await makeApp();
+      const id = await editedTwice(app, 'versions-restore');
+      const res = await app.inject({ method: 'POST', url: `/skills/${id}/versions/1/restore` });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ version: 4, body: 'body v1' });
+      expect((await versionRows(id)).map((v) => v.version).sort()).toEqual([1, 2, 3, 4]);
+      await app.close();
+    });
+
+    it('restoring the current body adds no version', async () => {
+      const app = await makeApp();
+      const id = await editedTwice(app, 'versions-noop');
+      const res = await app.inject({ method: 'POST', url: `/skills/${id}/versions/3/restore` });
+      expect(res.json()).toMatchObject({ version: 3, body: 'body v3' });
+      expect(await versionRows(id)).toHaveLength(3);
+      await app.close();
+    });
+
+    it('404s for a missing version or another workspace, 422s for a bad version', async () => {
+      const app = await makeApp();
+      const id = await editedTwice(app, 'versions-404');
+      const foreign = await new SkillsRepository(pg.handle.db).insert({
+        workspaceId: await otherWorkspaceId(),
+        name: 'foreign',
+        description: 'x',
+        type: 'rubric',
+        body: 'x',
+        source: 'manual',
+      });
+      const status = async (method: 'GET' | 'POST', url: string) => (await app.inject({ method, url })).statusCode;
+      expect(await status('POST', `/skills/${id}/versions/9/restore`)).toBe(404);
+      expect(await status('GET', `/skills/${foreign.id}/versions`)).toBe(404);
+      expect(await status('POST', `/skills/${foreign.id}/versions/1/restore`)).toBe(404);
+      for (const bad of ['abc', '0', '1.5']) {
+        expect(await status('POST', `/skills/${id}/versions/${bad}/restore`)).toBe(422);
+      }
+      await app.close();
+    });
+  });
+
   it('empty PUT is rejected', async () => {
     const app = await makeApp();
     const skill = await createSkill(app, 'empty-put');

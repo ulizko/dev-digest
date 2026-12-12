@@ -134,6 +134,15 @@ export type Skill = z.infer<typeof Skill>;
 export const SkillListItem = Skill.extend({ agent_count: z.number().int() });
 export type SkillListItem = z.infer<typeof SkillListItem>;
 
+/** An immutable body snapshot; a body edit or restore adds the next one. */
+export const SkillVersion = z.object({
+  skill_id: z.string(),
+  version: z.number().int(),
+  body: z.string(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
+
 /** Core of a skill file parsed for import; `ignored` lists archive entries left unextracted. */
 export const SkillImportPreview = z.object({
   name: z.string(),

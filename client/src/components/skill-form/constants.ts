@@ -1,4 +1,4 @@
-import type { SkillDraft } from "../../../../../../lib/hooks/skills";
+import type { SkillDraft } from "@/lib/hooks/skills";
 
 export const SKILL_TYPES = ["rubric", "convention", "security", "custom"] as const;
 

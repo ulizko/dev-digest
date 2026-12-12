@@ -1,7 +1,7 @@
-import { and, asc, count, eq, getTableColumns } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { SkillRow } from '../../db/rows.js';
+import type { SkillRow, SkillVersionRow } from '../../db/rows.js';
 import type { SkillSource, SkillType } from '@devdigest/shared';
 
 export type { SkillRow };
@@ -85,6 +85,23 @@ export class SkillsRepository {
       }
       return row;
     });
+  }
+
+  /** Callers check the skill belongs to the workspace first (skill_versions has no workspace_id). */
+  async listVersions(skillId: string): Promise<SkillVersionRow[]> {
+    return this.db
+      .select()
+      .from(t.skillVersions)
+      .where(eq(t.skillVersions.skillId, skillId))
+      .orderBy(desc(t.skillVersions.version));
+  }
+
+  async getVersion(skillId: string, version: number): Promise<SkillVersionRow | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(t.skillVersions)
+      .where(and(eq(t.skillVersions.skillId, skillId), eq(t.skillVersions.version, version)));
+    return row;
   }
 
   async remove(workspaceId: string, id: string): Promise<boolean> {
