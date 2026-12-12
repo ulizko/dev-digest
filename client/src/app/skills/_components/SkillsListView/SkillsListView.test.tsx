@@ -1,8 +1,10 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, act, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { SkillListItem } from "@devdigest/shared";
 import messages from "../../../../../messages/en/skills.json";
+import common from "../../../../../messages/en/common.json";
+import { ConfirmProvider } from "../../../../lib/confirm";
 
 const skillsQuery = { data: undefined as SkillListItem[] | undefined, isLoading: false, isError: false, refetch: vi.fn() };
 const mutate = vi.fn();
@@ -50,8 +52,10 @@ const skill = (id: string, name: string, body: string): SkillListItem => ({
 
 function renderView() {
   render(
-    <NextIntlClientProvider locale="en" messages={{ skills: messages }}>
-      <SkillsListView />
+    <NextIntlClientProvider locale="en" messages={{ skills: messages, common }}>
+      <ConfirmProvider>
+        <SkillsListView />
+      </ConfirmProvider>
     </NextIntlClientProvider>,
   );
 }
@@ -226,18 +230,30 @@ describe("SkillsListView", () => {
     expect(screen.getByText("Check edges.")).toBeInTheDocument();
   });
 
-  it("deletes only after confirming and closes the drawer", () => {
+  it("deletes only after confirming and closes the drawer", async () => {
     openEdit();
     fireEvent.click(button("Delete"));
-    expect(screen.getByText("Delete this skill?")).toBeInTheDocument();
+    const confirm = await screen.findByRole("alertdialog", { name: /Delete skill "/ });
+    expect(within(confirm).getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(removeMutate).not.toHaveBeenCalled();
     removeMutate.mockImplementation((_id, opts) => {
       skillsQuery.data = [];
       opts.onSuccess();
     });
-    fireEvent.click(button("Confirm delete"));
-    expect(removeMutate).toHaveBeenCalledWith("a", expect.anything());
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete skill" }));
+    await vi.waitFor(() => expect(removeMutate).toHaveBeenCalledWith("a", expect.anything()));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("Escape in the delete confirmation keeps the drawer open and deletes nothing", async () => {
+    openEdit();
+    fireEvent.click(button("Delete"));
+    await screen.findByRole("alertdialog");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(removeMutate).not.toHaveBeenCalled();
   });
 
   it("previews an imported file with an honest notice and the skipped files", async () => {

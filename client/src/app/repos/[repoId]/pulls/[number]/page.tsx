@@ -20,6 +20,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePrReviews, useCancelRun, usePrActiveRuns, usePrRuns, useDeleteRun } from "../../../../../lib/hooks/reviews";
 import { useActiveRepo, useRepoNotFound } from "../../../../../lib/repo-context";
 import { ApiError } from "../../../../../lib/api";
+import { useConfirm } from "../../../../../lib/confirm";
+import { useTranslations } from "next-intl";
 import { githubPrUrl } from "../../../../../lib/github-urls";
 import type { FindingRecord } from "@devdigest/shared";
 
@@ -45,6 +47,8 @@ export default function PRDetailPage() {
   const { data: activeRuns } = usePrActiveRuns(prId);
   const { data: prRuns } = usePrRuns(prId);
   const deleteRun = useDeleteRun(prId);
+  const confirm = useConfirm();
+  const tDeleteRun = useTranslations("prReview.deleteRun");
   const liveRunIds = (activeRuns ?? []).map((r) => r.run_id);
   const reviewRunning = liveRunIds.length > 0;
   const cancel = useCancelRun();
@@ -149,9 +153,13 @@ export default function PRDetailPage() {
             headSha={pr.head_sha}
             cancelMutation={cancel}
             onOpenTrace={(id) => setParam("trace", id)}
-            onDelete={(id) => {
-              if (window.confirm("Delete this run from history? (its logs are removed too)"))
-                deleteRun.mutate(id);
+            onDelete={async (id) => {
+              const ok = await confirm({
+                title: tDeleteRun("title"),
+                body: tDeleteRun("body"),
+                confirmLabel: tDeleteRun("confirm"),
+              });
+              if (ok) deleteRun.mutate(id);
             }}
             onRunDone={() => {
               invalidateActiveRuns();

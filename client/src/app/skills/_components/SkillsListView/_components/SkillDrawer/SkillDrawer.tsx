@@ -12,6 +12,7 @@ import {
   type SkillDraft,
 } from "../../../../../../lib/hooks/skills";
 import { notify } from "../../../../../../lib/toast";
+import { useConfirm } from "../../../../../../lib/confirm";
 import { SkillForm } from "./_components/SkillForm";
 import { SkillPreview } from "./_components/SkillPreview";
 import { EMPTY_DRAFT } from "./constants";
@@ -44,7 +45,7 @@ export function SkillDrawer({
   const [draft, setDraft] = React.useState<SkillDraft>(() =>
     state.mode === "import" ? draftOf(state.preview) : EMPTY_DRAFT,
   );
-  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
+  const confirm = useConfirm();
   const pending = create.isPending || update.isPending || remove.isPending || importSkill.isPending;
 
   const view = (id: string) => onChange({ mode: "view", id });
@@ -82,8 +83,14 @@ export function SkillDrawer({
     );
   };
 
-  const confirmDelete = () => {
+  const deleteSkill = async () => {
     if (!skill) return;
+    const ok = await confirm({
+      title: t("form.deleteConfirmTitle", { name: skill.name }),
+      body: t("form.deleteConfirmBody"),
+      confirmLabel: t("form.deleteConfirm"),
+    });
+    if (!ok) return;
     remove.mutate(skill.id, {
       onSuccess: () => {
         notify.success(t("form.deleted", { name: skill.name }));
@@ -95,7 +102,6 @@ export function SkillDrawer({
   const startEdit = () => {
     if (!skill) return;
     setDraft(draftOf(skill));
-    setConfirmingDelete(false);
     onChange({ mode: "edit", id: skill.id });
   };
 
@@ -123,18 +129,6 @@ export function SkillDrawer({
         </Button>
       </div>
     );
-  } else if (confirmingDelete) {
-    footer = (
-      <div style={s.footer}>
-        <span style={s.confirmText}>{t("form.confirmDeleteQuestion")}</span>
-        <Button kind="danger" onClick={confirmDelete} disabled={pending}>
-          {t("form.confirmDelete")}
-        </Button>
-        <Button kind="ghost" onClick={() => setConfirmingDelete(false)}>
-          {t("form.cancel")}
-        </Button>
-      </div>
-    );
   } else {
     footer = (
       <div style={s.footer}>
@@ -142,7 +136,7 @@ export function SkillDrawer({
         <Button kind="ghost" onClick={() => view(state.id)}>
           {t("form.cancel")}
         </Button>
-        <Button kind="danger" icon="Trash" onClick={() => setConfirmingDelete(true)} style={{ marginLeft: "auto" }}>
+        <Button kind="danger" icon="Trash" onClick={deleteSkill} disabled={pending} style={{ marginLeft: "auto" }}>
           {t("form.delete")}
         </Button>
       </div>

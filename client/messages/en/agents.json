@@ -1,7 +1,10 @@
 {
   "card": {
     "noDescription": "No description",
-    "skillCount": "{count, plural, one {# skill} other {# skills}}"
+    "skillCount": "{count, plural, one {# skill} other {# skills}}",
+    "deleteTitle": "Delete agent \"{name}\"?",
+    "deleteBody": "Its config, versions and skill links are removed; past runs stay in history. This cannot be undone.",
+    "deleteConfirm": "Delete agent"
   },
   "list": {
     "breadcrumbLab": "Skills Lab",

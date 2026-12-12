@@ -1,9 +1,15 @@
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Agent } from "@devdigest/shared";
 import messages from "../../../../../messages/en/agents.json";
+import common from "../../../../../messages/en/common.json";
+import { ConfirmProvider } from "../../../../lib/confirm";
+
+const deleteMutate = vi.fn();
+vi.mock("../../../../lib/hooks/agents", () => ({ useDeleteAgent: () => ({ mutate: deleteMutate, isPending: false }) }));
+
 import { AgentCard } from "./AgentCard";
 
 afterEach(cleanup);
@@ -27,8 +33,8 @@ function renderWithIntl(ui: React.ReactElement) {
   const qc = new QueryClient();
   return render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ agents: messages }}>
-        {ui}
+      <NextIntlClientProvider locale="en" messages={{ agents: messages, common }}>
+        <ConfirmProvider>{ui}</ConfirmProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
@@ -50,5 +56,24 @@ describe("AgentCard (smoke)", () => {
   it("falls back to a translated placeholder when description is empty", () => {
     renderWithIntl(<AgentCard ag={{ ...AGENT, description: "" }} />);
     expect(screen.getByText("No description")).toBeInTheDocument();
+  });
+
+  it("deletes only after confirming, without selecting the card", async () => {
+    const onClick = vi.fn();
+    renderWithIntl(<AgentCard ag={AGENT} onClick={onClick} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete agent" }));
+    const dialog = await screen.findByRole("alertdialog", { name: 'Delete agent "Security Reviewer"?' });
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete agent" }).find((b) => dialog.contains(b))!);
+    await vi.waitFor(() => expect(deleteMutate).toHaveBeenCalledWith(AGENT.id));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("Cancel deletes nothing", async () => {
+    deleteMutate.mockReset();
+    renderWithIntl(<AgentCard ag={AGENT} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete agent" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(deleteMutate).not.toHaveBeenCalled();
   });
 });

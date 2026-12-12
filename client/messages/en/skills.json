@@ -53,8 +53,9 @@
     "saving": "Saving…",
     "cancel": "Cancel",
     "delete": "Delete",
-    "confirmDeleteQuestion": "Delete this skill?",
-    "confirmDelete": "Confirm delete",
+    "deleteConfirmTitle": "Delete skill \"{name}\"?",
+    "deleteConfirmBody": "It is unlinked from every agent and its versions are removed. This cannot be undone.",
+    "deleteConfirm": "Delete skill",
     "created": "Created \"{name}\"",
     "saved": "Saved \"{name}\" (v{version})",
     "deleted": "Deleted \"{name}\""

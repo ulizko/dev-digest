@@ -8,7 +8,11 @@ export function Modal({
   onClose,
   children,
   footer,
+  role = "dialog",
+  describedBy,
 }: {
+  role?: "dialog" | "alertdialog";
+  describedBy?: string;
   width?: number;
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -32,9 +36,10 @@ export function Modal({
         style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", animation: "ddfadein .15s ease" }}
       />
       <div
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}
+        aria-describedby={describedBy}
         style={{
           position: "relative",
           width,
