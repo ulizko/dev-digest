@@ -106,6 +106,49 @@ describe("SkillsTab", () => {
     expect(button("Move skill-a down")).toBeEnabled();
   });
 
+  describe("drag and drop", () => {
+    const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: "", dropEffect: "" };
+    const grip = (name: string) => screen.getByTitle(`Drag ${name} to reorder`);
+    const row = (name: string) => screen.getByText(name).closest("li")!;
+    const dragOnto = (from: string, onto: string) => {
+      fireEvent.dragStart(grip(from), { dataTransfer });
+      fireEvent.dragOver(row(onto), { dataTransfer });
+      fireEvent.drop(row(onto), { dataTransfer });
+    };
+    const order = () => sent().skills.map((l: { skill_id: string }) => l.skill_id);
+
+    it("drops a skill onto another row's place", () => {
+      renderTab();
+      dragOnto("skill-a", "skill-c");
+      expect(order()).toEqual(["b", "c", "a"]);
+    });
+
+    it("drops upwards onto the first row", () => {
+      renderTab();
+      dragOnto("skill-c", "skill-a");
+      expect(order()).toEqual(["c", "a", "b"]);
+    });
+
+    it("sends nothing when dropped onto itself", () => {
+      renderTab();
+      dragOnto("skill-b", "skill-b");
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it("ignores a drop that did not start on a grip", () => {
+      renderTab();
+      fireEvent.dragOver(row("skill-a"), { dataTransfer });
+      fireEvent.drop(row("skill-a"), { dataTransfer });
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it("does not offer the grip while a save is in flight", () => {
+      state.isPending = true;
+      renderTab();
+      expect(grip("skill-a")).toHaveAttribute("draggable", "false");
+    });
+  });
+
   it("unlinks a skill", () => {
     renderTab();
     fireEvent.click(button("Unlink skill-a"));

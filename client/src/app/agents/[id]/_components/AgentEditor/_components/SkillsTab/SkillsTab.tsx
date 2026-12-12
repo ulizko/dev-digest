@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { useTranslations } from "next-intl";
 import { ErrorState, Skeleton } from "@devdigest/ui";
 import type { AgentSkillLink, SkillListItem } from "@devdigest/shared";
@@ -36,6 +37,8 @@ function LoadedSkillsTab({
   const t = useTranslations("agents");
   const save = useSetAgentSkills();
   const busy = save.isPending;
+  const [dragged, setDragged] = React.useState<string | null>(null);
+  const [target, setTarget] = React.useState<string | null>(null);
 
   const byId = new Map(skills.map((sk) => [sk.id, sk]));
   const rows = links.flatMap((l) => {
@@ -44,6 +47,17 @@ function LoadedSkillsTab({
   });
   const current: SkillLinkInput[] = rows.map((r) => ({ skill_id: r.skill.id, enabled: r.enabled }));
   const send = (next: SkillLinkInput[]) => save.mutate({ agentId, skills: next });
+
+  const endDrag = () => {
+    setDragged(null);
+    setTarget(null);
+  };
+  const drop = (onto: string) => {
+    const from = current.findIndex((l) => l.skill_id === dragged);
+    const to = current.findIndex((l) => l.skill_id === onto);
+    endDrag();
+    if (!busy && from >= 0 && to >= 0 && from !== to) send(moveLink(current, from, to));
+  };
 
   const enabledCount = rows.filter((r) => r.enabled && r.skill.enabled).length;
   const unlinked = skills.filter((sk) => !links.some((l) => l.skill_id === sk.id));
@@ -69,9 +83,14 @@ function LoadedSkillsTab({
               isFirst={i === 0}
               isLast={i === rows.length - 1}
               busy={busy}
+              dropTarget={target === r.skill.id}
               onToggle={() => send(toggleLink(current, r.skill.id))}
-              onMove={(delta) => send(moveLink(current, i, delta))}
+              onMove={(delta) => send(moveLink(current, i, i + delta))}
               onUnlink={() => send(removeLink(current, r.skill.id))}
+              onDragStart={() => setDragged(r.skill.id)}
+              onDragOver={dragged ? () => setTarget(r.skill.id) : undefined}
+              onDrop={() => drop(r.skill.id)}
+              onDragEnd={endDrag}
             />
           ))}
         </ol>

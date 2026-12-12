@@ -90,7 +90,7 @@
   "skills": {
     "title": "Skills",
     "enabledCount": "{linked} of {total} enabled",
-    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt.",
+    "orderHint": "Drag rows or use the arrows to reorder — earlier skills appear earlier in the assembled prompt.",
     "link": "Link skill",
     "allLinked": "All skills are linked",
     "linkSelected": "Link {count, plural, one {# skill} other {# skills}}",
@@ -98,6 +98,7 @@
     "loadError": "Could not load this agent's skills.",
     "disabledGlobally": "disabled globally — won't run until enabled on the Skills page",
     "enableFor": "Enable {name} for this agent",
+    "dragHandle": "Drag {name} to reorder",
     "moveUp": "Move {name} up",
     "moveDown": "Move {name} down",
     "unlink": "Unlink {name}"

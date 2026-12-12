@@ -1,9 +1,9 @@
 import type { SkillLinkInput } from "../../../../../../../lib/hooks/skills";
 
-export function moveLink(links: SkillLinkInput[], index: number, delta: -1 | 1): SkillLinkInput[] {
+export function moveLink(links: SkillLinkInput[], from: number, to: number): SkillLinkInput[] {
   const next = [...links];
-  const [moved] = next.splice(index, 1);
-  next.splice(index + delta, 0, moved!);
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved!);
   return next;
 }
 
