@@ -6,7 +6,10 @@ import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
+  API_CONTRACT_REVIEWER_PROMPT,
 } from './seed-prompts.js';
+import { API_CONTRACT_SKILLS, TEST_QUALITY_SKILLS, type SeedSkill } from './seed-skills.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -18,11 +21,13 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  *
  * Seeds: default workspace + system user + membership, default settings,
  * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
- * with a few findings, and the three built-in agents (General + Security +
- * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
+ * with a few findings, and the built-in agents (General, Security, Performance,
+ * Test Quality, API Contract), all on the default openrouter/deepseek-v4-flash
+ * provider+model. The last two come with their linked skills (./seed-skills.ts),
+ * created only together with a missing agent so user edits to links survive.
  *
- * Later milestones populate the other tables (skills, conventions, memory, eval,
- * …) once their features are built — they start empty here.
+ * Later milestones populate the other tables (conventions, memory, eval, …)
+ * once their features are built — they start empty here.
  */
 
 export const DEFAULT_WORKSPACE_NAME = 'default';
@@ -211,13 +216,54 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       version: 1,
       createdBy: userId,
     },
+    {
+      workspaceId,
+      name: 'Test Quality Reviewer',
+      description: 'Flags weak tests: uncovered branches, missed edge cases, over-mocking and flakiness.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
+    {
+      workspaceId,
+      name: 'API Contract Reviewer',
+      description:
+        'Flags changes that break the public API: removed or renamed routes and fields, response shape changes, missing major bumps, silent removals.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: API_CONTRACT_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
   ];
+  const seedSkills: Record<string, SeedSkill[]> = {
+    'Test Quality Reviewer': TEST_QUALITY_SKILLS,
+    'API Contract Reviewer': API_CONTRACT_SKILLS,
+  };
   for (const a of seedAgents) {
     const [existing] = await db
       .select()
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
-    if (!existing) await db.insert(t.agents).values(a);
+    if (existing) continue;
+    await db.transaction(async (tx) => {
+      const [agent] = await tx.insert(t.agents).values(a).returning();
+      for (const [order, s] of (seedSkills[a.name] ?? []).entries()) {
+        let [skill] = await tx
+          .select()
+          .from(t.skills)
+          .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, s.name)));
+        if (!skill) {
+          [skill] = await tx.insert(t.skills).values({ ...s, workspaceId }).returning();
+          await tx.insert(t.skillVersions).values({ skillId: skill!.id, version: skill!.version, body: skill!.body });
+        }
+        await tx.insert(t.agentSkills).values({ agentId: agent!.id, skillId: skill!.id, order, enabled: true });
+      }
+    });
   }
 
   return { workspaceId, userId };
