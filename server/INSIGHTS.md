@@ -61,9 +61,13 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-04
 - M4 Conventions Extractor (`specs/M4-conventions.md`): configs + top-12 ranked samples → one structured call → evidence grounded against the same truncated sample text, Re-scan replaces pending under the repo row lock; live run on ulizko/dev-digest kept 8/8, skill reached the reviewer prompt (`src/modules/conventions/service.ts:88`).
 
+### 2026-12-13
+- Skill versions API: `GET /skills/:id/versions` + `POST …/versions/:version/restore`; restore reuses `update`, so the same body is a no-op and history only grows (`src/modules/skills/service.ts:56`).
+
 ## Open Questions
 
 - 2026-12-03 — `/runs/:id/events`, cancel and `/runs/:id/trace` never check the run's workspace; since M3.3 a trace carries full skill bodies. Fine for a single-user local tool — needs its own ticket before multi-tenant use (`src/modules/reviews/routes.ts:48`)
 - 2026-12-04 — Re-scan dedupes new candidates against accepted ones only by exact rule text (trim + lowercase), but the model rephrases accepted rules on every scan: live, 3 accepted rules came back as 3 near-duplicate pending ones. Consider deduping by `evidence_path` + snippet, or listing accepted rules in the prompt as "already known" (`src/modules/conventions/repository.ts:62`)
 - 2026-12-04 — Codex (gpt-5.6-sol) flagged a TOCTOU in `readContainedFile`: it validates with `realpath`/`stat`, then reopens the path with `readFile`, so a concurrent resync (`git reset --hard`) could swap in a symlink or a bigger file between the two. Pre-existing and shared by repo-intel, astgrep and conventions — fix in its own ticket (open once, `fstat` the descriptor, read ≤ maxBytes+1) (`src/platform/contained-read.ts:33`)
 - 2026-12-04 — `reviews.it.test.ts` "puts only skills enabled for the agent…" failed once in a full parallel `.it.test` run (`trace.prompt_assembly` undefined) and passed 3/3 alone; likely a race between the run finishing and the trace read. Re-run before chasing it, and file a ticket if it recurs (`test/reviews.it.test.ts:229`)
+- 2026-12-13 — The `reviews.it.test.ts` "puts only skills enabled for the agent…" flake recurred on 2026-12-12 and 2026-12-13: one failure per full 314-test parallel run, 8/8 when run alone. Two repeats now, so the ticket from the 2026-12-04 entry is due (`test/reviews.it.test.ts:229`)

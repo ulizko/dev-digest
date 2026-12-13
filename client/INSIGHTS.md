@@ -32,6 +32,9 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)
 
+- 2026-12-13 — The `.next` clash needs dev and build running at the same time: stopping dev, running `pnpm build`, then starting `pnpm dev` again served pages fine with no `rm -rf .next` (checked live on `/skills`) (`package.json:7`)
+- 2026-12-13 — `@devdigest/ui` `Tabs` renders plain `<button>`s with no `role="tab"`, so `getByRole("tab")` finds nothing; query `getByRole("button", { name: /Label/ })` (`src/vendor/ui/kit/Tabs.tsx:25`, `src/app/skills/[id]/_components/SkillEditorView/SkillEditorView.test.tsx:74`)
+
 ## Recurring Errors & Fixes
 
 - 2026-11-22 — `Module not found: Can't resolve './contracts/findings.js'` (from `src/vendor/shared/index.ts`) in the Next dev build means a component imports a runtime VALUE from `@devdigest/shared` (e.g. `Severity.options`); tsc and vitest still pass because vite resolves `.js`→`.ts`, webpack does not. Use only `import type` from `@devdigest/shared` and mirror values locally, then check the page in the running app (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts:4`, precedent `src/lib/feature-models.ts:5`)
@@ -55,5 +58,8 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-12-04
 - M4 Conventions page (`../server/specs/M4-conventions.md`): accept / edit / reject cards, Re-scan, and "Accept as Skill (N)" modal → `convention`/`extracted` skill. Checked live end to end: extract → skill → linked to General Reviewer → in the trace prompt (`src/app/repos/[repoId]/conventions/_components/ConventionsView/ConventionsView.tsx:15`).
+
+### 2026-12-13
+- Round-2 follow-ups: `/skills/:id` page (Config / Preview / Versioning with diff + restore); Codex caught that an O(n·m) line diff freezes at the 50 000-char body limit — common head/tail trim + a cell cap fixed it (`src/app/skills/[id]/_components/SkillEditorView/_components/VersionsTab/helpers.ts:13`).
 
 ## Open Questions
