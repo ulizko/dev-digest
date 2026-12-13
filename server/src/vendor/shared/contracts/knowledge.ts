@@ -115,7 +115,7 @@ export type MemoryItem = z.infer<typeof MemoryItem>;
 export const SkillType = z.enum(['rubric', 'convention', 'security', 'custom']);
 export type SkillType = z.infer<typeof SkillType>;
 
-export const SkillSource = z.enum(['manual', 'imported_url', 'extracted', 'community']);
+export const SkillSource = z.enum(['manual', 'imported_file', 'imported_url', 'extracted', 'community']);
 export type SkillSource = z.infer<typeof SkillSource>;
 
 export const Skill = z.object({
@@ -130,6 +130,28 @@ export const Skill = z.object({
   evidence_files: z.array(z.string()).nullish(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+export const SkillListItem = Skill.extend({ agent_count: z.number().int() });
+export type SkillListItem = z.infer<typeof SkillListItem>;
+
+/** An immutable body snapshot; a body edit or restore adds the next one. */
+export const SkillVersion = z.object({
+  skill_id: z.string(),
+  version: z.number().int(),
+  body: z.string(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
+
+/** Core of a skill file parsed for import; `ignored` lists archive entries left unextracted. */
+export const SkillImportPreview = z.object({
+  name: z.string(),
+  description: z.string(),
+  type: SkillType,
+  body: z.string(),
+  ignored: z.array(z.string()),
+});
+export type SkillImportPreview = z.infer<typeof SkillImportPreview>;
 
 export const CommunitySkill = z.object({
   name: z.string(),
@@ -146,10 +168,25 @@ export const ConventionCandidate = z.object({
   rule: z.string(),
   evidence_path: z.string(),
   evidence_snippet: z.string(),
+  /** Where the snippet sits in the scanned commit; null for rows scanned before lines were stored. */
+  evidence_location: z
+    .object({
+      start_line: z.number().int().positive(),
+      end_line: z.number().int().positive(),
+      sha: z.string().min(1),
+    })
+    .refine((l) => l.end_line >= l.start_line, { message: 'end_line must not precede start_line' })
+    .nullable(),
   confidence: z.number().min(0).max(1),
   accepted: z.boolean(),
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
+
+export const ConventionUpdate = z.object({
+  rule: z.string().trim().min(1).max(500).optional(),
+  accepted: z.boolean().optional(),
+});
+export type ConventionUpdate = z.infer<typeof ConventionUpdate>;
 
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a
@@ -191,10 +228,14 @@ export const Agent = z.object({
 });
 export type Agent = z.infer<typeof Agent>;
 
+export const AgentListItem = Agent.extend({ skill_count: z.number().int() });
+export type AgentListItem = z.infer<typeof AgentListItem>;
+
 export const AgentSkillLink = z.object({
   agent_id: z.string(),
   skill_id: z.string(),
   order: z.number().int(),
+  enabled: z.boolean(),
 });
 export type AgentSkillLink = z.infer<typeof AgentSkillLink>;
 

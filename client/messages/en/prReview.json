@@ -120,5 +120,16 @@
     "openTrace": "Open run trace & logs",
     "deleteRun": "Delete run",
     "tokens": "{count} tok"
+  },
+  "deleteRun": {
+    "title": "Delete this run from history?",
+    "body": "Its logs are removed too.",
+    "confirm": "Delete run"
+  },
+  "deleteReview": {
+    "title": "Delete the \"{agent}\" review run?",
+    "body": "Its findings are removed too.",
+    "confirm": "Delete review",
+    "fallbackAgent": "agent"
   }
 }

@@ -17,6 +17,9 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Captures non-obvious learnings into per-package `INSIGHTS.md` |
+| [ui-architecture](ui-architecture/SKILL.md) | Frontend | Where pages, components, hooks, strings and tests go in `client/` |
+| [onion-architecture](onion-architecture/SKILL.md) | Backend | Route → service → repository/ports layering in `server/`; adapters at the edge |
+| [pr-self-review](pr-self-review/SKILL.md) | Shared | Manual only (`/pr-self-review`): routes the uncommitted diff to the skills above, read-only report |
 
 ## What Are Skills?
 

@@ -218,6 +218,74 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     await app.close();
   });
 
+  async function traceSkillsFor(app: Awaited<ReturnType<typeof appWith>>, agentId: string) {
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const res = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId } });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${res.json().runs[0].run_id}/trace` })).json();
+    return trace.prompt_assembly.skills;
+  }
+
+  it('puts only skills enabled for the agent and globally into the prompt, in link order', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Skilled', provider: 'openai', model: 'gpt-4.1', system_prompt: 'sec' },
+      })
+    ).json();
+    const skill = async (name: string) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/skills',
+          payload: { name, description: 'Use when X.', type: 'rubric', body: `Rule of ${name}.` },
+        })
+      ).json().id as string;
+    const on = await skill('prompt-on');
+    const offForAgent = await skill('prompt-off-agent');
+    const offGlobally = await skill('prompt-off-global');
+    const second = await skill('prompt-second');
+    await app.inject({ method: 'PUT', url: `/skills/${offGlobally}`, payload: { enabled: false } });
+    await app.inject({
+      method: 'POST',
+      url: `/agents/${agent.id}/skills`,
+      payload: {
+        skills: [
+          { skill_id: offGlobally, enabled: true },
+          { skill_id: on, enabled: true },
+          { skill_id: offForAgent, enabled: false },
+          { skill_id: second, enabled: true },
+        ],
+      },
+    });
+    const [ws] = await pg.handle.db.insert(t.workspaces).values({ name: `other-${Math.random()}` }).returning();
+    const [foreign] = await pg.handle.db
+      .insert(t.skills)
+      .values({ workspaceId: ws!.id, name: 'foreign', description: 'd', type: 'custom', source: 'manual', body: 'Foreign rule.' })
+      .returning();
+    await pg.handle.db.insert(t.agentSkills).values({ agentId: agent.id, skillId: foreign!.id, order: 9 });
+
+    expect(await traceSkillsFor(app, agent.id)).toBe(
+      '### prompt-on\nRule of prompt-on.\n\n### prompt-second\nRule of prompt-second.',
+    );
+    await app.close();
+  });
+
+  it('leaves the skills block out when the agent has no enabled skills', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Bare', provider: 'openai', model: 'gpt-4.1', system_prompt: 'sec' },
+      })
+    ).json();
+    expect(await traceSkillsFor(app, agent.id)).toBeNull();
+    await app.close();
+  });
+
   it('dual-provider structured output: anthropic provider returns the same Review shape', async () => {
     const app = await appWith(REVIEW_FIXTURE, 'anthropic');
     const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);

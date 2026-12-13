@@ -7,15 +7,18 @@ export function Textarea({
   placeholder,
   rows = 5,
   mono,
+  label,
 }: {
   value: string;
   onChange?: (v: string) => void;
   placeholder?: string;
   rows?: number;
   mono?: boolean;
+  label?: string;
 }) {
   return (
     <textarea
+      aria-label={label}
       className={mono ? "mono" : undefined}
       value={value}
       rows={rows}

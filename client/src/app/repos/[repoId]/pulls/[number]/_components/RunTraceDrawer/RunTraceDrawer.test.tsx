@@ -63,6 +63,13 @@ describe("A5 Run Trace drawer (smoke)", () => {
     }
   });
 
+  it("estimates tokens for each prompt block", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    const skillsRow = screen.getByText("Skills (dynamic)").parentElement!;
+    expect(skillsRow).toHaveTextContent("≈ 3 tokens");
+  });
+
   it("switches to the live log tab", () => {
     renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
     fireEvent.click(screen.getByText("log"));
