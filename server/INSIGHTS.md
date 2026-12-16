@@ -24,6 +24,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-04 — Conventions are listed by `accepted DESC, confidence DESC` with no tiebreaker, and most candidates score 1.0, so after an edit or accept the refetch can reorder equal-confidence cards; locate a card by its rule text, never by position, in tests and scripted demos (`src/modules/conventions/repository.ts:16`)
 
+- 2026-12-16 — `POST /pulls/:id/review {agentId}` runs a disabled agent: only the `all: true` branch of `resolveTargets` filters on `enabled`. Callers by id (the MCP server) must check `enabled` themselves until the server does (`src/modules/reviews/service.ts:50`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
@@ -71,3 +73,4 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-04 — Codex (gpt-5.6-sol) flagged a TOCTOU in `readContainedFile`: it validates with `realpath`/`stat`, then reopens the path with `readFile`, so a concurrent resync (`git reset --hard`) could swap in a symlink or a bigger file between the two. Pre-existing and shared by repo-intel, astgrep and conventions — fix in its own ticket (open once, `fstat` the descriptor, read ≤ maxBytes+1) (`src/platform/contained-read.ts:33`)
 - 2026-12-04 — `reviews.it.test.ts` "puts only skills enabled for the agent…" failed once in a full parallel `.it.test` run (`trace.prompt_assembly` undefined) and passed 3/3 alone; likely a race between the run finishing and the trace read. Re-run before chasing it, and file a ticket if it recurs (`test/reviews.it.test.ts:229`)
 - 2026-12-13 — The `reviews.it.test.ts` "puts only skills enabled for the agent…" flake recurred on 2026-12-12 and 2026-12-13: one failure per full 314-test parallel run, 8/8 when run alone. Two repeats now, so the ticket from the 2026-12-04 entry is due (`test/reviews.it.test.ts:229`)
+- 2026-12-16 — `POST /runs/:id/cancel` likely never stops a live run: `cancelRun` calls `runBus.cancel()` and then `complete()`, which deletes the id from `cancelled`, so the executor's `isCancelled` check no longer sees it and the run can finish as `done` over the `cancelled` row. Needs its own ticket; the MCP server deliberately does not cancel on client abort until then (`src/platform/sse.ts:79`, `src/modules/reviews/service.ts:85`)

@@ -1,6 +1,6 @@
 # DevDigest
 
-Local-first AI PR review. Four standalone packages — NOT a workspace: each has
+Local-first AI PR review. Five standalone packages — NOT a workspace: each has
 its own package.json + lockfile. Run every command inside the package dir.
 
 | Dir | Package | Stack | Port | PM |
@@ -9,6 +9,7 @@ its own package.json + lockfile. Run every command inside the package dir.
 | client/ | @devdigest/web | Next.js 15 · React 19 · TanStack Query · next-intl | 3000 | pnpm |
 | reviewer-core/ | @devdigest/reviewer-core | pure TS engine, consumed as source via tsconfig alias | — | npm |
 | e2e/ | @devdigest/e2e | agent-browser JSON flows, no LLM | — | npm |
+| mcp/ | @devdigest/mcp | MCP server (stdio) over the API, for Claude Code via `.mcp.json` | — | npm |
 
 Each package has its own AGENTS.md with its conventions — they are not repeated here.
 Every `CLAUDE.md` is a one-line `@AGENTS.md` import for Claude Code: edit
