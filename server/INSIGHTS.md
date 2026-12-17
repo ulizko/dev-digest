@@ -28,6 +28,9 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-17 — Save the run trace before marking `agent_runs` terminal: anything that polls the status (`waitForPrRuns`, the MCP server, CLI) reads `/runs/:id/trace` as soon as it sees `done`, and got a 404 while the trace was still being written. Keep this order in both the success and the failure path; the regression test slows `saveRunTrace` by 300 ms to make the race deterministic (`src/modules/reviews/run-executor.ts:284`, `test/reviews.it.test.ts:290`)
 
+- 2026-12-17 — The repo-intel index can lag the repo by many commits: on 2026-12-17 `ulizko/dev-digest` was indexed at `92268dc` while `main` was `a439e18`, so whole modules (skills, conventions) were missing from blast callers. Blast lines come from the index, not the PR head — link them with the index `lastIndexedSha`, and `POST /repos/:id/resync` before a live check or demo (`src/modules/blast/service.ts:23`)
+
+
 ## Tool & Library Notes
 
 - 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
@@ -41,6 +44,9 @@ Append-only — written via the engineering-insights skill.
 - 2026-11-20 — Drizzle `sum()` returns `string | null` (Postgres numeric), not a number — convert with `Number()` before putting it in a `z.number()` contract, and assert `typeof === 'number'` in the it-test (`src/modules/pulls/routes.ts:140`)
 
 - 2026-11-20 — Run cost for OpenRouter comes from the API's `usage.cost` (verified equal to the OpenRouter Activity dashboard); `PriceBook` → static `pricing.ts` is only a fallback when a response lacks `usage.cost`, and the PriceBook cache is not warmed on boot, so the stale static table (`deepseek-v4-flash` $0.14/$0.28 vs live $0.09/$0.18 per 1M) can leak into a cost on the first such call — refresh the table if fallback numbers look off (`src/adapters/llm/pricing.ts:31`, `reviewer-core/src/llm/openrouter.ts:107`)
+
+- 2026-12-17 — The app sets the zod `serializerCompiler`, so a route `response: { 200: Schema }` is enforced: the body is `safeParse`d and a mismatch throws `ResponseSerializationError` (500). No route used response schemas before blast; add one when "the response passes the contract" must hold (`src/app.ts:66`, `src/modules/blast/routes.ts:14`)
+
 
 ## Recurring Errors & Fixes
 
@@ -67,6 +73,10 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-12-13
 - Skill versions API: `GET /skills/:id/versions` + `POST …/versions/:version/restore`; restore reuses `update`, so the same body is a no-op and history only grows (`src/modules/skills/service.ts:56`).
+
+### 2026-12-17
+- M6 Blast radius (`specs/M6-blast-radius.md`): `GET /pulls/:id/blast` over one `getBlastRadius` call; facade fixes — per-symbol cap instead of a global one, partial index → `index_partial`, flag off → `flag_off` without parsing the clone, callers carry `declFile` (`src/modules/blast/helpers.ts:28`, `src/modules/repo-intel/service.ts:221`).
+
 
 ## Open Questions
 

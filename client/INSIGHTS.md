@@ -28,6 +28,9 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-04 — The active repo comes from the URL path, then `localStorage["dd-repo"]`, then the first repo from the API, so a fresh browser (Playwright, e2e, a demo recording) shows `acme/payments-api` on repo-less pages like /skills and /agents; seed `dd-repo` with the repo id in an init script before the first page load (`src/lib/repo-context.tsx:31`)
 
+- 2026-12-17 — `POST /repos/:id/resync` only enqueues a job, so anything shown from the index stays stale after a Re-index click. Remember the index `updatedAt` at click, poll `useRepoIntelStatus(repoId, true)` until it changes, then invalidate the dependent query; Codex caught the stale map on the Blast radius block (`src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadius/hooks/useReindex.ts:12`)
+
+
 ## Tool & Library Notes
 
 - 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)
@@ -63,5 +66,9 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-12-13
 - Round-2 follow-ups: `/skills/:id` page (Config / Preview / Versioning with diff + restore); Codex caught that an O(n·m) line diff freezes at the 50 000-char body limit — common head/tail trim + a cell cap fixed it (`src/app/skills/[id]/_components/SkillEditorView/_components/VersionsTab/helpers.ts:13`).
+
+### 2026-12-17
+- Blast radius block on the Overview tab (`../server/specs/M6-blast-radius.md`), built by a subagent and finished here; the running app showed long caller paths pushing the caller name out of the box, which tests could not (`src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadius/BlastRadius.tsx:91`)
+
 
 ## Open Questions
