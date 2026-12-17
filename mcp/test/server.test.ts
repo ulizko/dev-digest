@@ -321,14 +321,72 @@ describe('get_conventions', () => {
 });
 
 describe('get_blast_radius', () => {
-  it('honestly says it is not implemented, without calling the API', async () => {
-    const { fetchImpl, calls } = devDigest();
+  const group = (n: number) => ({
+    symbol: `sym${n}`,
+    file: 'src/a.ts',
+    callers: [{ name: 'handler', file: 'src/routes.ts', line: 42 }],
+    endpoints_affected: ['GET /pulls'],
+    crons_affected: ['nightly'],
+  });
+  const blast = (over: object = {}) => ({
+    changed_symbols: [],
+    downstream: [group(1)],
+    summary: '1 symbol reaches 1 endpoint',
+    sha: 'abc',
+    degraded: false,
+    reason: null,
+    ...over,
+  });
+
+  it('returns a compact caller map and refreshes the PR first', async () => {
+    const { fetchImpl, calls } = devDigest({ [`GET /pulls/${pullId}/blast`]: blast() });
     const client = await connect(fetchImpl);
 
     const res = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'dev-digest', pr: 3 } });
 
     expect(res.isError).toBeFalsy();
-    expect(res.structuredContent).toMatchObject({ status: 'not_implemented' });
-    expect(calls).toHaveLength(0);
+    expect(res.structuredContent).toEqual({
+      summary: '1 symbol reaches 1 endpoint',
+      degraded: false,
+      symbols: [{ symbol: 'sym1', file: 'src/a.ts', callers: ['src/routes.ts:42 (handler)'], endpoints: ['GET /pulls'], crons: ['nightly'] }],
+    });
+    const keys = calls.map((c) => c.key);
+    expect(keys.indexOf(`GET /pulls/${pullId}`)).toBeLessThan(keys.indexOf(`GET /pulls/${pullId}/blast`));
+  });
+
+  it('passes the degraded reason through', async () => {
+    const client = await connect(devDigest({ [`GET /pulls/${pullId}/blast`]: blast({ degraded: true, reason: 'index_partial' }) }).fetchImpl);
+
+    const res = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'dev-digest', pr: 3 } });
+
+    expect(res.structuredContent).toMatchObject({ degraded: true, reason: 'index_partial' });
+  });
+
+  it('caps the symbols and counts the rest', async () => {
+    const downstream = Array.from({ length: 30 }, (_, i) => group(i));
+    const client = await connect(devDigest({ [`GET /pulls/${pullId}/blast`]: blast({ downstream }) }).fetchImpl);
+
+    const res = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'dev-digest', pr: 3 } });
+
+    const data = res.structuredContent as { symbols: unknown[]; omitted_symbols: number };
+    expect(data.symbols).toHaveLength(25);
+    expect(data.omitted_symbols).toBe(5);
+  });
+
+  it('names the known PRs for an unknown PR', async () => {
+    const client = await connect(devDigest().fetchImpl);
+
+    const res = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'dev-digest', pr: 99 } });
+
+    expect(res.isError).toBe(true);
+    expect(text(res)).toContain('not in DevDigest');
+  });
+
+  it('is advertised as read-only', async () => {
+    const client = await connect(devDigest().fetchImpl);
+
+    const { tools } = await client.listTools();
+
+    expect(tools.find((t) => t.name === 'get_blast_radius')?.annotations).toMatchObject({ readOnlyHint: true });
   });
 });

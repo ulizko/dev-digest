@@ -18,7 +18,7 @@ It is a thin client of the DevDigest API: it starts on its own, outside
 | `run_agent_on_pr` | `repo`, `pr`, `agent` | runs the agent, waits (up to 30 min, with progress), then `{run_id, verdict, score, critical, warnings, next}` |
 | `get_findings` | `repo`, `pr`, `run_id` | `{run_id, verdict, findings: [{severity, title, location, rationale, suggestion?}]}`, dismissed findings left out |
 | `get_conventions` | `repo` | accepted conventions `{conventions: [{rule, path, lines?, sha?}]}` |
-| `get_blast_radius` | `repo`, `pr` | `{status: "not_implemented", message}` — stub until the homework |
+| `get_blast_radius` | `repo`, `pr` | what a PR's changed symbols reach: `{summary, degraded, reason?, symbols: [{symbol, file, callers: ["file:line (name)"], endpoints, crons}], omitted_symbols?}`, at most 25 symbols; reads the precomputed code index, no LLM |
 
 `repo` is `owner/name` or just `name` when it is unique; `pr` is the GitHub PR
 number; `agent` is a name (case-insensitive) or id from `list_agents`. Only

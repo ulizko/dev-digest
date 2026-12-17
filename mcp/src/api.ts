@@ -22,6 +22,19 @@ export type Convention = {
   accepted: boolean;
 };
 
+export type Blast = {
+  downstream: {
+    symbol: string;
+    file: string;
+    callers: { name: string; file: string; line: number }[];
+    endpoints_affected: string[];
+    crons_affected: string[];
+  }[];
+  summary: string;
+  degraded: boolean;
+  reason: string | null;
+};
+
 const REQUEST_TIMEOUT_MS = 60_000;
 
 const fullName = (r: Repo) => `${r.owner}/${r.name}`;
@@ -53,6 +66,7 @@ export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch) {
     getPull: (pullId: string) => request<PullDetail>(`/pulls/${pullId}`),
     listRuns: (pullId: string) => request<Run[]>(`/pulls/${pullId}/runs`),
     listReviews: (pullId: string) => request<Review[]>(`/pulls/${pullId}/reviews`),
+    getBlast: (pullId: string) => request<Blast>(`/pulls/${pullId}/blast`),
     listConventions: (repoId: string) => request<Convention[]>(`/repos/${repoId}/conventions`),
 
     startReview: (pullId: string, agentId: string) =>
