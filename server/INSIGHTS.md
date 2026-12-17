@@ -48,6 +48,8 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-17 — The app sets the zod `serializerCompiler`, so a route `response: { 200: Schema }` is enforced: the body is `safeParse`d and a mismatch throws `ResponseSerializationError` (500). No route used response schemas before blast; add one when "the response passes the contract" must hold (`src/app.ts:66`, `src/modules/blast/routes.ts:14`)
 
 
+- 2026-12-17 — On a fork, GitHub's `GET /commits/{sha}/pulls` also returns the parent repo's PRs, whose numbers clash with the fork's; key PRs by `base.repo.full_name` + number and link through that repo, never by number alone (`src/adapters/github/octokit.ts:396`)
+
 ## Recurring Errors & Fixes
 
 - 2026-11-20 — `*.it.test.ts` fail with "Could not find a working container runtime strategy" on colima (no `/var/run/docker.sock`) → run with `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (`test/helpers/pg.ts:36`)
