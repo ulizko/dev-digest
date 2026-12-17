@@ -1,16 +1,27 @@
 {
+  "title": "Blast radius",
   "stat": {
-    "symbols": "symbols",
-    "callers": "callers",
-    "endpoints": "endpoints",
-    "crons": "cron/jobs"
+    "symbols": "{count, plural, one {# symbol} other {# symbols}}",
+    "callers": "{count, plural, one {# caller} other {# callers}}",
+    "endpoints": "{count, plural, one {# endpoint} other {# endpoints}}",
+    "crons": "{count, plural, one {# cron/job} other {# cron/jobs}}"
   },
   "view": {
     "tree": "tree",
     "graph": "graph"
   },
-  "callerCount": "{count} callers",
-  "noDownstream": "{count} changed symbol(s), no downstream callers found.",
+  "callerCount": "{count, plural, one {# caller} other {# callers}}",
+  "noDownstream": "{count, plural, one {# changed symbol} other {# changed symbols}}, no downstream callers found.",
+  "degraded": "Incomplete index",
+  "resync": "Re-index",
+  "error": "Could not load the blast radius",
+  "reason": {
+    "flag_off": "Repo intelligence is turned off on the server (REPO_INTEL_ENABLED).",
+    "index_failed": "Indexing this repository failed, so callers could not be resolved.",
+    "index_partial": "The repository index is incomplete — some files were skipped, so callers may be missing.",
+    "repo_too_large": "This repository is too large to index fully — showing partial results.",
+    "no_data": "This repository isn't indexed yet — showing a best-effort text search."
+  },
   "graph": {
     "empty": "No downstream callers to graph.",
     "ariaLabel": "Blast radius graph"
