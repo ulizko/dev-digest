@@ -10,9 +10,10 @@ interface OverviewTabProps {
   prId: string | null;
   repoId: string;
   repoFullName: string | null;
+  headSha: string;
 }
 
-export function OverviewTab({ prBody, prId, repoId, repoFullName }: OverviewTabProps) {
+export function OverviewTab({ prBody, prId, repoId, repoFullName, headSha }: OverviewTabProps) {
   return (
     <>
       {prBody && (
@@ -21,7 +22,7 @@ export function OverviewTab({ prBody, prId, repoId, repoFullName }: OverviewTabP
           <div style={s.descriptionBox}>{prBody}</div>
         </section>
       )}
-      <BlastRadius prId={prId} repoId={repoId} repoFullName={repoFullName} />
+      <BlastRadius prId={prId} repoId={repoId} repoFullName={repoFullName} headSha={headSha} />
     </>
   );
 }

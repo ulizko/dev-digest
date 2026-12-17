@@ -40,7 +40,7 @@ describe('toBlastRadius', () => {
       ['rateLimit', 'src/lib/limit.ts', 2],
       ['bucketKey', 'src/lib/limit.ts', 1],
     ]);
-    expect(out.downstream[0]!.callers[0]).toEqual({ name: 'getItems', file: 'src/routes/a.ts', line: 23 });
+    expect(out.downstream[0]!.callers[0]).toMatchObject({ name: 'getItems', file: 'src/routes/a.ts', line: 23 });
     expect(out.changed_symbols).toHaveLength(2);
   });
 
@@ -113,6 +113,21 @@ describe('toBlastRadius', () => {
     expect(rateLimit!.crons_affected).toEqual([]);
     expect(bucketKey!.endpoints_affected).toEqual([]);
     expect(bucketKey!.crons_affected).toEqual(['0 * * * *']);
+  });
+
+  it("gives each caller the endpoints and crons registered in its own file", () => {
+    const out = toBlastRadius(
+      result({
+        callers: [caller({ file: 'src/routes/a.ts' }), caller({ file: 'src/lib/plain.ts', symbol: 'helper' })],
+        factsByFile: { 'src/routes/a.ts': { endpoints: ['GET /items'], crons: ['0 * * * *'] } },
+      }),
+      20,
+    );
+
+    expect(out.downstream[0]!.callers).toEqual([
+      { name: 'helper', file: 'src/lib/plain.ts', line: 10, endpoints: [], crons: [] },
+      { name: 'handler', file: 'src/routes/a.ts', line: 10, endpoints: ['GET /items'], crons: ['0 * * * *'] },
+    ]);
   });
 
   it('orders callers and groups by rank, with file and line breaking ties', () => {

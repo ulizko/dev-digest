@@ -1,4 +1,4 @@
-import type { BlastRadiusResponse, DownstreamImpact } from '@devdigest/shared';
+import type { BlastRadiusResponse, CommitPull, DownstreamImpact, PriorPr, PriorPrs } from '@devdigest/shared';
 import type { BlastCallerRow, BlastResult } from '../repo-intel/types.js';
 
 export type BlastMap = Omit<BlastRadiusResponse, 'sha'>;
@@ -44,13 +44,19 @@ export function toBlastRadius(result: BlastResult, callersPerSymbol: number): Bl
     );
 
   const downstream: DownstreamImpact[] = ranked.map((callers) => {
-    const files = [...new Set(callers.map((c) => c.file))];
+    const mapped = callers.map((c) => ({
+      name: c.symbol,
+      file: c.file,
+      line: c.line,
+      endpoints: facts[c.file]?.endpoints ?? [],
+      crons: facts[c.file]?.crons ?? [],
+    }));
     return {
       symbol: callers[0]!.viaSymbol,
       file: callers[0]!.declFile,
-      callers: callers.map((c) => ({ name: c.symbol, file: c.file, line: c.line })),
-      endpoints_affected: [...new Set(files.flatMap((f) => facts[f]?.endpoints ?? []))],
-      crons_affected: [...new Set(files.flatMap((f) => facts[f]?.crons ?? []))],
+      callers: mapped,
+      endpoints_affected: [...new Set(mapped.flatMap((c) => c.endpoints))],
+      crons_affected: [...new Set(mapped.flatMap((c) => c.crons))],
     };
   });
 
@@ -62,4 +68,57 @@ export function toBlastRadius(result: BlastResult, callersPerSymbol: number): Bl
     degraded,
     reason: degraded ? (result.reason ?? 'no_data') : null,
   };
+}
+
+export function historyFiles(files: { path: string; additions: number; deletions: number }[], max: number): string[] {
+  const existed = (f: { deletions: number }) => (f.deletions > 0 ? 1 : 0);
+  return [...files]
+    .sort((a, b) => existed(b) - existed(a) || b.additions + b.deletions - (a.additions + a.deletions))
+    .slice(0, max)
+    .map((f) => f.path);
+}
+
+export function newestCommits(
+  rows: { path: string; sha: string; committed_at: string }[],
+  max: number,
+): { sha: string; paths: string[] }[] {
+  const bySha = new Map<string, { at: string; paths: string[] }>();
+  for (const r of rows) {
+    const hit = bySha.get(r.sha);
+    if (hit) hit.paths.push(r.path);
+    else bySha.set(r.sha, { at: r.committed_at, paths: [r.path] });
+  }
+  return [...bySha.entries()]
+    .sort(([shaA, a], [shaB, b]) => b.at.localeCompare(a.at) || shaA.localeCompare(shaB))
+    .slice(0, max)
+    .map(([sha, { paths }]) => ({ sha, paths }));
+}
+
+export function toPriorPrs(
+  commits: { sha: string; paths: string[] }[],
+  pullsBySha: Record<string, CommitPull[]>,
+  current: { repo: string; number: number },
+  max: number,
+): PriorPrs {
+  const byKey = new Map<string, PriorPr>();
+  for (const { sha, paths } of commits) {
+    for (const p of pullsBySha[sha] ?? []) {
+      if (!p.merged_at || (p.repo === current.repo && p.number === current.number)) continue;
+      const key = `${p.repo}#${p.number}`;
+      const row = byKey.get(key) ?? {
+        repo: p.repo,
+        pr_number: p.number,
+        title: p.title,
+        author: p.author,
+        merged_at: p.merged_at,
+        files_overlap: [],
+      };
+      for (const path of paths) if (!row.files_overlap.includes(path)) row.files_overlap.push(path);
+      byKey.set(key, row);
+    }
+  }
+  const history = [...byKey.values()]
+    .sort((a, b) => b.merged_at.localeCompare(a.merged_at) || b.pr_number - a.pr_number)
+    .slice(0, max);
+  return { history };
 }

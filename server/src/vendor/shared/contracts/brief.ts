@@ -25,6 +25,8 @@ export const BlastCaller = z.object({
   name: z.string(),
   file: z.string(),
   line: z.number().int(),
+  endpoints: z.array(z.string()).optional(),
+  crons: z.array(z.string()).optional(),
 });
 export type BlastCaller = z.infer<typeof BlastCaller>;
 
@@ -95,6 +97,12 @@ export const PrHistory = z.object({
   history: z.array(PrHistoryItem),
 });
 export type PrHistory = z.infer<typeof PrHistory>;
+
+export const PriorPr = PrHistoryItem.omit({ notes: true }).extend({ merged_at: z.string().datetime(), repo: z.string() });
+export type PriorPr = z.infer<typeof PriorPr>;
+
+export const PriorPrs = z.object({ history: z.array(PriorPr) });
+export type PriorPrs = z.infer<typeof PriorPrs>;
 
 // ---- Smart Diff ----
 export const SmartDiffRole = z.enum(['core', 'wiring', 'boilerplate']);

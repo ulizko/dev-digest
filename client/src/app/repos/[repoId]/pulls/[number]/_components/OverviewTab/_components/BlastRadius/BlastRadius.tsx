@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, ErrorState, Icon, MonoLink, SectionLabel, Skeleton } from "@devdigest/ui";
 import type { BlastRadiusResponse } from "@devdigest/shared";
@@ -8,15 +8,18 @@ import { usePrBlast } from "@/lib/hooks/blast";
 import { githubBlobUrl } from "@/lib/github-urls";
 import { blastStats } from "./helpers";
 import { useReindex } from "./hooks";
+import { BlastGraph, BlastGraphLegend } from "./_components/BlastGraph";
+import { PriorPrs } from "./_components/PriorPrs";
 import { s } from "./styles";
 
 interface BlastRadiusProps {
   prId: string | null;
   repoId: string;
   repoFullName: string | null;
+  headSha: string;
 }
 
-export function BlastRadius({ prId, repoId, repoFullName }: BlastRadiusProps) {
+export function BlastRadius({ prId, repoId, repoFullName, headSha }: BlastRadiusProps) {
   const t = useTranslations("blast");
   const { data, isError, refetch } = usePrBlast(prId);
   const reindex = useReindex(repoId, prId);
@@ -31,6 +34,7 @@ export function BlastRadius({ prId, repoId, repoFullName }: BlastRadiusProps) {
       ) : (
         <Body blast={data} repoFullName={repoFullName} reindex={reindex} />
       )}
+      <PriorPrs prId={prId} headSha={headSha} repoFullName={repoFullName} />
     </section>
   );
 }
@@ -45,6 +49,7 @@ function Body({ blast, repoFullName, reindex }: BodyProps) {
   const t = useTranslations("blast");
   const stats = blastStats(blast);
   const sha = blast.sha;
+  const [view, setView] = useState<"tree" | "graph">("tree");
 
   return (
     <>
@@ -70,7 +75,24 @@ function Body({ blast, repoFullName, reindex }: BodyProps) {
             <Stat icon="CornerDownRight" label={t("stat.callers", { count: stats.callers })} />
             <Stat icon="Globe" label={t("stat.endpoints", { count: stats.endpoints.length })} />
             <Stat icon="Clock" label={t("stat.crons", { count: stats.crons.length })} />
+            <div style={s.switch}>
+              {(["tree", "graph"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} style={view === v ? s.switchOn : s.switchOff}>
+                  {t(`view.${v}`)}
+                </button>
+              ))}
+            </div>
           </div>
+          {view === "graph" ? (
+            <>
+              <div style={s.tree}>
+                {blast.downstream.map((d, i) => (
+                  <BlastGraph key={`${d.file}:${d.symbol}`} entry={d} sha={sha} repoFullName={repoFullName} first={i === 0} />
+                ))}
+              </div>
+              <BlastGraphLegend />
+            </>
+          ) : (
           <div style={s.tree}>
             {blast.downstream.map((d, i) => (
               <details key={`${d.file}:${d.symbol}`} open style={i === 0 ? s.groupFirst : s.group}>
@@ -123,6 +145,7 @@ function Body({ blast, repoFullName, reindex }: BodyProps) {
               </details>
             ))}
           </div>
+          )}
         </>
       )}
     </>

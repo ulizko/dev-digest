@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { BlastRadiusResponse } from '@devdigest/shared';
+import { BlastRadiusResponse, PriorPrs } from '@devdigest/shared';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
@@ -52,7 +52,7 @@ d('GET /pulls/:id/blast', () => {
     await pg?.stop();
   });
 
-  function makeApp(result: BlastResult) {
+  function makeApp(result: BlastResult, github = new MockGitHubClient()) {
     const calls: { repoId: string; files: string[] }[] = [];
     const repoIntel = {
       getBlastRadius: async (id: string, files: string[]) => {
@@ -65,7 +65,7 @@ d('GET /pulls/:id/blast', () => {
     const app = buildApp({
       config,
       db: pg.handle.db,
-      overrides: { git: new MockGitClient(), github: new MockGitHubClient(), repoIntel },
+      overrides: { git: new MockGitClient(), github, repoIntel },
     });
     return { app, calls };
   }
@@ -132,5 +132,46 @@ d('GET /pulls/:id/blast', () => {
 
     expect(res.statusCode).toBe(404);
     expect(calls).toHaveLength(0);
+  });
+
+  it('lists merged PRs that touched the changed files, read from the base branch', async () => {
+    const github = new MockGitHubClient({
+      commitsByPath: {
+        'src/middleware/ratelimit.ts': [{ sha: 'c1', committed_at: '2026-12-01T00:00:00Z' }],
+        'src/api/public/webhooks.ts': [{ sha: 'c2', committed_at: '2026-12-02T00:00:00Z' }],
+      },
+      pullsBySha: {
+        c1: [{ repo: 'acme/payments-api', number: 470, title: 'Add middleware', author: 'ana', merged_at: '2026-12-01T01:00:00Z' }],
+        c2: [{ repo: 'acme/payments-api', number: 482, title: 'this PR', author: 'marisa.koch', merged_at: '2026-12-02T01:00:00Z' }],
+      },
+    });
+    const { app } = makeApp(indexed, github);
+    const res = await (await app).inject({ method: 'GET', url: `/pulls/${prId}/history` });
+
+    expect(res.statusCode).toBe(200);
+    expect(PriorPrs.parse(res.json()).history).toEqual([
+      {
+        repo: 'acme/payments-api',
+        pr_number: 470,
+        title: 'Add middleware',
+        author: 'ana',
+        merged_at: '2026-12-01T01:00:00Z',
+        files_overlap: ['src/middleware/ratelimit.ts'],
+      },
+    ]);
+    expect(github.commitQueries.every((q) => q.ref === 'main')).toBe(true);
+    expect(github.commitQueries[0]!.path).toBe('src/api/public/webhooks.ts');
+  });
+
+  it("returns 404 for another workspace's PR history", async () => {
+    const [ws] = await pg.handle.db.insert(t.workspaces).values({ name: `other-${Math.random()}` }).returning();
+    const [foreign] = await pg.handle.db
+      .insert(t.pullRequests)
+      .values({ workspaceId: ws!.id, repoId, number: 9002, title: 'f', author: 'x', branch: 'b', base: 'main', headSha: 'f01', status: 'needs_review' })
+      .returning();
+    const { app } = makeApp(indexed);
+    const res = await (await app).inject({ method: 'GET', url: `/pulls/${foreign!.id}/history` });
+
+    expect(res.statusCode).toBe(404);
   });
 });

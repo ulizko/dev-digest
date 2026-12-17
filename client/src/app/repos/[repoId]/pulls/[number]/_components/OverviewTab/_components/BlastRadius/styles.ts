@@ -1,5 +1,13 @@
 import type { CSSProperties } from "react";
 
+const switchButton = {
+  padding: "3px 12px",
+  borderRadius: 6,
+  border: 0,
+  fontSize: 12,
+  cursor: "pointer",
+} satisfies CSSProperties;
+
 export const s = {
   statsRow: {
     display: "flex",
@@ -9,6 +17,16 @@ export const s = {
     fontSize: 13,
     color: "var(--text-secondary)",
   } satisfies CSSProperties,
+  switch: {
+    marginLeft: "auto",
+    display: "inline-flex",
+    padding: 2,
+    borderRadius: 8,
+    background: "var(--bg-surface)",
+    border: "1px solid var(--border)",
+  } satisfies CSSProperties,
+  switchOn: { ...switchButton, background: "var(--bg-hover)", color: "var(--text-primary)" } satisfies CSSProperties,
+  switchOff: { ...switchButton, background: "transparent", color: "var(--text-muted)" } satisfies CSSProperties,
   stat: { display: "inline-flex", alignItems: "center", gap: 6 } satisfies CSSProperties,
   notice: {
     display: "flex",

@@ -7,8 +7,8 @@
     "crons": "{count, plural, one {# cron/job} other {# cron/jobs}}"
   },
   "view": {
-    "tree": "tree",
-    "graph": "graph"
+    "tree": "Tree",
+    "graph": "Graph"
   },
   "callerCount": "{count, plural, one {# caller} other {# callers}}",
   "noDownstream": "{count, plural, one {# changed symbol} other {# changed symbols}}, no downstream callers found.",
@@ -24,6 +24,19 @@
   },
   "graph": {
     "empty": "No downstream callers to graph.",
-    "ariaLabel": "Blast radius graph"
+    "ariaLabel": "Blast radius graph",
+    "more": "+{count} more",
+    "legend": {
+      "symbol": "changed symbol",
+      "callers": "callers",
+      "leaves": "endpoints & crons in caller files"
+    }
+  },
+  "history": {
+    "title": "Prior PRs touching these files",
+    "meta": "{author} · merged {date, date, medium}",
+    "empty": "No merged PRs among the last commits of these files.",
+    "error": "Could not load prior PRs.",
+    "settings": "Open Settings"
   }
 }

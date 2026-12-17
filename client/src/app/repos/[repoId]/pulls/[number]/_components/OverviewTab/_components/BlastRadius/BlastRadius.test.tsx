@@ -15,7 +15,7 @@ const BLAST: BlastRadiusResponse = {
       symbol: "getContext",
       file: "src/ctx.ts",
       callers: [
-        { name: "listPulls", file: "src/a.ts", line: 12 },
+        { name: "listPulls", file: "src/a.ts", line: 12, endpoints: ["GET /pulls"] },
         { name: "listRuns", file: "src/b.ts", line: 40 },
       ],
       endpoints_affected: ["GET /pulls", "GET /runs"],
@@ -42,6 +42,7 @@ const fetchMock = vi.fn((url: string, init?: RequestInit) => {
   const method = init?.method ?? "GET";
   if (method === "GET" && path === "/pulls/p1/blast") return json(body);
   if (method === "POST" && path === "/repos/r1/resync") return json({ status: "accepted" }, 202);
+  if (method === "GET" && path === "/pulls/p1/history") return json({ history: [] });
   if (method === "GET" && path === "/repos/r1/index-state") return json({ status: "full", updatedAt: indexUpdatedAt });
   throw new Error(`unexpected ${method} ${path}`);
 });
@@ -53,7 +54,7 @@ function renderBlast(repoFullName: string | null = "acme/api") {
   render(
     <QueryClientProvider client={qc}>
       <NextIntlClientProvider locale="en" messages={{ blast: messages }}>
-        <BlastRadius prId="p1" repoId="r1" repoFullName={repoFullName} />
+        <BlastRadius prId="p1" repoId="r1" repoFullName={repoFullName} headSha="h1" />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
@@ -134,5 +135,43 @@ describe("BlastRadius", () => {
     renderBlast();
     expect(await screen.findByText(/REPO_INTEL_ENABLED/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Re-index" })).toBeNull();
+  });
+
+  it("switches to the graph and back", async () => {
+    renderBlast();
+    await screen.findByText("2 symbols");
+    const graph = screen.getByRole("button", { name: "Graph" });
+    expect(graph.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(graph);
+    expect(graph.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("group", { name: "Blast radius graph" })).toHaveLength(2);
+    expect(screen.getAllByText("getContext()").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: "src/a.ts:12" })).toBeNull();
+    const caller = screen.getByRole("link", { name: /listPulls/ });
+    expect(caller.getAttribute("href")).toBe("https://github.com/acme/api/blob/abc123/src/a.ts#L12");
+    fireEvent.click(screen.getByRole("button", { name: "Tree" }));
+    expect(screen.getByRole("link", { name: "src/a.ts:12" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Blast radius graph" })).toBeNull();
+  });
+
+  it("hides the switch when nothing is downstream", async () => {
+    body = { ...BLAST, downstream: [] };
+    renderBlast();
+    await screen.findByText(/no downstream callers/);
+    expect(screen.queryByRole("button", { name: "Graph" })).toBeNull();
+  });
+
+  it("keeps prior PRs reachable when nothing is downstream", async () => {
+    body = { ...BLAST, downstream: [] };
+    renderBlast();
+    await screen.findByText(/no downstream callers found/);
+    expect(screen.getByText("Prior PRs touching these files")).toBeTruthy();
+  });
+
+  it("keeps prior PRs reachable when the blast request fails", async () => {
+    fetchMock.mockImplementationOnce(() => json({ error: { message: "boom" } }, 500));
+    renderBlast();
+    await screen.findByText("Could not load the blast radius");
+    expect(screen.getByText("Prior PRs touching these files")).toBeTruthy();
   });
 });
