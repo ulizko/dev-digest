@@ -14,6 +14,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-16 — SDK 1.32.2 `McpServer` turns any error thrown by a tool handler into `{isError: true, content: [message]}` and skips `outputSchema` validation for error results, so tools just throw an `Error` whose message names the next step; don't build error results by hand or add error fields to output schemas (`mcp/src/server.ts:79`)
 
+- 2026-12-17 — `/context` runs headless: `claude -p --strict-mcp-config --mcp-config <file> -- "/context"` prints the full context table, so MCP budgets can be measured by script instead of by hand; `ENABLE_TOOL_SEARCH=false` loads every tool up front (Tool Search is on by default and hides MCP cost), and the reported window flips between 400k and 1m across runs — compare tokens, not percentages (`mcp/docs/context/measure.sh:14`)
+
 ## Recurring Errors & Fixes
 
 ## Session Notes

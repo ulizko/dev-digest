@@ -55,3 +55,6 @@ The repo root has a project-scoped [`.mcp.json`](../.mcp.json) that starts
 `node ${CLAUDE_PROJECT_DIR}/mcp/src/index.ts`. Start `claude` in the repo root,
 approve the `devdigest` server when asked, and check `/mcp`. The tools show up as
 `mcp__devdigest__<tool>`.
+
+How much context these tools and a read-only GitHub MCP take, with and without
+toolsets and Tool Search: [`docs/context-budget.md`](docs/context-budget.md).
