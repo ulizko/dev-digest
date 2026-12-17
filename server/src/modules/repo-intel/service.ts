@@ -36,6 +36,7 @@ import type {
   FileRankRow,
   IndexResult,
   IndexState,
+  IndexStatus,
   RefRow,
   RepoIntel,
   RepoMapResult,
@@ -218,13 +219,6 @@ export class RepoIntelService implements RepoIntel {
    * clone (not the index). T2 promotes this path to the persistent layer.
    */
   async getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastResult> {
-    // T3: serve from the persistent index when it's built. Falls through to the
-    // ripgrep best-effort below when the flag is off / index is absent.
-    if (this.container.config.repoIntelEnabled && changedFiles.length > 0) {
-      const persistent = await this.tryPersistentBlast(repoId, changedFiles);
-      if (persistent) return persistent;
-    }
-
     const empty: BlastResult = {
       changedSymbols: [],
       callers: [],
@@ -232,6 +226,16 @@ export class RepoIntelService implements RepoIntel {
       degraded: true,
       reason: 'no_data',
     };
+    if (!this.container.config.repoIntelEnabled) return { ...empty, reason: 'flag_off' };
+
+    // T3: serve from the persistent index when it's built. Falls through to the
+    // ripgrep best-effort below when the index is absent or failed.
+    const state = await this.repo.tryGetIndexState(repoId);
+    if (state?.status === 'failed') empty.reason = 'index_failed';
+    if (changedFiles.length > 0) {
+      const persistent = await this.tryPersistentBlast(repoId, changedFiles, state);
+      if (persistent) return persistent;
+    }
 
     const repo = await this.repo.getRepoBasics(repoId);
     if (!repo || !repo.clonePath || changedFiles.length === 0) return empty;
@@ -279,6 +283,7 @@ export class RepoIntelService implements RepoIntel {
           file: r.fromPath,
           symbol: callerName,
           viaSymbol: sym.name,
+          declFile: sym.file,
           line: r.line,
           rank: 0, // ripgrep/degraded path has no persistent rank
         });
@@ -299,7 +304,7 @@ export class RepoIntelService implements RepoIntel {
       callers: callerRows,
       impactedEndpoints: [...endpoints],
       degraded: true,
-      reason: 'no_data',
+      reason: empty.reason,
     };
   }
 
@@ -315,9 +320,11 @@ export class RepoIntelService implements RepoIntel {
   private async tryPersistentBlast(
     repoId: string,
     changedFiles: string[],
+    state: { status: IndexStatus } | null,
   ): Promise<BlastResult | null> {
-    const state = await this.repo.tryGetIndexState(repoId);
     if (!state || (state.status !== 'full' && state.status !== 'partial')) return null;
+    const health: Pick<BlastResult, 'degraded' | 'reason'> =
+      state.status === 'partial' ? { degraded: true, reason: 'index_partial' } : { degraded: false };
 
     // Changed symbols = declared in a changed file. Skip the qualified
     // `Class.method` dual-emit (the bare form already covers the name).
@@ -335,7 +342,7 @@ export class RepoIntelService implements RepoIntel {
       nameSet.add(s.name);
     }
     if (nameSet.size === 0) {
-      return { changedSymbols, callers: [], impactedEndpoints: [], degraded: false };
+      return { changedSymbols, callers: [], impactedEndpoints: [], ...health };
     }
 
     // Resolved cross-file callers.
@@ -358,13 +365,14 @@ export class RepoIntelService implements RepoIntel {
         enclosingFromRows(symsByFile.get(c.fromPath) ?? [], c.line) ??
         c.fromPath.split('/').pop() ??
         c.fromPath;
-      const key = `${c.fromPath}|${enclosing}|${c.toSymbol}`;
+      const key = `${c.fromPath}|${enclosing}|${c.declFile}|${c.toSymbol}`;
       if (seenCaller.has(key)) continue;
       seenCaller.add(key);
       callers.push({
         file: c.fromPath,
         symbol: enclosing,
         viaSymbol: c.toSymbol,
+        declFile: c.declFile,
         line: c.line,
         rank: c.rank,
       });
@@ -383,10 +391,10 @@ export class RepoIntelService implements RepoIntel {
 
     return {
       changedSymbols,
-      callers: callers.slice(0, MAX_CALLERS_PER_SYMBOL),
+      callers,
       impactedEndpoints: [...endpoints],
       factsByFile,
-      degraded: false,
+      ...health,
     };
   }
 

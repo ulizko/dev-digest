@@ -44,7 +44,10 @@ touch the pipeline internals:
 
 In the starter, only `getRepoMap` / `getFileRank` / `getCallerSignatures` are
 wired — into `modules/reviews/run-executor.ts`, which adds the repo map and a
-high-blast-radius note to the prompt. Toggled by `REPO_INTEL_ENABLED` (global)
+high-blast-radius note to the prompt. `getBlastRadius` is read by `modules/blast/`
+(`GET /pulls/:id/blast`, spec `specs/M6-blast-radius.md`), which groups its flat
+callers per changed symbol and caps them per symbol at `MAX_CALLERS_PER_SYMBOL`;
+the facade itself does not cap callers. Toggled by `REPO_INTEL_ENABLED` (global)
 and a per-agent `repo_intel` flag.
 
 ## Routes

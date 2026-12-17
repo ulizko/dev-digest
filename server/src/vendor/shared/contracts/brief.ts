@@ -30,6 +30,7 @@ export type BlastCaller = z.infer<typeof BlastCaller>;
 
 export const DownstreamImpact = z.object({
   symbol: z.string(),
+  file: z.string(),
   callers: z.array(BlastCaller),
   endpoints_affected: z.array(z.string()),
   crons_affected: z.array(z.string()),
@@ -42,6 +43,24 @@ export const BlastRadius = z.object({
   summary: z.string(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
+
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
+export const BlastRadiusResponse = BlastRadius.extend({
+  sha: z.string().min(1).nullable(),
+  degraded: z.boolean(),
+  reason: BlastDegradedReason.nullable(),
+}).refine((b) => b.degraded === (b.reason !== null), {
+  message: 'reason is set exactly when degraded',
+});
+export type BlastRadiusResponse = z.infer<typeof BlastRadiusResponse>;
 
 // ---- Risks ----
 export const RiskSeverity = z.enum(['high', 'medium', 'low']);
