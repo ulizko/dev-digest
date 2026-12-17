@@ -41,6 +41,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-04 — `/settings` returns the Next 404 page: there is no index route, only `/settings/:section`. Link or navigate to `/settings/api-keys`; Feature Models is a section link from there (`src/app/settings/[section]/page.tsx:3`)
 
+- 2026-12-17 — Empty repos/runs/settings with the API up and the data intact → check the URL: opening the Next "Network" address (`http://192.168.x.x:3000`) makes every API call fail with `403 forbidden_origin`, because the API only allows `localhost`/`127.0.0.1` origins. Open `http://localhost:3000`; don't widen the allow-list, the API has no auth (`../server/src/platform/config.ts:98`)
+
 ## Session Notes
 
 ### 2026-11-22
