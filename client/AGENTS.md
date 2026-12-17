@@ -27,6 +27,8 @@ src/vendor/shared contracts · messages/en/*.json i18n strings
   (e.g. `Severity.options`) breaks the Next build while tsc and vitest still
   pass; mirror values locally (see `INSIGHTS.md`). Check UI changes in the
   running app, not only in vitest.
+- When UI work is delegated to a subagent, its brief must ask for a screenshot
+  from the running app: vitest misses layout bugs such as overflowing rows.
 - `@devdigest/ui` has no next-intl: a primitive that shows text takes it as a
   prop, and the caller translates it (e.g. `SeverityCount`'s `label`).
 
