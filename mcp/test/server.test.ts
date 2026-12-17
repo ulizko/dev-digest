@@ -146,6 +146,20 @@ describe('run_agent_on_pr', () => {
     expect(progress).toHaveLength(2);
   });
 
+  it('points to list_agents when the agent is unknown', async () => {
+    const { fetchImpl, calls } = devDigest();
+    const client = await connect(fetchImpl);
+
+    const res = await client.callTool({
+      name: 'run_agent_on_pr',
+      arguments: { repo: 'dev-digest', pr: 3, agent: 'Secutiry Reviewer' },
+    });
+
+    expect(res.isError).toBe(true);
+    expect(text(res)).toContain('Call list_agents; available: Security Reviewer, Old Reviewer');
+    expect(calls.some((c) => c.key.startsWith('POST'))).toBe(false);
+  });
+
   it('refuses a disabled agent before starting a run', async () => {
     const { fetchImpl, calls } = devDigest();
     const client = await connect(fetchImpl);

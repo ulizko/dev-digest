@@ -45,6 +45,11 @@ npm run inspect    # MCP Inspector UI
 npx -y @modelcontextprotocol/inspector@2.19.0 --cli node src/index.ts --method tools/list
 ```
 
+`npm link` (once, from `mcp/`) installs the `devdigest-mcp` command, so any MCP
+client can start the server with `"command": "devdigest-mcp"`; `npm unlink -g
+@devdigest/mcp` removes it. The project `.mcp.json` keeps `node <path>` so it
+works without the link.
+
 | Env | Default | Notes |
 |---|---|---|
 | `DEVDIGEST_API_URL` | `http://localhost:3001` | must be an http(s) URL, else the server exits at start |
