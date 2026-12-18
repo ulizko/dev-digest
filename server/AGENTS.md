@@ -25,6 +25,9 @@ src/vendor/shared contracts · test/ all tests (not colocated)
 - Migrations are NOT applied on boot — run `pnpm db:migrate`.
 - The schema already has every milestone's table — check before adding one.
 - An unindexed repo silently degrades the review to diff-only.
+- Blast radius and caller line numbers come from the indexed clone
+  (`lastIndexedSha`), not the PR head. The index can lag `main` — run
+  `POST /repos/:id/resync` before a live check or demo.
 
 ## Do not touch
 - Already-applied files in `src/db/migrations/` — change `schema` and run

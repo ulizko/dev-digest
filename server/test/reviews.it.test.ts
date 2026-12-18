@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
+import { ReviewRepository } from '../src/modules/reviews/repository.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
@@ -284,6 +285,36 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     ).json();
     expect(await traceSkillsFor(app, agent.id)).toBeNull();
     await app.close();
+  });
+
+  it('reports a run as done only once its trace is saved', async () => {
+    const saveRunTrace = ReviewRepository.prototype.saveRunTrace;
+    const slowSave = vi
+      .spyOn(ReviewRepository.prototype, 'saveRunTrace')
+      .mockImplementation(async function (this: ReviewRepository, runId, trace) {
+        await new Promise((r) => setTimeout(r, 300));
+        return saveRunTrace.call(this, runId, trace);
+      });
+    try {
+      const app = await appWith(REVIEW_FIXTURE);
+      const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = (
+        await app.inject({
+          method: 'POST',
+          url: '/agents',
+          payload: { name: 'Slow trace', provider: 'openai', model: 'gpt-4.1', system_prompt: 'sec' },
+        })
+      ).json();
+      const res = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+
+      await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+      const trace = await app.inject({ method: 'GET', url: `/runs/${res.json().runs[0].run_id}/trace` });
+
+      expect(trace.statusCode).toBe(200);
+      await app.close();
+    } finally {
+      slowSave.mockRestore();
+    }
   });
 
   it('dual-provider structured output: anthropic provider returns the same Review shape', async () => {

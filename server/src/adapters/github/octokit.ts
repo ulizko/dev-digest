@@ -11,6 +11,8 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  CommitRef,
+  CommitPull,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
@@ -368,5 +370,34 @@ export class OctokitGitHubClient implements GitHubClient {
       withTimeout(this.octokit.rest.users.getAuthenticated(), TIMEOUT),
     );
     return res.data.login;
+  }
+
+  async listCommitsForPath(repo: RepoRef, ref: string, path: string, limit: number): Promise<CommitRef[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.repos.listCommits({ owner: repo.owner, repo: repo.name, sha: ref, path, per_page: limit }),
+        TIMEOUT,
+      ),
+    );
+    return res.data.map((c) => ({
+      sha: c.sha,
+      committed_at: c.commit.committer?.date ?? c.commit.author?.date ?? '',
+    }));
+  }
+
+  async listPullsIntroducingCommit(repo: RepoRef, sha: string): Promise<CommitPull[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.repos.listPullRequestsAssociatedWithCommit({ owner: repo.owner, repo: repo.name, commit_sha: sha }),
+        TIMEOUT,
+      ),
+    );
+    return res.data.map((p) => ({
+      repo: p.base.repo.full_name,
+      number: p.number,
+      title: p.title,
+      author: p.user?.login ?? 'unknown',
+      merged_at: p.merged_at,
+    }));
   }
 }

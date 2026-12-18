@@ -126,6 +126,7 @@ export interface FullSymbolRow {
 export interface ResolvedCallerRow {
   fromPath: string;
   toSymbol: string;
+  declFile: string;
   line: number;
   rank: number;
 }
@@ -510,6 +511,7 @@ export class RepoIntelRepository {
       .select({
         fromPath: t.references.fromPath,
         toSymbol: t.references.toSymbol,
+        declFile: sql<string>`${t.references.declFile}`,
         line: t.references.line,
         rank: t.fileRank.rank,
       })

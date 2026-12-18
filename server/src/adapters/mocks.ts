@@ -1,6 +1,8 @@
 import type { z } from 'zod';
 import type {
   LLMProvider,
+  CommitRef,
+  CommitPull,
   ModelInfo,
   CompletionRequest,
   CompletionResult,
@@ -125,6 +127,10 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** listCommitsForPath result per path. */
+  commitsByPath?: Record<string, CommitRef[]>;
+  /** listPullsIntroducingCommit result per sha. */
+  pullsBySha?: Record<string, CommitPull[]>;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -132,6 +138,7 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  public commitQueries: { ref: string; path: string }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -236,6 +243,15 @@ export class MockGitHubClient implements GitHubClient {
 
   async currentLogin(): Promise<string> {
     return this.opts.login ?? 'mock-user';
+  }
+
+  async listCommitsForPath(_repo: RepoRef, ref: string, path: string, limit: number): Promise<CommitRef[]> {
+    this.commitQueries.push({ ref, path });
+    return (this.opts.commitsByPath?.[path] ?? []).slice(0, limit);
+  }
+
+  async listPullsIntroducingCommit(_repo: RepoRef, sha: string): Promise<CommitPull[]> {
+    return this.opts.pullsBySha?.[sha] ?? [];
   }
 }
 

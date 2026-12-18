@@ -24,6 +24,13 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-04 — Conventions are listed by `accepted DESC, confidence DESC` with no tiebreaker, and most candidates score 1.0, so after an edit or accept the refetch can reorder equal-confidence cards; locate a card by its rule text, never by position, in tests and scripted demos (`src/modules/conventions/repository.ts:16`)
 
+- 2026-12-16 — `POST /pulls/:id/review {agentId}` runs a disabled agent: only the `all: true` branch of `resolveTargets` filters on `enabled`. Callers by id (the MCP server) must check `enabled` themselves until the server does (`src/modules/reviews/service.ts:50`)
+
+- 2026-12-17 — Save the run trace before marking `agent_runs` terminal: anything that polls the status (`waitForPrRuns`, the MCP server, CLI) reads `/runs/:id/trace` as soon as it sees `done`, and got a 404 while the trace was still being written. Keep this order in both the success and the failure path; the regression test slows `saveRunTrace` by 300 ms to make the race deterministic (`src/modules/reviews/run-executor.ts:284`, `test/reviews.it.test.ts:290`)
+
+- 2026-12-17 — The repo-intel index can lag the repo by many commits: on 2026-12-17 `ulizko/dev-digest` was indexed at `92268dc` while `main` was `a439e18`, so whole modules (skills, conventions) were missing from blast callers. Blast lines come from the index, not the PR head — link them with the index `lastIndexedSha`, and `POST /repos/:id/resync` before a live check or demo (`src/modules/blast/service.ts:23`)
+
+
 ## Tool & Library Notes
 
 - 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
@@ -37,6 +44,11 @@ Append-only — written via the engineering-insights skill.
 - 2026-11-20 — Drizzle `sum()` returns `string | null` (Postgres numeric), not a number — convert with `Number()` before putting it in a `z.number()` contract, and assert `typeof === 'number'` in the it-test (`src/modules/pulls/routes.ts:140`)
 
 - 2026-11-20 — Run cost for OpenRouter comes from the API's `usage.cost` (verified equal to the OpenRouter Activity dashboard); `PriceBook` → static `pricing.ts` is only a fallback when a response lacks `usage.cost`, and the PriceBook cache is not warmed on boot, so the stale static table (`deepseek-v4-flash` $0.14/$0.28 vs live $0.09/$0.18 per 1M) can leak into a cost on the first such call — refresh the table if fallback numbers look off (`src/adapters/llm/pricing.ts:31`, `reviewer-core/src/llm/openrouter.ts:107`)
+
+- 2026-12-17 — The app sets the zod `serializerCompiler`, so a route `response: { 200: Schema }` is enforced: the body is `safeParse`d and a mismatch throws `ResponseSerializationError` (500). No route used response schemas before blast; add one when "the response passes the contract" must hold (`src/app.ts:66`, `src/modules/blast/routes.ts:14`)
+
+
+- 2026-12-17 — On a fork, GitHub's `GET /commits/{sha}/pulls` also returns the parent repo's PRs, whose numbers clash with the fork's; key PRs by `base.repo.full_name` + number and link through that repo, never by number alone (`src/adapters/github/octokit.ts:396`)
 
 ## Recurring Errors & Fixes
 
@@ -64,6 +76,10 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-13
 - Skill versions API: `GET /skills/:id/versions` + `POST …/versions/:version/restore`; restore reuses `update`, so the same body is a no-op and history only grows (`src/modules/skills/service.ts:56`).
 
+### 2026-12-17
+- M6 Blast radius (`specs/M6-blast-radius.md`): `GET /pulls/:id/blast` over one `getBlastRadius` call; facade fixes — per-symbol cap instead of a global one, partial index → `index_partial`, flag off → `flag_off` without parsing the clone, callers carry `declFile` (`src/modules/blast/helpers.ts:28`, `src/modules/repo-intel/service.ts:221`).
+
+
 ## Open Questions
 
 - 2026-12-03 — `/runs/:id/events`, cancel and `/runs/:id/trace` never check the run's workspace; since M3.3 a trace carries full skill bodies. Fine for a single-user local tool — needs its own ticket before multi-tenant use (`src/modules/reviews/routes.ts:48`)
@@ -71,3 +87,5 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-04 — Codex (gpt-5.6-sol) flagged a TOCTOU in `readContainedFile`: it validates with `realpath`/`stat`, then reopens the path with `readFile`, so a concurrent resync (`git reset --hard`) could swap in a symlink or a bigger file between the two. Pre-existing and shared by repo-intel, astgrep and conventions — fix in its own ticket (open once, `fstat` the descriptor, read ≤ maxBytes+1) (`src/platform/contained-read.ts:33`)
 - 2026-12-04 — `reviews.it.test.ts` "puts only skills enabled for the agent…" failed once in a full parallel `.it.test` run (`trace.prompt_assembly` undefined) and passed 3/3 alone; likely a race between the run finishing and the trace read. Re-run before chasing it, and file a ticket if it recurs (`test/reviews.it.test.ts:229`)
 - 2026-12-13 — The `reviews.it.test.ts` "puts only skills enabled for the agent…" flake recurred on 2026-12-12 and 2026-12-13: one failure per full 314-test parallel run, 8/8 when run alone. Two repeats now, so the ticket from the 2026-12-04 entry is due (`test/reviews.it.test.ts:229`)
+- 2026-12-16 — `POST /runs/:id/cancel` likely never stops a live run: `cancelRun` calls `runBus.cancel()` and then `complete()`, which deletes the id from `cancelled`, so the executor's `isCancelled` check no longer sees it and the run can finish as `done` over the `cancelled` row. Needs its own ticket; the MCP server deliberately does not cancel on client abort until then (`src/platform/sse.ts:79`, `src/modules/reviews/service.ts:85`)
+- 2026-12-17 — Supersedes 2026-12-04 and 2026-12-13 "`reviews.it.test.ts` skills test flakes in a full parallel run": root cause found and fixed — the executor marked the run `done` before saving its trace, so a test that saw `done` could read a missing trace (`trace.prompt_assembly` undefined). It also hit "leaves the skills block out…" in CI on 2026-12-17. Full `.it.test` ran 3/3 green after the fix (`src/modules/reviews/run-executor.ts:284`)

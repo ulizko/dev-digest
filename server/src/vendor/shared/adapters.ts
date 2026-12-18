@@ -164,6 +164,24 @@ export interface GitHubClient {
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
+  /** Newest commits on `ref` that touched `path`. */
+  listCommitsForPath(repo: RepoRef, ref: string, path: string, limit: number): Promise<CommitRef[]>;
+  /** The PR(s) that brought a base-branch commit in; [] for a direct push. */
+  listPullsIntroducingCommit(repo: RepoRef, sha: string): Promise<CommitPull[]>;
+}
+
+export interface CommitRef {
+  sha: string;
+  committed_at: string;
+}
+
+export interface CommitPull {
+  /** owner/name of the repo the PR was merged into — can be the fork's parent. */
+  repo: string;
+  number: number;
+  title: string;
+  author: string;
+  merged_at: string | null;
 }
 
 // ---------- Git (simple-git, heavy) ----------
