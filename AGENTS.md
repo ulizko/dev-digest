@@ -25,6 +25,18 @@ Task playbooks live in `.claude/skills/<name>/SKILL.md`; the frontmatter
 follow it before starting (agents with native skill support load them
 automatically).
 
+## Agents
+Map of the set: `.claude/agents/README.md`.
+Subagents live in `.claude/agents/`: `researcher` (read-only, repo + web),
+`planner` (read-only, returns a Development Plan) and `implementer` (executes
+an approved plan, runs tests, never commits). Flow: planner → user approves →
+plan saved to `<pkg>/specs/` → implementer → separate architecture/security
+review. Subagents have no `AskUserQuestion`: a vague brief comes back as
+"Clarification needed"; answer via `SendMessage` to the same agent.
+Their Bash limits are PreToolUse hooks in `.claude/hooks/`, because
+`Bash(pattern)` entries in a subagent's `tools` are not enforced. The
+implementer's guard is a denylist (guardrail, not a sandbox).
+
 ## Per-package docs layout
 - `README.md` — entry point and source of truth (stack, API/route map, env).
 - `docs/` — deep dives: architecture, data flows.

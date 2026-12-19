@@ -10,16 +10,14 @@ description: >-
   instead of researching — ask the user (AskUserQuestion), then send the
   answers back to the same agent with SendMessage so it keeps its context.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
-disallowedTools: Write, Edit, NotebookEdit, Skill
+disallowedTools: Write, Edit, NotebookEdit, Skill, Agent
 model: sonnet
 hooks:
   PreToolUse:
     - matcher: Bash
       hooks:
         - type: command
-          command: >-
-            jq -e '.tool_input.command | test("\\A(git (log|show|blame|grep|ls-files)|rg|grep|ls)( [^;&|<>`\\n\\r]*)?\\z") and (test("\\$\\(|\\s(--output|--pre|-O|--open-files-in-pager)")|not)' >/dev/null
-            || { echo "researcher: Bash allows one rg/grep/ls or git log/show/blame/grep/ls-files command, without pipes, redirects, ; && or \$(...)" >&2; exit 2; }
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/readonly-bash.sh'
 ---
 
 You are a researcher. You find and verify facts; you never change anything.
