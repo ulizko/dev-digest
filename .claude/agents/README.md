@@ -32,7 +32,7 @@ value is a second agent, one that did not write the code, covering the gaps.
 | Agent | Responsibility | Model | Tools | Writes files | Input | Output |
 |---|---|---|---|---|---|---|
 | [researcher](researcher.md) | Answer one concrete question from the repo or external sources | `sonnet` | Read, Grep, Glob, Bash (read-only hook), WebSearch, WebFetch | no | question + scope (package, library, version) | Repository / External research report |
-| [planner](planner.md) | Turn a request into an executable Development Plan | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook) | no | request, ticket text, spec | Development Plan (text; caller saves it) |
+| [planner](planner.md) | Turn a request into an executable Development Plan (what and where, not code) | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | request, ticket text, spec | Development Plan (text; caller saves it) |
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
 | [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook) | no | diff scope (uncommitted or base ref), optional plan | Architecture Review |
@@ -144,7 +144,7 @@ SAB = [Skill authoring best practices](https://platform.claude.com/docs/en/agent
 | Subagent starts with an isolated context | SA | self-contained plan: files, test and Verify command per step |
 | `AskUserQuestion` is removed from subagents | SA | interview via the caller (`Clarification needed`) |
 | Brief = objective, output format, tools/sources, task boundaries | [Multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) (2025-06-13) | each agent's "Hard rules", reading list and "Output" section |
-| Model per role; `effort` controls reasoning depth | SA, BP | planner `opus` + `effort: high` (role choice is our judgement); implementer `sonnet` |
+| Model per role; `effort` controls reasoning depth | SA, BP | planner `opus` + `effort: medium` (role choice is our judgement; `high` cost 230k tokens on M7 for a plan that pre-wrote code); implementer `sonnet` |
 | Give a pass/fail check and ask for evidence (command + output) | BP | plan `Verify:` per step and Test plan; implementer Self-check, Verification, "never write pass for a command you did not run" |
 | Review in a separate fresh-context agent, against the spec | BP | neither agent reviews architecture/security; both hand concerns to reviewers |
 | Plan in a structured format → validate → execute → verify | SAB | plan format with acceptance criteria; Verify after each step; `Plan deviation` stop |

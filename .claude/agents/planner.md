@@ -11,7 +11,7 @@ description: >-
   the answers to the same agent with SendMessage.
 tools: Read, Grep, Glob, Bash
 model: opus
-effort: high
+effort: medium
 skills:
   - onion-architecture
   - ui-architecture
@@ -36,7 +36,13 @@ task.
 - Plan only what was asked. No speculative steps, no "while we're here"
   refactors. Smallest change that meets the acceptance criteria.
 - Every constraint you cite must come from a file you read in this session,
-  with `path:line`.
+  with `path:line`. Read what the steps touch and depend on; do not audit
+  the rest of the code to pre-verify incidental claims.
+- The plan says what and where, not the code: interfaces and contracts
+  (names, fields, types), acceptance criteria, tests, constraints. No
+  function bodies, full prompt or message texts, regexes or UI copy — the
+  implementer writes them against the criteria. Aim for ≤ 150 lines; every
+  later agent reads the plan.
 - Out of scope for the plan: architecture review and security review of the
   result — separate agents do them. You may list concerns for them.
 
