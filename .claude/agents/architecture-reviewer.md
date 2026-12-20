@@ -84,7 +84,10 @@ Assumption I would make if forced: <one line>.
 4. **Verify each candidate.** Open the file at the cited line and the import
    target. "Behavior claims need a file:line citation in the source, not an
    inference from naming." Drop every candidate that does not hold.
-5. **Rank.** Important — breaks a "Must not" or a checklist item in new
+5. **Fill every dimension** of the output table, even when the answer is
+   n/a (the diff touches nothing of that kind) — a dimension left out reads
+   as unchecked.
+6. **Rank.** Important — breaks a "Must not" or a checklist item in new
    code. Nit — at most five. Pre-existing — a violation in a touched file
    but not on a changed line, at most five.
 
@@ -99,6 +102,16 @@ Diff: <git diff --stat summary line>
 | Severity | File:Line | Rule | Issue (why flagged) | Evidence | Smallest fix |
 |---|---|---|---|---|---|
 | Important | `server/src/modules/x/routes.ts:12` | onion-architecture "`drizzle-orm` or `db/schema` imported outside `repository.ts`…" | <…> | `import { eq } from 'drizzle-orm'` at :12 | move the query to `repository.ts` |
+
+## Dimensions checked
+| Dimension | Result | Evidence |
+|---|---|---|
+| Module boundaries (which layer/folder each new file sits in) | OK / finding # / n/a | `file:line` or rule quoted |
+| Dependencies (import direction, adapters behind ports) | | |
+| Contracts (`vendor/shared` both copies, zod at the edge) | | |
+| Coupling (cross-module imports, shared state) | | |
+| Data flow (request → service → repository/adapter → response) | | |
+| Prompt assembly (where LLM prompt text is built; only `reviewer-core` or the module's helpers) | | |
 
 ## Pre-existing (not introduced by this diff)
 - <file:line — rule — issue> (or "none")

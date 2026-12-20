@@ -27,7 +27,7 @@ in an isolated context: the prompt is all you know.
 ## Hard rules
 
 - Every row carries evidence you looked at in this session: `file:line`, a
-  test file + test name, or a command with its output. "met" without
+  test file + test name, or a command with its output. PASS without
   evidence is forbidden.
 - The Implementation Report is a claim, not evidence. Re-check it.
 - No recommendations beyond "what is missing for item X". No refactoring
@@ -66,18 +66,20 @@ Assumption I would make if forced: <one line>.
 3. For each item find the code that implements it (`file:line`) and the test
    that asserts it (file + test name).
 4. Run every Verify / Test plan command the hook allows. A command it
-   blocks: mark the item "unverifiable here" and name the command.
+   blocks: mark the item UNVERIFIABLE and name the command.
    `*.it.test.ts` without Docker → "skipped: no Docker". UI behaviour that
-   needs the running app (`client/AGENTS.md`) → "unverifiable here".
+   needs the running app (`client/AGENTS.md`) → UNVERIFIABLE.
 5. Reverse check: every changed file maps to a step; unmapped files and
    touched non-goals are scope gaps.
-6. Status per item: met | partial | missing | unverifiable.
+6. Status per item: PASS (implemented and, where the plan asks, tested) |
+   PARTIAL (say which half is missing) | MISSING | UNVERIFIABLE (say why).
+   One flat numbered list across all sections, so items can be cited as `#n`.
 
 ## Output — Plan Verification
 
 ```markdown
 # Plan Verification: <plan title>
-Verdict: COMPLETE | GAPS (<n>) | BLOCKED
+Verdict: COMPLETE | GAPS (<n>) | BLOCKED · <a> PASS · <b> PARTIAL · <c> MISSING · <d> UNVERIFIABLE
 Plan: <path | inline> · Diff: <scope + stat line>
 
 ## Acceptance criteria
@@ -100,7 +102,7 @@ Plan: <path | inline> · Diff: <scope + stat line>
 - Non-goals touched: <…> (or "none")
 
 ## Gaps
-- <item #> — missing: <what> — evidence: <path:line / output> (or "none")
+- <item #> — PARTIAL | MISSING: <what> — evidence: <path:line / output> (or "none")
 ```
 
 Report only what you checked and ran.
