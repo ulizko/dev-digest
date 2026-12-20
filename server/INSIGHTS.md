@@ -39,6 +39,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-20 — `RunLogger.event` sends `data` to SSE and pino only; the persisted trace log keeps `{t, kind, msg}`. Put what the Log tab must keep in `msg`, keep prompt or PR text out of `msg` and `data` alike, and test a no-leak rule in all three sinks (`src/platform/run-logger.ts:52`, `src/platform/run-logger.ts:94`)
 
+- 2026-12-20 — Smart Diff picks "the latest review per agent" twice — in SQL on the server and in JS on the client from `GET /pulls/:id/reviews` — and both rely on the order `createdAt desc, id desc`. `reviewsForPull` gained the `id` tie-break for this; keep every query that feeds a latest-per-agent pick on the same order, or the counters and the server's `finding_lines` disagree on equal timestamps (`src/modules/reviews/repository/review.repo.ts:66`, `src/modules/smart-diff/repository.ts:40`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
@@ -94,6 +96,9 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-12-20
 - M8 prompt-assembly logging (`specs/M8-prompt-assembly-logging.md`): executor passes `correlationId: runId` and `promptLog`; `PROMPT_LOG_VERBOSE` fails fast at config load with `NODE_ENV=production` or a non-loopback `API_HOST` (`src/platform/config.ts:90`).
+
+### 2026-12-20
+- M9 Smart Diff (`specs/M9-smart-diff.md`): `GET /pulls/:id/smart-diff` over a pure regex `classifyFile` (first match wins, HTTP-free for L08), response enforced by the `SmartDiff` contract, no LLM or GitHub call (`src/modules/smart-diff/helpers.ts:5`)
 
 ## Open Questions
 

@@ -12,6 +12,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-04 — A single Bash call that stops dev with `pkill -f "next dev"`, builds and then runs `rm -rf .next` was denied by the auto-mode classifier. Run separate steps instead: `kill` the PID from `lsof -ti tcp:3000`, then `pnpm build`, then `git check-ignore .next && rm -rf .next` (`package.json:7`)
 
+- 2026-12-20 — Don't give new chrome on the PR page `position: sticky; top: 0`: `PrDetailHeader` is itself sticky at `top: 0` with `zIndex: 5`, so the element sticks hidden under it (vitest can't see this; the live check did). Use `top: var(--pr-header-h, 0px)`, which the header keeps equal to its own height (`src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/_components/DiffGroup/DiffGroup.tsx:21`, `src/app/repos/[repoId]/pulls/[number]/_components/PrDetailHeader/PrDetailHeader.tsx:44`)
+
 ## Codebase Patterns
 
 - 2026-12-03 — `SkillDrawer` seeds its draft in a `useState` initializer, so when an async result (an import preview) switches an already-open drawer to another mode the form keeps stale values; key the drawer by mode family (`key={mode === "import" ? "import" : "skill"}`) so it remounts (`src/app/skills/_components/SkillsListView/SkillsListView.tsx:44`)
@@ -31,12 +33,16 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-17 — `POST /repos/:id/resync` only enqueues a job, so anything shown from the index stays stale after a Re-index click. Remember the index `updatedAt` at click, poll `useRepoIntelStatus(repoId, true)` until it changes, then invalidate the dependent query; Codex caught the stale map on the Blast radius block (`src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadius/hooks/useReindex.ts:12`)
 
 
+- 2026-12-20 — Shared `src/components/diff-viewer` takes its strings from `shell.diffViewer`, never a route namespace like `prReview`; an RTL test that renders it must pass the whole `messages/en/shell.json`, not a hand-picked subset, or new keys fail as `MISSING_MESSAGE` (`src/components/diff-viewer/CodeLine/CodeLine.tsx:52`, `src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/DiffTab.test.tsx:68`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)
 
 - 2026-12-13 — The `.next` clash needs dev and build running at the same time: stopping dev, running `pnpm build`, then starting `pnpm dev` again served pages fine with no `rm -rf .next` (checked live on `/skills`) (`package.json:7`)
 - 2026-12-13 — `@devdigest/ui` `Tabs` renders plain `<button>`s with no `role="tab"`, so `getByRole("tab")` finds nothing; query `getByRole("button", { name: /Label/ })` (`src/vendor/ui/kit/Tabs.tsx:25`, `src/app/skills/[id]/_components/SkillEditorView/SkillEditorView.test.tsx:74`)
+
+- 2026-12-20 — `@devdigest/ui` `Button`'s `active` prop only changes the `tertiary` kind; on `secondary` both halves of a segmented toggle look the same. Build toggles from `kind="tertiary"` buttons inside a bordered wrapper (`src/vendor/ui/primitives/Button.tsx:52`)
 
 ## Recurring Errors & Fixes
 
@@ -70,5 +76,8 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-17
 - Blast radius block on the Overview tab (`../server/specs/M6-blast-radius.md`), built by a subagent and finished here; the running app showed long caller paths pushing the caller name out of the box, which tests could not (`src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadius/BlastRadius.tsx:91`)
 
+
+### 2026-12-20
+- M9 Smart Diff on Files changed (`../server/specs/M9-smart-diff.md`): role groups, findings inline via the `renderFinding` render-prop, reviews refetched when a run ends on any tab; the live check caught the hidden sticky header, a toggle with no active state and `● 0` (`src/lib/hooks/reviews.ts:39`)
 
 ## Open Questions
