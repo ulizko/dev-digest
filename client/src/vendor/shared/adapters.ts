@@ -23,7 +23,7 @@ export const ModelInfo = z.object({
     .object({ promptPerM: z.number(), completionPerM: z.number() })
     .nullish(),
   /** Max context window in tokens (when the provider exposes it). */
-  contextLength: z.number().int().nullish(),
+  context_window: z.number().int().nullish(),
 });
 export type ModelInfo = z.infer<typeof ModelInfo>;
 
