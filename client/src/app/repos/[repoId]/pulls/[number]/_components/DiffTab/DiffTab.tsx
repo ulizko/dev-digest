@@ -133,6 +133,9 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
           </Button>
         </div>
       </div>
+      {reviews && !reviewed && (
+        <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 12 }}>{t("notReviewed")}</div>
+      )}
       {smartOrder ? renderSmartOrder() : <DiffViewer files={files} commenting={commenting} findings={findingApi} />}
     </section>
   );

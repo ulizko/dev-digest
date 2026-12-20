@@ -80,7 +80,8 @@
     "showComments": "Show comments",
     "hideComments": "Hide comments",
     "filesWithFindings": "{count} files with findings",
-    "loadError": "Couldn't load the smart diff"
+    "loadError": "Couldn't load the smart diff",
+    "notReviewed": "No review has run on this PR yet — run one to see findings in the diff."
   },
   "list": {
     "breadcrumb": "Pull Requests",

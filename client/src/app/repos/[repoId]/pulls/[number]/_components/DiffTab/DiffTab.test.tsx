@@ -70,6 +70,7 @@ function renderTab() {
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
+  return qc;
 }
 
 beforeEach(() => {
@@ -181,15 +182,29 @@ describe("DiffTab", () => {
       expect(fetchMock.mock.calls.some(([u, i]) => new URL(u).pathname === "/findings/f1/dismiss" && i?.method === "POST")).toBe(true);
     });
 
-    it("never shows a zero counter, with or without a review", async () => {
+    it("shows the not-reviewed line and no counter before any review", async () => {
       renderTab();
-      await screen.findByText("Core logic");
+      expect(await screen.findByText(/No review has run on this PR yet/)).toBeTruthy();
       expect(screen.queryByText(/^● /)).toBeNull();
-      cleanup();
+    });
+
+    it("drops the not-reviewed line after a zero-finding review and shows no zero counter", async () => {
+      const qc = renderTab();
+      await screen.findByText(/No review has run on this PR yet/);
       reviews = [reviewOf([])];
-      renderTab();
-      await screen.findByText("Core logic");
+      await qc.invalidateQueries({ queryKey: ["reviews", "p1"] });
+      await waitFor(() => expect(screen.queryByText(/No review has run on this PR yet/)).toBeNull());
       expect(screen.queryByText(/^● /)).toBeNull();
+    });
+
+    it("updates the counter and dot when reviews refetch, without a remount", async () => {
+      const qc = renderTab();
+      await screen.findByText(/No review has run on this PR yet/);
+      reviews = [reviewOf([finding()])];
+      await qc.invalidateQueries({ queryKey: ["reviews", "p1"] });
+      expect(await screen.findByText("● 1")).toBeTruthy();
+      expect(screen.getByLabelText("Has findings")).toBeTruthy();
+      expect(screen.queryByText(/No review has run on this PR yet/)).toBeNull();
     });
   });
 });
