@@ -1,4 +1,4 @@
-import type { PrFile, SmartDiffResponse } from "@devdigest/shared";
+import type { FindingRecord, PrFile, ReviewRecord, SmartDiffResponse } from "@devdigest/shared";
 import type { Role } from "./constants";
 
 export function orderedGroups(smartDiff: SmartDiffResponse, prFiles: PrFile[]): { role: Role; files: PrFile[] }[] {
@@ -22,4 +22,35 @@ export function orderedGroups(smartDiff: SmartDiffResponse, prFiles: PrFile[]): 
     else groups.unshift({ role: "core", files: leftovers });
   }
   return groups.filter((g) => g.files.length > 0);
+}
+
+export function latestReviewFindings(reviews: ReviewRecord[]): FindingRecord[] {
+  const seen = new Set<string>();
+  const findings: FindingRecord[] = [];
+  for (const r of reviews) {
+    if (r.kind !== "review") continue;
+    const agent = r.agent_id ?? "";
+    if (seen.has(agent)) continue;
+    seen.add(agent);
+    findings.push(...r.findings);
+  }
+  return findings;
+}
+
+export function hasReview(reviews: ReviewRecord[]): boolean {
+  return reviews.some((r) => r.kind === "review");
+}
+
+export function findingsByFile(findings: FindingRecord[]): Map<string, FindingRecord[]> {
+  const byFile = new Map<string, FindingRecord[]>();
+  for (const f of findings) {
+    const list = byFile.get(f.file) ?? [];
+    list.push(f);
+    byFile.set(f.file, list);
+  }
+  return byFile;
+}
+
+export function filesWithFindings(files: PrFile[], byFile: Map<string, FindingRecord[]>): number {
+  return files.filter((f) => byFile.get(f.path)?.some((x) => !x.dismissed_at)).length;
 }

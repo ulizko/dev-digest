@@ -3,3 +3,4 @@
 export { DiffViewer } from "./DiffViewer";
 export type { DiffCommentApi } from "./comments";
 export { s as diffStyles, chevronFor } from "./styles";
+export type { DiffFindingApi } from "./findings";

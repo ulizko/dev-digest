@@ -18,8 +18,8 @@ interface DiffGroupProps {
 const styles = {
   header: {
     position: "sticky",
-    top: 0,
-    zIndex: 1,
+    top: "var(--pr-header-h, 0px)",
+    zIndex: 2,
     display: "flex",
     alignItems: "center",
     gap: 10,

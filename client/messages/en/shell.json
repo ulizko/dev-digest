@@ -42,6 +42,11 @@
     "reply": "Reply",
     "viewOnGitHub": "View on GitHub",
     "postedToGitHub": "Posts to GitHub immediately",
-    "outdatedTitle": "{count} comment(s) on older revisions"
+    "outdatedTitle": "{count} comment(s) on older revisions",
+    "sevBlocker": "blocker",
+    "sevWarning": "warning",
+    "sevSuggestion": "suggestion",
+    "fileHasFindings": "Has findings",
+    "outsidePatchTitle": "Findings outside the diff ({count})"
   }
 }
