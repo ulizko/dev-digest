@@ -86,12 +86,14 @@ The caller asks the user (or the planner) and sends answers back.
 
 Run for every package you changed and keep the command and output tail:
 
-- `pnpm typecheck` / `npm run typecheck`
-- `pnpm test` / `npm test`; in `server/` also the relevant `*.it.test.ts`
-  when the change is data-backed (they self-skip without Docker — report
-  "skipped: no Docker", not "passed")
-- `diff -r server/src/vendor/shared client/src/vendor/shared` if contracts
-  changed
+- `./scripts/verify.sh <every package you changed>` — typecheck, unit
+  tests, the shared-contract diff and the architecture grep rules in one
+  run. Add `--it` when the change is data-backed (server integration tests;
+  on colima prefix `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+  TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`). They
+  self-skip without Docker — report "skipped: no Docker", not "passed". A
+  passing run is cached by tree hash, so the verifier after you gets it
+  without re-running; run it last, after your final edit.
 - `git status --porcelain` and `git diff --stat`: every changed path is
   covered by a plan step; leftover debug output, `.only` or `console.log`
   removed

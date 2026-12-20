@@ -105,14 +105,15 @@ Vitest:
 
 ## Run
 
-1. The new test file first, then the package `typecheck`, then the full
-   package suite (`cd server && pnpm exec vitest run --exclude
-   '**/*.it.test.ts'` for the server unit lane).
-2. Run `*.it.test.ts` you wrote. They self-skip without Docker: report
-   "skipped: no Docker", never "pass". On colima, prefix the literal
-   `DOCKER_HOST=unix:///Users/<you>/.colima/default/docker.sock
-   TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (no `$HOME`;
-   the hook rejects `$`).
+1. The new test file first (`cd server && pnpm exec vitest run <file>`),
+   then `./scripts/verify.sh <pkg>` last: typecheck, the full unit suite and
+   the architecture rules in one run, cached for the verifier after you.
+2. Run `*.it.test.ts` you wrote (`./scripts/verify.sh server --it`, or the
+   single file). They self-skip without Docker: report "skipped: no
+   Docker", never "pass". On colima, prefix
+   `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+   TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (a literal
+   `$HOME/` is the only `$` the hook accepts).
 3. A new test that fails because the source is wrong stays: status
    `blocked`, entry under "Source defects / blockers".
 4. A failure on code you did not touch predates you: record it, don't fix it.

@@ -35,7 +35,7 @@ value is a second agent, one that did not write the code, covering the gaps.
 | [planner](planner.md) | Turn a request into an executable Development Plan (what and where, not code) | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | request, ticket text, spec | Development Plan (text; caller saves it) |
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
-| [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref), optional plan | Architecture Review |
+| [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `sonnet`, `effort: high`; pass `model: opus` for a cross-package diff over ~15 code files | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref), optional plan | Architecture Review |
 | [plan-verifier](plan-verifier.md) | Trace finished code to every plan item and requirement, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook), Write (reports hook) | report file only | plan text or `specs/` path, Implementation Report, diff scope | Plan Verification |
 | [doc-writer](doc-writer.md) | Turn a plan, report or diff into docs with Mermaid diagrams in the right section | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (read-only hook) | docs paths only | material + feature | docs, Documentation Report |
 | [critic](critic.md) | Independent second model: run Codex on a plan, a diff or a security pass, then verify each Codex finding against the code | `sonnet` (Codex does the review) | Read, Grep, Glob, Bash (codex hook), Write (reports hook) | report file only | mode `plan\|diff\|security` + spec path or diff scope | Critic Report |
@@ -48,8 +48,8 @@ All nine: no `Agent` tool (no nested subagents), no `AskUserQuestion`
 
 | Hook | Used by | Allows / blocks |
 |---|---|---|
-| [`../hooks/readonly-bash.sh`](../hooks/readonly-bash.sh) | researcher, planner, architecture-reviewer, security-reviewer, doc-writer (Bash) | allows one `rg` / `grep` / `ls` / `git log\|show\|blame\|grep\|ls-files\|diff` per call; blocks pipes, redirects, `;`, `&&`, `$(...)`, `--output`, `--ext-diff`, `rg --pre`, `git grep -O` |
-| [`../hooks/verify-bash.sh`](../hooks/verify-bash.sh) | test-writer, plan-verifier | everything `readonly-bash.sh` allows, plus `cd server\|client && pnpm typecheck\|test\|exec vitest run …`, `cd reviewer-core\|mcp && npm test\|run typecheck`, `diff -r` of the shared contracts; blocks `-u`, `--update`, `--watch`, `--ui`, `--coverage`, `--outputFile`, chained commands |
+| [`../hooks/readonly-bash.sh`](../hooks/readonly-bash.sh) | researcher, planner, architecture-reviewer, security-reviewer, doc-writer (Bash) | allows one `rg` / `grep` / `ls` / `git log\|show\|blame\|grep\|ls-files\|diff` per call, or `./scripts/verify.sh --rules`; blocks pipes, redirects, `;`, `&&`, `$(...)`, `--output`, `--ext-diff`, `rg --pre`, `git grep -O` |
+| [`../hooks/verify-bash.sh`](../hooks/verify-bash.sh) | test-writer, plan-verifier | everything `readonly-bash.sh` allows, plus `cd server\|client && pnpm typecheck\|test\|exec vitest run …`, `cd reviewer-core\|mcp && npm test\|run typecheck`, `diff -r` of the shared contracts, `./scripts/verify.sh <pkg>... [--it]` (optional colima `DOCKER_HOST` prefix); blocks `-u`, `--update`, `--watch`, `--ui`, `--coverage`, `--outputFile`, chained commands |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `tests` | test-writer (Edit/Write) | allows only `server\|reviewer-core\|mcp/test/**/*.ts` and `client/src/**/*.test.ts(x)` |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `docs` | doc-writer (Edit/Write) | allows only `README.md`, `AGENTS.md`, `TESTING.md`, `docs/architecture\|experiments/*.md`, `<pkg>/docs/**/*.md`; blocks `INSIGHTS.md`, `CLAUDE.md`, `specs/`, `docs/agent-prompts\|skills\|superpowers/` |
 | [`../hooks/codex-bash.sh`](../hooks/codex-bash.sh) | critic | everything `readonly-bash.sh` allows, plus `codex --version`, `codex login status`, `codex review --uncommitted\|--base <ref>\|--commit <sha> -c model="gpt-5.6-terra\|sol" < /dev/null [2>/dev/null]` and `codex exec --sandbox read-only --skip-git-repo-check -m gpt-5.6-terra\|sol "<prompt>" < /dev/null [2>/dev/null]`; the prompt may not contain `$`, backticks, quotes or backslashes; blocks other sandboxes, `--full-auto`, other models, a ref starting with `-`, any other redirect |
@@ -87,6 +87,24 @@ write there as a sensitive file and asks for permission each time, even
 under an allowlist (checked 2026-12-20). Every reviewer collects the diff with
 `git diff <scope> -- . ':!*migrations/meta/*' ':!*-lock.*'`: the Drizzle
 snapshot was 61 % of the M7 diff.
+
+## Checks: `scripts/verify.sh`
+
+`./scripts/verify.sh <server|client|reviewer-core|mcp>... [--it]` runs the
+package typecheck and tests, the shared-contract diff and five architecture
+grep rules, and prints one line per check (failing ones with the error
+lines and a log path). A passing run is cached by the working-tree hash
+(`git write-tree` on a temporary index, untracked files included) in
+`.agent-reports/verify/`: implementer runs it last, and plan-verifier,
+test-writer or the main session on the same tree get `cached:` instead of a
+second run of the same suites. Failures are never cached, and neither is a
+suite where every test was skipped (integration tests without Docker print
+`SKIP`, not `PASS`). The key is the git tree, so a change only in ignored
+files (`node_modules` without a lockfile change) does not invalidate it. `--rules` runs only
+the grep rules (read-only; architecture-reviewer uses it). Rules that the
+legacy modules still break (`drizzle` outside `repository.ts`,
+`.parse(req.body)` in handlers) are not in it: they would flag old code on
+every run.
 
 ## Interview mode
 
@@ -199,7 +217,7 @@ carry no date. CR = Code Review docs
 Our own design (no primary source found): test-writer may not edit source;
 "README is the source of truth, link don't copy" (a project rule from root
 `AGENTS.md`); report templates; write-scope path globs; the doc placement
-table; models per role (architecture-reviewer `opus`, the rest `sonnet`).
+table; models per role (planner and security-reviewer `opus`, the rest `sonnet`; architecture-reviewer was `opus` until the grep rules moved into `scripts/verify.sh`).
 Not in scope, possible follow-up: deterministic boundary lint
 (dependency-cruiser, eslint-plugin-boundaries).
 

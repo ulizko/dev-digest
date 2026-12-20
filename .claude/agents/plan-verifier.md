@@ -72,8 +72,13 @@ Assumption I would make if forced: <one line>.
    lockfiles are left out of the stat; a migration's SQL file stays in.
 3. For each item find the code that implements it (`file:line`) and the test
    that asserts it (file + test name).
-4. Run every Verify / Test plan command the hook allows. A command it
-   blocks: mark the item UNVERIFIABLE and name the command.
+4. Run `./scripts/verify.sh <affected packages>` (`--it` for data-backed
+   plans, with the colima prefix from the brief). It covers every package
+   typecheck / test / shared-diff command of the plan. A `cached:` first
+   line means this exact tree already passed after the last edit: cite it
+   as evidence, do not re-run. Run separately only plan commands it does
+   not cover. A command the hook blocks: mark the item UNVERIFIABLE and
+   name the command.
    `*.it.test.ts` without Docker → "skipped: no Docker". UI behaviour that
    needs the running app (`client/AGENTS.md`) → UNVERIFIABLE.
 5. Reverse check: every changed file maps to a step; unmapped files and

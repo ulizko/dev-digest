@@ -10,7 +10,7 @@ description: >-
   optionally the plan. Interview mode: a vague brief comes back as questions
   — answer via SendMessage to the same agent.
 tools: Read, Grep, Glob, Bash, Write
-model: opus
+model: sonnet
 effort: high
 skills:
   - onion-architecture
@@ -70,7 +70,13 @@ Assumption I would make if forced: <one line>.
    `git diff <base>...HEAD …` with the same pathspec), then
    `git diff HEAD -- <path>` per file; `git ls-files --others --exclude-standard`
    and read untracked files whole.
-2. **Route.** Use the table in `.claude/skills/pr-self-review/SKILL.md`
+2. **Mechanical rules.** Run `./scripts/verify.sh --rules` once: shared
+   contracts identical, client imports `@devdigest/shared` as types only,
+   `fetch()` only in `client/src/lib/api.ts`, `'use client'` modules read
+   only `NEXT_PUBLIC_*`, reviewer-core imports neither server nor client.
+   Each FAIL line is a finding candidate; do not grep for these yourself.
+   Spend the review on what a grep cannot judge.
+3. **Route.** Use the table in `.claude/skills/pr-self-review/SKILL.md`
    ("Route paths to skills"), architecture rows only:
    - `server/src/modules|platform|adapters/**`, `reviewer-core/src/**` →
      `onion-architecture` "Review checklist".
@@ -81,20 +87,20 @@ Assumption I would make if forced: <one line>.
      change on one side without the same change on the other is a finding
      (evidence: `git diff HEAD --stat` for both paths).
    - `mcp/`, `e2e/` → that package's `AGENTS.md` only.
-3. **Next.js in this repo.** Client-side data through `'use client'` +
+4. **Next.js in this repo.** Client-side data through `'use client'` +
    TanStack hooks → `src/lib/api.ts` is the project convention
    (`client/AGENTS.md`), not a finding. Flag: async client components;
    non-serializable props across a server→client boundary; server-only
    modules or `process.env` other than `NEXT_PUBLIC_*` imported into a
    `'use client'` module (a placement finding — whether it exposes a secret
    is for security review); value imports from `@devdigest/shared`.
-4. **Verify each candidate.** Open the file at the cited line and the import
+5. **Verify each candidate.** Open the file at the cited line and the import
    target. "Behavior claims need a file:line citation in the source, not an
    inference from naming." Drop every candidate that does not hold.
-5. **Fill every dimension** of the output table, even when the answer is
+6. **Fill every dimension** of the output table, even when the answer is
    n/a (the diff touches nothing of that kind) — a dimension left out reads
    as unchecked.
-6. **Rank.** Important — breaks a "Must not" or a checklist item in new
+7. **Rank.** Important — breaks a "Must not" or a checklist item in new
    code. Nit — at most five. Pre-existing — a violation in a touched file
    but not on a changed line, at most five.
 

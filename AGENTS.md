@@ -18,6 +18,9 @@ Every `CLAUDE.md` is a one-line `@AGENTS.md` import for Claude Code: edit
 ## Commands
 - Full stack: `./scripts/dev.sh` (`--no-seed` · `--no-client` · `--db-only`)
 - Per package: see that package's AGENTS.md
+- All checks for changed packages: `./scripts/verify.sh <server|client|reviewer-core|mcp>... [--it]`
+  (typecheck, tests, shared-contract diff, architecture grep rules; a passing
+  tree is cached, so a second run on the same code is free)
 
 ## Skills
 Task playbooks live in `.claude/skills/<name>/SKILL.md`; the frontmatter
