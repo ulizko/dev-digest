@@ -27,15 +27,17 @@ automatically).
 
 ## Agents
 Map of the set: `.claude/agents/README.md`.
-Subagents live in `.claude/agents/`: `researcher` (read-only, repo + web),
-`planner` (read-only, returns a Development Plan) and `implementer` (executes
-an approved plan, runs tests, never commits). Flow: planner → user approves →
-plan saved to `<pkg>/specs/` → implementer → separate architecture/security
-review. Subagents have no `AskUserQuestion`: a vague brief comes back as
+Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
+`planner` (read-only plan), `implementer` (executes a plan), `test-writer`
+(test files only), `plan-verifier` (plan traceability, runs tests),
+`architecture-reviewer` (read-only boundaries), `doc-writer` (docs paths
+only). None commits. Flow: planner → user approves → `<pkg>/specs/` →
+implementer → [test-writer] → plan-verifier + architecture-reviewer →
+doc-writer → main session commits; security review is separate.
+Subagents have no `AskUserQuestion`: a vague brief comes back as
 "Clarification needed"; answer via `SendMessage` to the same agent.
-Their Bash limits are PreToolUse hooks in `.claude/hooks/`, because
-`Bash(pattern)` entries in a subagent's `tools` are not enforced. The
-implementer's guard is a denylist (guardrail, not a sandbox).
+Bash and write limits are PreToolUse hooks in `.claude/hooks/`, because
+`Bash(pattern)` entries in a subagent's `tools` are not enforced.
 
 ## Per-package docs layout
 - `README.md` — entry point and source of truth (stack, API/route map, env).

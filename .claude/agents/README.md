@@ -8,9 +8,17 @@ that commits.
 request ─▶ researcher (optional: facts from repo / web)
         ─▶ planner ─▶ Development Plan ─▶ user approves ─▶ saved to <pkg>/specs/M<n>-<slug>.md
         ─▶ implementer ─▶ code + tests + Implementation Report
-        ─▶ separate architecture / security review (not these agents)
+        ─▶ test-writer (optional: plan items with no test, or code the user names) ─▶ Test Report
+        ─▶ plan-verifier ∥ architecture-reviewer ∥ security review (separate, not built)
+             gaps → implementer (code) / test-writer (tests) → fresh plan-verifier run
+        ─▶ doc-writer ─▶ docs + Documentation Report
         ─▶ main session commits after user approval
 ```
+
+test-writer runs after the implementer, not before: the implementer already
+writes each step's tests, tests written first would break "every step leaves
+the package compiling", and test-writer cannot touch source to add stubs. Its
+value is a second agent, one that did not write the code, covering the gaps.
 
 ## Catalog
 
@@ -19,21 +27,30 @@ request ─▶ researcher (optional: facts from repo / web)
 | [researcher](researcher.md) | Answer one concrete question from the repo or external sources | `sonnet` | Read, Grep, Glob, Bash (read-only hook), WebSearch, WebFetch | no | question + scope (package, library, version) | Repository / External research report |
 | [planner](planner.md) | Turn a request into an executable Development Plan | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook) | no | request, ticket text, spec | Development Plan (text; caller saves it) |
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
+| [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
+| [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook) | no | diff scope (uncommitted or base ref), optional plan | Architecture Review |
+| [plan-verifier](plan-verifier.md) | Trace finished code to every plan item and requirement, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook) | no | plan text or `specs/` path, Implementation Report, diff scope | Plan Verification |
+| [doc-writer](doc-writer.md) | Turn a plan, report or diff into docs with Mermaid diagrams in the right section | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (read-only hook) | docs paths only | material + feature | docs, Documentation Report |
 
-All three: no `Agent` tool (no nested subagents), no `AskUserQuestion`
-(Claude Code removes it from subagents).
+All seven: no `Agent` tool (no nested subagents), no `AskUserQuestion`
+(Claude Code removes it from subagents), no commits.
 
 ## Guard hooks
 
 | Hook | Used by | Allows / blocks |
 |---|---|---|
-| [`../hooks/readonly-bash.sh`](../hooks/readonly-bash.sh) | researcher, planner | allows one `rg` / `grep` / `ls` / `git log\|show\|blame\|grep\|ls-files` per call; blocks pipes, redirects, `;`, `&&`, `$(...)`, `--output`, `rg --pre`, `git grep -O` |
+| [`../hooks/readonly-bash.sh`](../hooks/readonly-bash.sh) | researcher, planner, architecture-reviewer, doc-writer (Bash) | allows one `rg` / `grep` / `ls` / `git log\|show\|blame\|grep\|ls-files\|diff` per call; blocks pipes, redirects, `;`, `&&`, `$(...)`, `--output`, `--ext-diff`, `rg --pre`, `git grep -O` |
+| [`../hooks/verify-bash.sh`](../hooks/verify-bash.sh) | test-writer, plan-verifier | everything `readonly-bash.sh` allows, plus `cd server\|client && pnpm typecheck\|test\|exec vitest run …`, `cd reviewer-core\|mcp && npm test\|run typecheck`, `diff -r` of the shared contracts; blocks `-u`, `--update`, `--watch`, `--ui`, `--coverage`, `--outputFile`, chained commands |
+| [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `tests` | test-writer (Edit/Write) | allows only `server\|reviewer-core\|mcp/test/**/*.ts` and `client/src/**/*.test.ts(x)` |
+| [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `docs` | doc-writer (Edit/Write) | allows only `README.md`, `AGENTS.md`, `TESTING.md`, `docs/architecture\|experiments/*.md`, `<pkg>/docs/**/*.md`; blocks `INSIGHTS.md`, `CLAUDE.md`, `specs/`, `docs/agent-prompts\|skills\|superpowers/` |
 | [`../hooks/implementer-guard.sh`](../hooks/implementer-guard.sh) | implementer | blocks `git commit/push/reset/checkout/switch/restore/rebase/merge/stash/clean`, `docker compose down`, Edit/Write in `server/src/db/migrations/` and `.omc/` |
 
 Bash limits are hooks because `Bash(pattern)` entries in a subagent's
 `tools` are not enforced (checked 2026-12-18: `ls` ran under
-`Bash(git log:*)`). The implementer guard is a denylist: a guardrail, not a
-sandbox.
+`Bash(git log:*)`). Both write scopes also block paths outside the project,
+`..`, `.claude/`, `.omc/`, `node_modules/` and `server/clones/`. The
+implementer guard is a denylist and `verify-bash.sh` runs package scripts
+(`pnpm test`): guardrails, not a sandbox.
 
 ## Artifacts
 
@@ -42,6 +59,10 @@ sandbox.
 | Research report | researcher | caller | Answer + confidence · Findings with evidence (`file:line` or quote + URL + date) · References / Sources · Not found |
 | Development Plan | planner | user (approval), implementer | Acceptance criteria · Affected modules · Constraints with `path:line` · Skills for implementer · Steps (files, change, skills, test, Verify command) · Contracts/migrations · Test plan · Risks · For architecture/security review |
 | Implementation Report | implementer | caller, reviewers | Status `done\|partial\|blocked` · Steps · Files changed · Skills applied (quoted checklist item) · Verification (command + result) · Plan deviation · Not done · For architecture/security review |
+| Test Report | test-writer | caller, plan-verifier | Status · Tests added (covers, catches which regression) · Existing tests changed · Skills applied · Verification · Source defects / blockers · Not covered |
+| Architecture Review | architecture-reviewer | caller → implementer | Verdict `PASS\|FINDINGS` · Findings table (Severity Important/Nit/Pre-existing, File:Line, Rule, Issue, Evidence, Smallest fix) · Skills applied · Not checked |
+| Plan Verification | plan-verifier | caller → implementer / test-writer | Verdict `COMPLETE\|GAPS\|BLOCKED` · per-item tables (Acceptance criteria, Steps, Test plan) with status met/partial/missing/unverifiable + evidence · Scope · Gaps |
+| Documentation Report | doc-writer | caller | Files written (Diátaxis type) · Diagrams · Claims checked (`file:line`) · Follow-ups |
 | Clarification needed | any agent | caller → user | ≤5 questions with options + forced assumption |
 
 ## Interview mode
@@ -61,6 +82,13 @@ rules. Any other skill is chosen per path from the routing table in
 ("Route paths to skills"): the planner lists it under "Skills for
 implementer", the implementer reads that `SKILL.md` before coding and reports
 it under "Skills applied". researcher uses no skills (`Skill` disallowed).
+
+test-writer preloads the same two (they say where tests live) and reads
+`react-testing-library` for client tests via the routing table.
+architecture-reviewer preloads both as its rule base and reads
+`next-best-practices` for `client/src/app/**`. plan-verifier preloads none: it
+only checks that the plan's skills appear in "Skills applied". doc-writer
+preloads `mermaid-diagram`.
 
 ## Sources behind planner and implementer
 
@@ -92,6 +120,43 @@ Our own design (no external source): report and plan templates, the
 project rules taken from `AGENTS.md` (shared-contract copy, `db:generate`,
 no commits, `.omc/`).
 
+## Sources behind test-writer, architecture-reviewer, plan-verifier, doc-writer
+
+Fetched 2026-12-20 by three independent researcher runs; Anthropic doc pages
+carry no date. CR = Code Review docs
+([overview](https://code.claude.com/docs/en/code-review.md),
+[reviews](https://code.claude.com/docs/en/code-review-pull-requests.md),
+[customize](https://code.claude.com/docs/en/code-review-customize.md)) and
+[blog](https://claude.com/blog/code-review) (2026-03-09).
+
+| Rule | Source | Agent → applied in |
+|---|---|---|
+| "Give Claude something it can run that comes back pass or fail"; evidence = the command and its output | BP | test-writer, plan-verifier → `verify-bash.sh`; Verification / Test plan rows with output tail |
+| Review against the spec: "check every requirement is implemented and the listed edge cases have tests, report gaps that affect correctness and skip style" | BP | plan-verifier → role, per-item tables, Gaps only, no advice |
+| "A reviewer that's asked to find problems will always find *something*" | BP | architecture-reviewer, plan-verifier → zero findings / gaps is valid; PASS / COMPLETE verdicts |
+| Reviewer subagent with `tools: Read, Grep, Glob`, "You're reviewing code you didn't write", fresh context | BP | architecture-reviewer, plan-verifier → no Write/Edit; separate agents after implementer |
+| Keep CLAUDE.md/AGENTS.md short; link to docs | BP | doc-writer → one "Read when" pointer at most |
+| Tools allowlist; Bash can still change files; PreToolUse hook exit 2; `permissionMode` is overridden by the parent's mode | SA | all four → `tools` + hooks, no `permissionMode` |
+| "It is unacceptable to remove or edit tests because this could lead to missing or buggy functionality." | [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) (2025-11-26) | test-writer → never delete/skip/weaken tests; "Existing tests changed" section |
+| find → verify → rank; read-only, no build/run; Important / Nit / Pre-existing; `File:Line` table with why; "behavior claims need a file:line citation in the source, not an inference from naming"; at most five nits; don't report what CI enforces | CR | architecture-reviewer → Method, findings table, hard rules; doc-writer → "Claims checked" |
+| "The more your tests resemble the way your software is used, the more confidence they can give you"; `getByRole` first, `getByTestId` last; `findBy` for async | Testing Library [principles](https://testing-library.com/docs/guiding-principles/), [queries](https://testing-library.com/docs/queries/about/#priority), [async](https://testing-library.com/docs/dom-testing-library/api-async/) | test-writer → client row of the layer table |
+| Restore mocks; `stubGlobal`/`stubEnv`/`setSystemTime` don't auto-reset; `vi.mock` is hoisted | [Vitest mocking](https://vitest.dev/guide/mocking.html) | test-writer → Vitest rules |
+| Real Postgres via testcontainers | [Testcontainers PostgreSQL](https://node.testcontainers.org/modules/postgresql/) | test-writer → `.it.test.ts` row |
+| "source code dependencies can only point inwards"; simple data crosses boundaries | [The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html) (2012) | architecture-reviewer → onion checklist routing |
+| The inside must not leak outside; adapters at the edge | [Hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) | architecture-reviewer → port/adapter checks via onion-architecture |
+| Server components by default; a `'use client'` file pulls its imports into the client bundle; secrets server-side | [Next.js server and client components](https://nextjs.org/docs/app/getting-started/server-and-client-components) (2026-11-25) | architecture-reviewer → Next.js rules, narrowed to this repo's client-data convention |
+| Four doc types, the compass, don't mix types | [Diátaxis](https://diataxis.fr/start-here/), [compass](https://diataxis.fr/compass/) | doc-writer → placement table "Type" column |
+| Docs as code | [Write the Docs](https://www.writethedocs.org/guide/docs-as-code/) | doc-writer → docs in repo paths, reviewed in the diff |
+| Descriptive links, sentence-case headings, numbered steps | [Google style highlights](https://developers.google.com/style/highlights) | doc-writer → hard rules |
+| GitHub renders Mermaid at a pinned version; C4: only levels that add value | [GitHub diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams), [Mermaid syntax](https://mermaid.js.org/intro/syntax-reference.html), [C4](https://c4model.com/diagrams) | doc-writer → core diagram types only, ≤ ~20 nodes |
+
+Our own design (no primary source found): test-writer may not edit source;
+"README is the source of truth, link don't copy" (a project rule from root
+`AGENTS.md`); report templates; write-scope path globs; the doc placement
+table; models per role (architecture-reviewer `opus`, the rest `sonnet`).
+Not in scope, possible follow-up: deterministic boundary lint
+(dependency-cruiser, eslint-plugin-boundaries).
+
 ## Testing an agent
 
 Agent definitions load at session start. Check one headlessly from the repo
@@ -104,3 +169,6 @@ claude -p "Dispatch the 'planner' subagent with: '<probe>'. Print its reply verb
 
 A command the session allows but the agent's hook blocks proves the hook
 works. Prefer this narrow allowlist to `--permission-mode bypassPermissions`.
+A write-scope probe that succeeds leaves its file behind: delete it and
+check `git status --porcelain`. Hook scripts can also be probed directly:
+`jq -n --arg c 'touch x' '{tool_input:{command:$c}}' | .claude/hooks/readonly-bash.sh; echo $?`.
