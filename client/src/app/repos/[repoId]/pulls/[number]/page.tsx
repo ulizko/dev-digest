@@ -15,7 +15,7 @@ import { OverviewTab } from "./_components/OverviewTab";
 import { FindingsTab } from "./_components/FindingsTab";
 import { DiffTab } from "./_components/DiffTab";
 import RunTraceDrawer from "./_components/RunTraceDrawer";
-import { usePullDetail, usePulls } from "../../../../../lib/hooks";
+import { usePullDetail, usePulls, useRefreshIntentOnRun } from "../../../../../lib/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePrReviews, useCancelRun, usePrActiveRuns, usePrRuns, useDeleteRun } from "../../../../../lib/hooks/reviews";
 import { useActiveRepo, useRepoNotFound } from "../../../../../lib/repo-context";
@@ -58,14 +58,9 @@ export default function PRDetailPage() {
   // When a run settles (done OR failed) refresh the full run history too, so a
   // just-failed run shows up in "Run history" immediately — no page reload.
   const invalidateRunHistory = () => {
-    if (prId) {
-      qc.invalidateQueries({ queryKey: ["pr-runs", prId] });
-    }
+    if (prId) qc.invalidateQueries({ queryKey: ["pr-runs", prId] });
   };
-  // A run recomputes the PR intent; refetch on start/finish even when the Findings tab is unmounted.
-  React.useEffect(() => {
-    if (prId) qc.invalidateQueries({ queryKey: ["pr-intent", prId] });
-  }, [reviewRunning, prId, qc]);
+  useRefreshIntentOnRun(prId, reviewRunning);
 
   const tab = search.get("tab") ?? "overview";
   const traceRunId = search.get("trace");
