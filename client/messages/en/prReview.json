@@ -58,14 +58,29 @@
     "blockers": " · {count} blockers"
   },
   "smartDiff": {
-    "coreLabel": "Core",
+    "coreLabel": "Core logic",
     "wiringLabel": "Wiring",
     "boilerplateLabel": "Boilerplate",
     "largeTitle": "This PR is large ({lines} changed lines)",
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
     "filesCount": "{count} files",
     "findingLines": "{count} finding-lines",
-    "groupedByRole": "Smart Diff · grouped by role"
+    "groupedByRole": "Smart Diff · grouped by role",
+    "testsLabel": "Tests",
+    "docsLabel": "Docs",
+    "coreDesc": "The substance of the change — review closely",
+    "testsDesc": "Proves the change works",
+    "wiringDesc": "Hooks the core into the app",
+    "docsDesc": "Explains the change",
+    "boilerplateDesc": "Generated / mechanical — skim",
+    "smartOrder": "Smart order",
+    "originalOrder": "Original order",
+    "header": "Reviewer-ordered diff",
+    "filesChanged": "Files changed",
+    "showComments": "Show comments",
+    "hideComments": "Hide comments",
+    "filesWithFindings": "{count} files with findings",
+    "loadError": "Couldn't load the smart diff"
   },
   "list": {
     "breadcrumb": "Pull Requests",
