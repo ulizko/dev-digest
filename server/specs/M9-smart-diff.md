@@ -1,5 +1,5 @@
 # M9 — Smart Diff: files grouped by role, findings inside the diff
-Status: accepted
+Status: done
 
 ## Goal
 On the PR page, "Files changed" groups files by role, in the order core → tests → wiring → docs → boilerplate. Each group header shows how many of its files have findings. After a review, each finding appears under its line in the diff, with Accept and Dismiss buttons. A toggle switches back to GitHub's original file order. Viewing the tab never calls an LLM.

@@ -41,4 +41,5 @@ src/vendor/shared contracts · messages/en/*.json i18n strings
 - Using or extending UI primitives → read `src/vendor/ui/README.md`
 - Designing a feature → check `specs/`; deep dives → `docs/`
 - Before starting work here → read `INSIGHTS.md`
+- Adding sticky chrome under the PR header (`--pr-header-h`) → read `../docs/architecture/smart-diff.md`
 - Real browser journeys → `../e2e/AGENTS.md`

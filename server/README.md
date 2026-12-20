@@ -80,6 +80,7 @@ flowchart TB
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
     blast["blast<br/>/pulls/:id/blast"]
     intent["intent<br/>GET|POST /pulls/:id/intent"]
+    smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff"]
   end
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
@@ -95,6 +96,15 @@ intent instead of failing when the classifier is unavailable. Both → 404 for a
 unknown or other-workspace PR. The classifier model is the `review_intent` feature
 model, default `openrouter/deepseek/deepseek-v4-flash` (changeable in Settings).
 Flow: [`../docs/architecture/review-workflow.md`](../docs/architecture/review-workflow.md).
+
+**Smart diff** (`modules/smart-diff`): `GET /pulls/:id/smart-diff` groups the PR's
+files by role in the fixed order core → tests → wiring → docs → boilerplate (empty
+groups omitted, files sorted by path) using the pure `classifyFile`. Each file carries
+`finding_lines`: the sorted unique `start_line`s of its non-dismissed findings from
+the latest `kind='review'` review of each agent. Reads the DB only — no LLM or GitHub
+call. `404` for an unknown or other-workspace PR, `422` for a bad id; works with zero
+reviews (all `finding_lines` empty). Rules and client flow:
+[`../docs/architecture/smart-diff.md`](../docs/architecture/smart-diff.md).
 
 ## Environment
 
