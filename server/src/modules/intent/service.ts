@@ -131,8 +131,8 @@ export class IntentService {
     runLog.tool(`intent: resolving (${modelId})`);
     const t0 = Date.now();
     let draft: IntentDraft;
-    let result: { model: string; tokensIn: number; tokensOut: number; costUsd: number | null } | null = null;
-    let fallbackReason: string | null = null;
+    let result: { model: string; tokensIn: number; tokensOut: number; costUsd: number | null; attempts: number } | null =
+      null;
     try {
       const llm = await this.container.llm(choice.provider);
       const res = await withTimeout(
@@ -151,11 +151,21 @@ export class IntentService {
       result = res;
       draft = composeIntent(evidence, res.data);
     } catch (err) {
-      const invalid = SCHEMA_FAILURE.test((err as Error).message);
-      fallbackReason = (err as Error).message;
+      const reason = (err as Error).message;
+      const invalid = SCHEMA_FAILURE.test(reason);
       draft = fallbackIntent(evidence, invalid ? 'classifier_invalid' : 'classifier_unavailable');
       runLog.info(
-        `intent: classifier ${invalid ? 'invalid' : 'unavailable'} (${fallbackReason}) — rule-based fallback, confidence low`,
+        `intent: classifier ${invalid ? 'invalid' : 'unavailable'} (${reason}) — rule-based fallback, confidence low`,
+        {
+          prId: pull.id,
+          provider: choice.provider,
+          model: choice.model,
+          latencyMs: Date.now() - t0,
+          category: draft.category,
+          confidence: draft.confidence,
+          fallback: true,
+          warnings: draft.warnings,
+        },
       );
     }
     const latencyMs = Date.now() - t0;
@@ -177,6 +187,7 @@ export class IntentService {
           tokensOut: result.tokensOut,
           costUsd: result.costUsd,
           latencyMs,
+          attempts: result.attempts,
           category: draft.category,
           confidence: draft.confidence,
           fallback: false,

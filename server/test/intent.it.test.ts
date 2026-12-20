@@ -7,6 +7,8 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import * as t from '../src/db/schema.js';
+import { IntentService } from '../src/modules/intent/service.js';
+import { INTENT_TIMEOUT_MS } from '../src/modules/intent/constants.js';
 import {
   MockGitClient,
   MockGitHubClient,
@@ -148,6 +150,65 @@ d('POST/GET /pulls/:id/intent (Testcontainers pg)', () => {
     const { intent } = PrIntentResponse.parse(res.json());
     expect(intent).toMatchObject({ model: null, confidence: 'low' });
     expect(intent!.warnings).toContain('classifier_unavailable');
+  });
+
+  function captureLog() {
+    const lines: { msg?: string; data?: Record<string, unknown> }[] = [];
+    const push = (obj: unknown, msg?: string) => lines.push({ msg, data: (obj as { data?: Record<string, unknown> }).data });
+    return { log: { info: push, warn: push, error: push, debug: push }, lines };
+  }
+
+  async function recompute(app: Awaited<ReturnType<typeof makeApp>['app']>, prId: string) {
+    const { log, lines } = captureLog();
+    const { intent } = await new IntentService(app.container).recompute(workspaceId, prId, log);
+    return { intent: intent!, lines };
+  }
+
+  it('logs attempts for a classifier call and fallback data when the provider fails', async () => {
+    const pr = await makePr({ body: LONG_BODY });
+    const { app, llm } = makeApp();
+    const ok = await recompute(await app, pr.id);
+    expect(ok.lines.find((l) => l.msg?.startsWith('intent: category='))?.data).toMatchObject({
+      attempts: 1,
+      fallback: false,
+    });
+
+    vi.spyOn(llm, 'completeStructured').mockRejectedValueOnce(
+      new Error('OpenRouter returned no choices for PrIntentClassification: upstream overloaded'),
+    );
+    const failed = await recompute(await app, pr.id);
+    expect(failed.intent).toMatchObject({ model: null, confidence: 'low' });
+    expect(failed.intent.warnings).toContain('classifier_unavailable');
+    expect(failed.lines.find((l) => l.msg?.includes('rule-based fallback'))?.data).toMatchObject({
+      fallback: true,
+      warnings: expect.arrayContaining(['classifier_unavailable']),
+    });
+  });
+
+  it('falls back when the classifier does not answer within the timeout', async () => {
+    const pr = await makePr({ body: LONG_BODY });
+    const { app, llm } = makeApp();
+    const instance = await app;
+    let called!: () => void;
+    const reached = new Promise<void>((resolve) => (called = resolve));
+    vi.spyOn(llm, 'completeStructured').mockImplementationOnce(() => {
+      called();
+      return new Promise(() => {});
+    });
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const pending = recompute(instance, pr.id);
+      await reached;
+      await vi.advanceTimersByTimeAsync(INTENT_TIMEOUT_MS);
+      vi.useRealTimers();
+      const { intent, lines } = await pending;
+      expect(intent).toMatchObject({ model: null, confidence: 'low' });
+      expect(intent.warnings).toContain('classifier_unavailable');
+      expect(lines.some((l) => l.msg?.includes('timed out'))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('never fetches an external link and records it as not fetched', async () => {
