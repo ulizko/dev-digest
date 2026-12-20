@@ -12,6 +12,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-20 — Don't pick test PRs by `body` from `GET /repos/:id/pulls`: the list carries no body, so every PR looks "empty" there (an M7 live check took templated and filled PRs for empty ones). Read `body` from `GET /pulls/:id` (`src/modules/pulls/routes.ts:26`)
 
+- 2026-12-20 — Supersedes 2026-12-20 "the list carries no body": GitHub's `pulls.list` does return `body`; our `listPullRequests` dropped it, so a PR reviewed without opening its detail page gave the intent classifier an empty description. Both list syncs now store it — keep `pulls/routes.ts` and `polling/routes.ts` in step when the PR row gains a field (`src/modules/pulls/routes.ts:54`, `src/modules/polling/routes.ts:38`)
+
 ## Codebase Patterns
 
 - 2026-11-20 — A run's persisted log is snapshotted when the trace object is built (`log: runLog.logFor(runId)`); anything logged after that, incl. `Run complete; trace persisted`, only reaches live SSE, not the trace — emit lines meant for the log tab before building the trace (`src/modules/reviews/run-executor.ts:287`)
@@ -95,3 +97,4 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-13 — The `reviews.it.test.ts` "puts only skills enabled for the agent…" flake recurred on 2026-12-12 and 2026-12-13: one failure per full 314-test parallel run, 8/8 when run alone. Two repeats now, so the ticket from the 2026-12-04 entry is due (`test/reviews.it.test.ts:229`)
 - 2026-12-16 — `POST /runs/:id/cancel` likely never stops a live run: `cancelRun` calls `runBus.cancel()` and then `complete()`, which deletes the id from `cancelled`, so the executor's `isCancelled` check no longer sees it and the run can finish as `done` over the `cancelled` row. Needs its own ticket; the MCP server deliberately does not cancel on client abort until then (`src/platform/sse.ts:79`, `src/modules/reviews/service.ts:85`)
 - 2026-12-17 — Supersedes 2026-12-04 and 2026-12-13 "`reviews.it.test.ts` skills test flakes in a full parallel run": root cause found and fixed — the executor marked the run `done` before saving its trace, so a test that saw `done` could read a missing trace (`trace.prompt_assembly` undefined). It also hit "leaves the skills block out…" in CI on 2026-12-17. Full `.it.test` ran 3/3 green after the fix (`src/modules/reviews/run-executor.ts:284`)
+- 2026-12-20 — `withTimeout` only stops waiting: the intent classifier call (20 s) and every other LLM call keep running and billing after the timeout, because LLM ports take no `AbortSignal`. Threading a signal through reviewer-core providers is a cross-package change — own ticket (`src/platform/resilience.ts:20`, `src/modules/intent/service.ts:138`)

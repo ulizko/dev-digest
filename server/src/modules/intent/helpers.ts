@@ -35,7 +35,7 @@ import {
 
 export const PrIntentClassification = z.object({
   category: IntentCategory,
-  summary: z.string(),
+  summary: z.string().refine((s) => /\S/.test(s), 'summary is blank'),
   in_scope: z.array(z.string()),
   out_of_scope: z.array(z.string()),
   injection_suspected: z.boolean(),
@@ -98,15 +98,18 @@ export function hasDocumentation(body: string): boolean {
   return stripComments(body).replace(TEMPLATE_LINE, '').replace(/\s/g, '').length >= MIN_DESCRIPTION_CHARS;
 }
 
-export function extractIssueRefs(body: string, prNumber: number): number[] {
+export function extractIssueRefs(body: string, prNumber: number, owner: string, name: string): number[] {
   const text = stripComments(body);
   const found: number[] = [];
-  const add = (m: RegExpMatchArray) => {
-    const n = Number(m[1]);
+  const add = (ref: string) => {
+    const n = Number(ref);
     if (n !== prNumber && !found.includes(n)) found.push(n);
   };
-  for (const m of text.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)[:\s]+#(\d{1,9})\b/gi)) add(m);
-  for (const m of text.matchAll(/(?<![\w/&])#(\d{1,9})\b/g)) add(m);
+  for (const m of text.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)[:\s]+#(\d{1,9})\b/gi)) add(m[1]!);
+  for (const m of text.matchAll(/(?<![\w/&])#(\d{1,9})\b/g)) add(m[1]!);
+  for (const m of text.matchAll(/\bhttps?:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/issues\/(\d{1,9})\b/gi)) {
+    if (m[1]!.toLowerCase() === owner.toLowerCase() && m[2]!.toLowerCase() === name.toLowerCase()) add(m[3]!);
+  }
   return found.slice(0, MAX_ISSUES);
 }
 
@@ -267,8 +270,11 @@ export function deriveConfidence(
   if (!classification || classification.category === 'unknown' || classification.injection_suspected) {
     return 'low';
   }
-  if (evidence.docs.length > 0) return 'high';
-  return evidence.hasDescription ? 'medium' : 'low';
+  const directDoc = evidence.sources.some(
+    (s) => s.used && (s.kind === 'spec' || s.kind === 'issue') && s.note !== 'from_clone_default_branch',
+  );
+  if (directDoc) return 'high';
+  return evidence.docs.length > 0 || evidence.hasDescription ? 'medium' : 'low';
 }
 
 export function composeIntent(evidence: IntentEvidence, classification: PrIntentClassification): IntentDraft {

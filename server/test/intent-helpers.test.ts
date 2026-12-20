@@ -9,9 +9,9 @@ import {
   fallbackIntent,
   hasDocumentation,
   inputHash,
+  PrIntentClassification,
   sanitizeText,
   type EvidenceInput,
-  type PrIntentClassification,
 } from '../src/modules/intent/helpers.js';
 
 const base: EvidenceInput = {
@@ -35,8 +35,13 @@ const classification: PrIntentClassification = {
 describe('extractIssueRefs', () => {
   it('puts closing keywords before bare refs, drops own PR and cross-repo refs, caps at 3', () => {
     const body = 'See #5, #6 and other/repo#7. Closes #9. Fixes #10. Resolved #11. also #42';
-    expect(extractIssueRefs(body, 42)).toEqual([9, 10, 11]);
-    expect(extractIssueRefs('see #5 and other/repo#7 and #42', 42)).toEqual([5]);
+    expect(extractIssueRefs(body, 42, 'acme', 'api')).toEqual([9, 10, 11]);
+    expect(extractIssueRefs('see #5 and other/repo#7 and #42', 42, 'acme', 'api')).toEqual([5]);
+  });
+
+  it('reads same-repo issue URLs (case-insensitive) and ignores other repos', () => {
+    const body = 'Spec: https://github.com/Acme/API/issues/12 and https://github.com/other/api/issues/13';
+    expect(extractIssueRefs(body, 42, 'acme', 'api')).toEqual([12]);
   });
 });
 
@@ -94,6 +99,11 @@ describe('deriveConfidence', () => {
   const withSpec = assembleEvidence({ ...base, docs: [{ kind: 'spec', ref: 'a.md', text: 'doc', note: null }] });
   const described = assembleEvidence(base);
   const bare = assembleEvidence({ ...base, body: '' });
+  const defaultBranchSpec = assembleEvidence({
+    ...base,
+    body: '',
+    docs: [{ kind: 'spec', ref: 'a.md', text: 'doc', note: 'from_clone_default_branch' }],
+  });
 
   it('is high with a used spec or issue, medium with a description, else low', () => {
     expect(deriveConfidence(withSpec, classification)).toBe('high');
@@ -101,6 +111,10 @@ describe('deriveConfidence', () => {
     expect(deriveConfidence(bare, classification)).toBe('low');
     expect(deriveConfidence(withSpec, null)).toBe('low');
     expect(deriveConfidence(withSpec, { ...classification, category: 'unknown' })).toBe('low');
+  });
+
+  it('is medium when the only spec was read from the default branch, not the PR head', () => {
+    expect(deriveConfidence(defaultBranchSpec, classification)).toBe('medium');
   });
 
   it('caps at low when injection is suspected', () => {
@@ -156,5 +170,12 @@ describe('evidence and messages', () => {
     const fb = fallbackIntent(assembleEvidence({ ...base, title: 'fix: crash' }), 'classifier_invalid');
     expect(fb).toMatchObject({ category: 'fix', confidence: 'low' });
     expect(fb.warnings).toContain('classifier_invalid');
+  });
+});
+
+describe('PrIntentClassification', () => {
+  it('rejects a blank summary so the classifier result falls back', () => {
+    expect(PrIntentClassification.safeParse({ ...classification, summary: '  ' }).success).toBe(false);
+    expect(PrIntentClassification.safeParse(classification).success).toBe(true);
   });
 });

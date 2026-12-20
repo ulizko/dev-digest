@@ -152,6 +152,7 @@ export class MockGitHubClient implements GitHubClient {
         {
           number: 482,
           title: 'Add rate limiting to public API endpoints',
+          body: 'Add rate limiting. Closes #471.',
           author: 'marisa.koch',
           branch: 'feat/rate-limit-public',
           base: 'main',

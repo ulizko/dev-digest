@@ -161,6 +161,7 @@ export const PrMeta = z.object({
   id: z.string().nullish(),
   number: z.number().int(),
   title: z.string(),
+  body: z.string().nullish(),
   author: z.string(),
   branch: z.string(),
   base: z.string(),
@@ -207,7 +208,6 @@ export const IssueMeta = z.object({
 export type IssueMeta = z.infer<typeof IssueMeta>;
 
 export const PrDetail = PrMeta.extend({
-  body: z.string().nullish(),
   files: z.array(PrFile),
   commits: z.array(PrCommit),
   linked_issue: IssueMeta.nullish(),

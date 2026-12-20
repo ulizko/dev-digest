@@ -218,7 +218,7 @@ export class IntentService {
     const links = extractDocLinks(body, pull.owner, pull.name, pull.branch);
     const changedDocs = paths.filter((p) => CHANGED_DOC_PATH.test(p) && isSafeDocPath(p));
     const docPaths = [...new Set([...links.docs, ...changedDocs])].slice(0, MAX_DOCS);
-    const issueRefs = extractIssueRefs(body, pull.number);
+    const issueRefs = extractIssueRefs(body, pull.number, pull.owner, pull.name);
 
     const gh = await this.container.github().catch(() => null);
     const ref = { owner: pull.owner, name: pull.name };

@@ -52,6 +52,7 @@ export class OctokitGitHubClient implements GitHubClient {
           return res.data.map((pr) => ({
             number: pr.number,
             title: pr.title,
+            body: pr.body,
             author: pr.user?.login ?? 'unknown',
             branch: pr.head.ref,
             base: pr.base.ref,
