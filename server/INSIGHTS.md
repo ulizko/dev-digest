@@ -4,6 +4,8 @@ Append-only — written via the engineering-insights skill.
 
 ## What Works
 
+- 2026-12-20 — To assert what a review run sends to pino in an `*.it.test.ts`, call `new ReviewService(app.container).runReview(workspaceId, prId, [agentRow], captureLog)` instead of `POST /pulls/:id/review`: the route logs through `req.log`, which a test cannot intercept (`test/reviews.it.test.ts:281`)
+
 ## What Doesn't Work
 
 - 2026-11-20 — Don't run `npx prettier --write` on server files: there is no prettier config, so it rewrites every quote to double and reindents the file; edit by hand in the existing single-quote style (`src/db/schema/runs.ts`)
@@ -34,6 +36,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-17 — The repo-intel index can lag the repo by many commits: on 2026-12-17 `ulizko/dev-digest` was indexed at `92268dc` while `main` was `a439e18`, so whole modules (skills, conventions) were missing from blast callers. Blast lines come from the index, not the PR head — link them with the index `lastIndexedSha`, and `POST /repos/:id/resync` before a live check or demo (`src/modules/blast/service.ts:23`)
 
+
+- 2026-12-20 — `RunLogger.event` sends `data` to SSE and pino only; the persisted trace log keeps `{t, kind, msg}`. Put what the Log tab must keep in `msg`, keep prompt or PR text out of `msg` and `data` alike, and test a no-leak rule in all three sinks (`src/platform/run-logger.ts:52`, `src/platform/run-logger.ts:94`)
 
 ## Tool & Library Notes
 
@@ -87,6 +91,9 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-17
 - M6 Blast radius (`specs/M6-blast-radius.md`): `GET /pulls/:id/blast` over one `getBlastRadius` call; facade fixes — per-symbol cap instead of a global one, partial index → `index_partial`, flag off → `flag_off` without parsing the clone, callers carry `declFile` (`src/modules/blast/helpers.ts:28`, `src/modules/repo-intel/service.ts:221`).
 
+
+### 2026-12-20
+- M8 prompt-assembly logging (`specs/M8-prompt-assembly-logging.md`): executor passes `correlationId: runId` and `promptLog`; `PROMPT_LOG_VERBOSE` fails fast at config load with `NODE_ENV=production` or a non-loopback `API_HOST` (`src/platform/config.ts:90`).
 
 ## Open Questions
 
