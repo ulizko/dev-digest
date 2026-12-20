@@ -164,6 +164,8 @@ describe("DiffTab", () => {
       reviews = [reviewOf([finding({ dismissed_at: "2026-01-01" })])];
       renderTab();
       expect(await screen.findByText("Bad thing")).toBeTruthy();
+      expect(screen.getByText("dismissed")).toBeTruthy();
+      expect((document.querySelector('[data-finding-id="f1"]') as HTMLElement).style.opacity).toBe("0.6");
       expect(screen.queryByText(/^● /)).toBeNull();
       expect(screen.queryByLabelText("Has findings")).toBeNull();
       expect(screen.queryByText("blocker")).toBeNull();

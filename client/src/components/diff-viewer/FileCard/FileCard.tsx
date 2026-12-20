@@ -51,6 +51,7 @@ export function FileCard({
     (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+  const renderedKeys = React.useMemo(() => new Set(lines.flatMap(keysForLine)), [lines]);
 
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
@@ -58,18 +59,14 @@ export function FileCard({
   const { matched, outdated } = React.useMemo(() => {
     if (!comments) return { matched: new Map<string, CommentThread[]>(), outdated: [] };
     const fileThreads = buildThreads(comments.filter((c) => c.path === file.path));
-    const renderedKeys = new Set<string>();
-    for (const ln of lines) for (const k of keysForLine(ln)) renderedKeys.add(k);
     return partitionThreads(fileThreads, renderedKeys);
-  }, [comments, file.path, lines]);
+  }, [comments, file.path, renderedKeys]);
 
   const fileFindings = findings?.byFile.get(file.path);
-  const { matchedFindings, outsideFindings } = React.useMemo(() => {
-    const renderedKeys = new Set<string>();
-    for (const ln of lines) for (const k of keysForLine(ln)) renderedKeys.add(k);
-    const { matched, outside } = partitionFindings(fileFindings ?? [], renderedKeys);
-    return { matchedFindings: matched, outsideFindings: outside };
-  }, [fileFindings, lines]);
+  const { matched: matchedFindings, outside: outsideFindings } = React.useMemo(
+    () => partitionFindings(fileFindings ?? [], renderedKeys),
+    [fileFindings, renderedKeys],
+  );
   const fileTop = topSeverity(fileFindings ?? []);
 
   const commentCount = commenting

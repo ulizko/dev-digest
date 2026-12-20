@@ -35,6 +35,16 @@ export function usePrActiveRuns(prId: string | null | undefined) {
   });
 }
 
+/** Reviews written by a run finish outside the Findings tab too: refetch them when the run stops. */
+export function useRefreshReviewsOnRun(prId: string | null, running: boolean) {
+  const qc = useQueryClient();
+  const wasRunning = React.useRef(running);
+  React.useEffect(() => {
+    if (wasRunning.current && !running && prId) qc.invalidateQueries({ queryKey: ["reviews", prId] });
+    wasRunning.current = running;
+  }, [running, prId, qc]);
+}
+
 export function useSmartDiff(prId: string | null | undefined) {
   return useQuery({
     queryKey: ["smart-diff", prId],
