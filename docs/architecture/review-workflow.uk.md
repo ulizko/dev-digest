@@ -166,6 +166,51 @@ flowchart LR
   збирається з `pr_files.patch`.
 - Якщо diff не завантажився, викликається `failAll`: усі runs отримують `failed`, trace
   зберігається, у bus іде `complete`.
+- **Intent PR** (`IntentService.resolveForReview`, `server/src/modules/intent/service.ts`)
+  виконується після завантаження diff і перед циклом агентів, тож збій diff не коштує виклику
+  класифікатора, а його рядки логу потрапляють у trace кожного run. Він ніколи не валить run:
+  будь-яка помилка логується як `intent: skipped — …`, а агенти працюють без intent.
+  - Докази: title, body, до 3 issues цього ж репо (`#n`), до 3 `.md`-документів цього ж репо
+    (за посиланням у body або файли `specs/` / `docs/`, змінені в PR; читаються з GitHub на
+    head PR, clone як fallback), теми комітів, гілка, змінені шляхи. URL інших хостів
+    записуються, але ніколи не завантажуються.
+  - Класифікатор використовує feature-модель `review_intent` (за замовчуванням
+    `openrouter/deepseek/deepseek-v4-flash`), timeout 20 с, один повтор. Confidence виводиться
+    з доказів, а не від моделі: `high` за використаного spec чи issue, `medium` за справжнього
+    опису, інакше `low`; категорія `unknown` або підозра на injection дають `low`.
+  - Кеш: результат зберігається в `pr_intent` з хешем точного входу класифікатора і моделі.
+    Review з однаковим хешем перевикористовує його (`intent: cached`);
+    `POST /pulls/:id/intent` завжди перераховує і логує лише в pino (без буфера run).
+  - Fallback: класифікатор недоступний або відповідь невалідна → intent за правилами
+    (префікс Conventional Commits, інакше `unknown`), `confidence = low`, `model = null`,
+    зберігається з `input_hash = null`, тож наступний review знову спробує класифікатор.
+
+```mermaid
+sequenceDiagram
+  participant R as run-executor
+  participant I as IntentService
+  participant GH as GitHub
+  participant DB as Postgres
+  participant L as LLM (review_intent)
+
+  R->>I: resolveForReview(pull, repo, runLog)
+  I->>GH: getIssue, getFileContent на head SHA
+  Note over I: немає токена або помилка: файл із clone, або лише примітка
+  I->>DB: читає pr_intent
+  alt хеш входу дорівнює збереженому input_hash
+    I-->>R: збережений intent
+  else
+    I->>L: completeStructured (timeout 20 с, 1 повтор)
+    alt класифіковано
+      L-->>I: category, summary, scope
+      Note over I: sanitize, обчислення confidence
+    else помилка або невалідно
+      Note over I: fallback за правилами, input_hash null
+    end
+    I->>DB: upsert pr_intent
+    I-->>R: PrIntent
+  end
+```
 
 **Для кожного агента послідовно (`runOneAgent`):**
 
@@ -191,8 +236,13 @@ flowchart LR
    кожен файл, якщо так налаштовано агента.
 2. **`assemblePrompt`** (`reviewer-core/src/prompt.ts`):
    - system = промпт агента + `INJECTION_GUARD`;
-   - user = task, PR description (обрізаний до 4000 символів), skills, memory,
-     repo skeleton, specs, callers, diff.
+   - user = task, `## PR intent`, PR description (обрізаний до 4000 символів), skills,
+     memory, repo skeleton, specs, callers, diff.
+   - `## PR intent` необов'язковий (`ReviewInput.intent`): category, summary, scope і
+     використані докази як JSON у `<untrusted source="pr-intent">`, далі довірена примітка
+     (стороння зміна — щонайбільше SUGGESTION; ніколи не знижує security/correctness finding;
+     для `low` додається примітка про низьку впевненість). Без intent секції немає.
+     Відрендерена секція зберігається як `trace.prompt_assembly.intent`.
 
    Усе зовнішнє обгорнуте в `<untrusted source="…">`, а спроби закрити тег екрануються.
 3. **`llm.completeStructured<Review>`** з Zod-схемою `Review`

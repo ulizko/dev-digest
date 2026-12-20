@@ -58,8 +58,14 @@ export default function PRDetailPage() {
   // When a run settles (done OR failed) refresh the full run history too, so a
   // just-failed run shows up in "Run history" immediately — no page reload.
   const invalidateRunHistory = () => {
-    if (prId) qc.invalidateQueries({ queryKey: ["pr-runs", prId] });
+    if (prId) {
+      qc.invalidateQueries({ queryKey: ["pr-runs", prId] });
+    }
   };
+  // A run recomputes the PR intent; refetch on start/finish even when the Findings tab is unmounted.
+  React.useEffect(() => {
+    if (prId) qc.invalidateQueries({ queryKey: ["pr-intent", prId] });
+  }, [reviewRunning, prId, qc]);
 
   const tab = search.get("tab") ?? "overview";
   const traceRunId = search.get("trace");

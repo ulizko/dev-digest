@@ -79,6 +79,7 @@ flowchart TB
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
     blast["blast<br/>/pulls/:id/blast"]
+    intent["intent<br/>GET|POST /pulls/:id/intent"]
   end
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
@@ -86,6 +87,14 @@ flowchart TB
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+**PR intent** (`modules/intent`): `GET /pulls/:id/intent` returns the saved intent
+with `stale` (saved `head_sha` ≠ the PR's), or `{ intent: null, stale: false }`;
+`POST /pulls/:id/intent` force-recomputes (10/min) and falls back to rule-based
+intent instead of failing when the classifier is unavailable. Both → 404 for an
+unknown or other-workspace PR. The classifier model is the `review_intent` feature
+model, default `openrouter/deepseek/deepseek-v4-flash` (changeable in Settings).
+Flow: [`../docs/architecture/review-workflow.md`](../docs/architecture/review-workflow.md).
 
 ## Environment
 

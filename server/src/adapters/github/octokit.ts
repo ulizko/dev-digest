@@ -365,6 +365,29 @@ export class OctokitGitHubClient implements GitHubClient {
     };
   }
 
+  async getFileContent(repo: RepoRef, path: string, ref: string): Promise<string | null> {
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.repos.getContent({
+            owner: repo.owner,
+            repo: repo.name,
+            path,
+            ref,
+          }),
+          TIMEOUT,
+        ),
+      );
+      // JSON format inlines content only for files up to 1 MB: larger ones come back empty, never downloaded.
+      const file = res.data;
+      if (Array.isArray(file) || file.type !== 'file' || !('encoding' in file) || file.encoding !== 'base64') return null;
+      return Buffer.from(file.content, 'base64').toString('utf8');
+    } catch (err) {
+      if ((err as { status?: number })?.status === 404) return null;
+      throw err;
+    }
+  }
+
   async currentLogin(): Promise<string> {
     const res = await withRetry(() =>
       withTimeout(this.octokit.rest.users.getAuthenticated(), TIMEOUT),

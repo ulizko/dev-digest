@@ -46,6 +46,8 @@ export const PromptAssembly = z.object({
   /** Repo skeleton / map (T3); null when absent. Enables per-slot token
       attribution in the run trace. */
   repo_map: z.string().nullish(),
+  /** Rendered `## PR intent` section; null when absent. */
+  intent: z.string().nullish(),
   /** PR author's description/body (truncated); null when absent. */
   pr_description: z.string().nullish(),
   user: z.string(),

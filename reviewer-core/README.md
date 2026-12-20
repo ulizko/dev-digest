@@ -34,6 +34,13 @@ feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus a
 In the starter the server passes only the diff, system prompt, and repo map; the
 extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
 
+The optional `intent` slot (`ReviewInput.intent`, a `PromptIntent`: category,
+confidence, summary, scope, sources) is already fed by the server's intent module.
+It renders as a `## PR intent` section before `## PR description`: JSON inside
+`<untrusted source="pr-intent">` plus a trusted usage note (and a low-confidence
+note when confidence is `low`). `assemblePrompt` exposes it as
+`prompt_assembly.intent`; with no intent the section is omitted.
+
 ## Public API
 
 Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),

@@ -10,6 +10,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-07 — `POST /pulls/:id/review` on a PR that only came in through `GET /repos/:id/pulls` reviews an EMPTY diff (score 100, "the diff is empty"): `pr_files` are written only when the PR detail is first loaded. Call `GET /pulls/:id` (or open the PR page) before the first review of a fresh PR, and delete the bogus run (`src/modules/pulls/routes.ts:216`)
 
+- 2026-12-20 — Don't pick test PRs by `body` from `GET /repos/:id/pulls`: the list carries no body, so every PR looks "empty" there (an M7 live check took templated and filled PRs for empty ones). Read `body` from `GET /pulls/:id` (`src/modules/pulls/routes.ts:26`)
+
 ## Codebase Patterns
 
 - 2026-11-20 — A run's persisted log is snapshotted when the trace object is built (`log: runLog.logFor(runId)`); anything logged after that, incl. `Run complete; trace persisted`, only reaches live SSE, not the trace — emit lines meant for the log tab before building the trace (`src/modules/reviews/run-executor.ts:287`)
@@ -49,6 +51,10 @@ Append-only — written via the engineering-insights skill.
 
 
 - 2026-12-17 — On a fork, GitHub's `GET /commits/{sha}/pulls` also returns the parent repo's PRs, whose numbers clash with the fork's; key PRs by `base.repo.full_name` + number and link through that repo, never by number alone (`src/adapters/github/octokit.ts:396`)
+
+- 2026-12-20 — `deepseek/deepseek-v4-flash` is a reasoning model and `max_tokens` covers its hidden `reasoning_tokens`: at 600 the intent classifier hit `finish_reason: length` with `content: null` on ~1 in 3 PRs, which surfaces only as "failed schema validation". Reasoning reached 1304 tokens on a tiny PR; budget ≥4000 for structured calls on this model, and check `completion_tokens_details.reasoning_tokens` when a cheap model "returns invalid JSON" (`src/modules/intent/constants.ts:3`)
+
+- 2026-12-20 — Octokit `repos.getContent` with `mediaType: { format: 'raw' }` downloads the whole file (up to 100 MB) before any cap applies; the default JSON format inlines base64 `content` only for files ≤ 1 MB and returns it empty above that, so use JSON when reading untrusted paths and cap afterwards (`src/adapters/github/octokit.ts:381`)
 
 ## Recurring Errors & Fixes
 

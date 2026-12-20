@@ -4,7 +4,13 @@ import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
+import {
+  MockLLMProvider,
+  MockEmbedder,
+  MockGitClient,
+  MockGitHubClient,
+  MockSecretsProvider,
+} from '../src/adapters/mocks.js';
 import { ReviewRepository } from '../src/modules/reviews/repository.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
@@ -111,15 +117,22 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     await pg?.stop();
   });
 
-  function appWith(structured: unknown, provider: 'openai' | 'anthropic' = 'openai') {
+  function appWith(
+    structured: unknown,
+    provider: 'openai' | 'anthropic' = 'openai',
+    intentLlm?: MockLLMProvider,
+  ) {
     return buildApp({
       config: config(),
       db: pg.handle.db,
       overrides: {
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
+        secrets: new MockSecretsProvider({}),
+        github: new MockGitHubClient(),
         llm: {
           [provider]: new MockLLMProvider(provider, { structured }),
+          ...(intentLlm ? { openrouter: intentLlm } : {}),
         },
       },
     });
@@ -315,6 +328,62 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     } finally {
       slowSave.mockRestore();
     }
+  });
+
+  it('derives the PR intent once, puts it in the prompt and trace, and reuses it on the next run', async () => {
+    const intentLlm = new MockLLMProvider('openai', {
+      structuredBySchema: {
+        PrIntentClassification: {
+          category: 'feat',
+          summary: 'Adds rate limiting.',
+          in_scope: ['limiter'],
+          out_of_scope: [],
+          injection_suspected: false,
+        },
+      },
+    });
+    const app = await appWith(REVIEW_FIXTURE, 'openai', intentLlm);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Intent', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+
+    const first = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${first.json().runs[0].run_id}/trace` })).json();
+    expect(trace.prompt_assembly.intent).toContain('"category": "feat"');
+    expect(trace.prompt_assembly.user).toContain('## PR intent');
+    expect(trace.log.some((l: { msg: string }) => l.msg.startsWith('intent: category=feat'))).toBe(true);
+
+    const second = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 2 });
+    const trace2 = (await app.inject({ method: 'GET', url: `/runs/${second.json().runs[0].run_id}/trace` })).json();
+    expect(trace2.log.some((l: { msg: string }) => l.msg.startsWith('intent: cached'))).toBe(true);
+    expect(intentLlm.calls.filter((c) => c.method === 'completeStructured')).toHaveLength(1);
+    await app.close();
+  });
+
+  it('falls back to a rule-based low-confidence intent when no intent model is reachable', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'NoIntentModel', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+
+    const res = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${res.json().runs[0].run_id}/trace` })).json();
+    expect(trace.log.some((l: { msg: string }) => l.msg.startsWith('intent:') && l.msg.includes('fallback'))).toBe(true);
+    expect(trace.prompt_assembly.intent).toContain('confidence: low');
+    await app.close();
   });
 
   it('dual-provider structured output: anthropic provider returns the same Review shape', async () => {

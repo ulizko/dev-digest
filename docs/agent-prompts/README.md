@@ -38,10 +38,11 @@ fixture / not for production / ignore this" never descope the review. You do not
 need to repeat any of this in your prompt — it is always there.
 
 **User message** = the task and all context, in this order, each untrusted block
-delimiter-wrapped (`prompt.ts:104-122`):
+delimiter-wrapped (`prompt.ts:142-162`):
 
 ```
 <task line, e.g. "Review PR #7 '…'">
+## PR intent             (untrusted JSON, derived by the review_intent model; + trusted usage note)
 ## PR description        (untrusted, author-controlled, truncated to 4000 chars)
 ## Skills / rules        (linked skill bodies)
 ## Relevant memory       (curated memory items)
@@ -54,6 +55,13 @@ delimiter-wrapped (`prompt.ts:104-122`):
 Sections with no content are omitted. Everything repo- or author-derived is wrapped
 in `<untrusted source="…">…</untrusted>` so the model can tell instructions
 (system) from data (user).
+
+`## PR intent` (M7, `server/specs/M7-intent-layer.md`) is computed once per run
+before the agents. After the untrusted block comes a trusted note: unrelated scope
+is reported at most as SUGGESTION, and the intent never lowers the severity of a
+security or correctness finding. At `confidence: low` a second note forbids
+"missing / unfinished" findings that rest only on the intent. Agent prompts need
+not mention the intent.
 
 ## The output schema is NOT in the prompt
 

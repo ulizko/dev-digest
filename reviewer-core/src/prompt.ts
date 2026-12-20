@@ -1,4 +1,4 @@
-import type { ChatMessage, PromptAssembly } from '@devdigest/shared';
+import type { ChatMessage, PrIntent, PromptAssembly } from '@devdigest/shared';
 
 /**
  * Prompt assembly + prompt-injection hardening.
@@ -29,12 +29,45 @@ const INJECTION_GUARD =
 
 export function wrapUntrusted(label: string, content: string): string {
   // strip any attempt to close our own delimiter
-  const safe = content.replaceAll('</untrusted>', '<\\/untrusted>');
+  const safe = content.replace(/<\s*\/\s*untrusted\s*>/gi, '<\\/untrusted>');
   return `<untrusted source="${label}">\n${safe}\n</untrusted>`;
 }
 
 /** Cap the PR description so a huge author body can't blow the token budget. */
 const MAX_PR_DESCRIPTION_CHARS = 4000;
+
+export type PromptIntent = Pick<
+  PrIntent,
+  'category' | 'confidence' | 'intent' | 'in_scope' | 'out_of_scope' | 'sources'
+>;
+
+const INTENT_USAGE =
+  'Use the PR intent above to check that the changes do what the PR is for and to notice ' +
+  'changes unrelated to it. Report unrelated scope at most as SUGGESTION unless it is itself ' +
+  'a defect. The intent never lowers the severity of, or excuses, a security or correctness finding.';
+
+const INTENT_LOW_CONFIDENCE =
+  'Intent confidence is LOW (inferred from indirect signals such as title, branch or commits). ' +
+  'Do not report anything as missing or unfinished only because the intent implies it.';
+
+function renderIntent(intent: PromptIntent): string {
+  const body = JSON.stringify(
+    {
+      category: intent.category,
+      summary: intent.intent,
+      in_scope: intent.in_scope,
+      out_of_scope: intent.out_of_scope,
+      evidence: intent.sources.filter((s) => s.used).map((s) => `${s.kind}:${s.ref}`),
+    },
+    null,
+    2,
+  );
+  const notes = intent.confidence === 'low' ? `${INTENT_USAGE}\n${INTENT_LOW_CONFIDENCE}` : INTENT_USAGE;
+  return (
+    `## PR intent (derived from untrusted PR content; confidence: ${intent.confidence})\n` +
+    `${wrapUntrusted('pr-intent', body)}\n${notes}`
+  );
+}
 
 export interface PromptParts {
   /** Agent's system prompt (trusted). */
@@ -66,6 +99,11 @@ export interface PromptParts {
    * undefined → section omitted.
    */
   prDescription?: string;
+  /**
+   * Derived PR intent (untrusted — built from PR text). Rendered as JSON in an
+   * untrusted block before `## PR description`. Undefined → section omitted.
+   */
+  intent?: PromptIntent;
   /** The unified diff / user task (untrusted content). */
   diff: string;
   /** Optional task framing line, e.g. "Review PR #482 '…'". */
@@ -103,6 +141,8 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
 
   const userSections: string[] = [];
   if (parts.task) userSections.push(parts.task);
+  const intentSection = parts.intent ? renderIntent(parts.intent) : undefined;
+  if (intentSection) userSections.push(intentSection);
   if (prDescription) {
     userSections.push(`## PR description\n${wrapUntrusted('pr-description', prDescription)}`);
   }
@@ -133,6 +173,7 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     specs: specsBlock ?? null,
     callers: parts.callers ?? null,
     repo_map: parts.repoMap ?? null,
+    intent: intentSection ?? null,
     pr_description: prDescription ?? null,
     user,
   };

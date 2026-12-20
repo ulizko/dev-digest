@@ -88,6 +88,27 @@ describe('reviewPullRequest (engine)', () => {
     expect(outcome.review.score).toBe(100);
   });
 
+  it('puts the intent into the trace prompt assembly', async () => {
+    const llm = new MockLLMProvider('openai', { structured: fixture });
+    const diff = await new MockGitClient().diff();
+    const outcome = await reviewPullRequest({
+      systemPrompt: 's',
+      model: 'gpt-4.1',
+      diff,
+      llm,
+      intent: {
+        category: 'fix',
+        confidence: 'medium',
+        intent: 'Fixes a crash.',
+        in_scope: [],
+        out_of_scope: [],
+        sources: [],
+      },
+    });
+    expect(outcome.assembly.intent).toContain('"category": "fix"');
+    expect(outcome.assembly.intent).toContain('confidence: medium');
+  });
+
   it('checkCancelled throwing aborts before the LLM call', async () => {
     const llm = new MockLLMProvider('openai', { structured: fixture });
     const diff = await new MockGitClient().diff();

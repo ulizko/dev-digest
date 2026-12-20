@@ -70,6 +70,17 @@ describe("A5 Run Trace drawer (smoke)", () => {
     expect(skillsRow).toHaveTextContent("≈ 3 tokens");
   });
 
+  it("shows the PR intent block when the trace has one", () => {
+    TRACE.prompt_assembly = { ...TRACE.prompt_assembly, intent: "## PR intent (confidence: high)" };
+    try {
+      renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+      fireEvent.click(screen.getByText("Prompt assembly"));
+      expect(screen.getByText("PR intent (dynamic)")).toBeInTheDocument();
+    } finally {
+      TRACE.prompt_assembly = { ...TRACE.prompt_assembly, intent: null };
+    }
+  });
+
   it("switches to the live log tab", () => {
     renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
     fireEvent.click(screen.getByText("log"));
