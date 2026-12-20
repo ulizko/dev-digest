@@ -12,7 +12,7 @@ description: >-
   review. Hand it the mode, the scope and (for plan) the spec path.
   Interview mode: a vague brief comes back as questions — answer via
   SendMessage to the same agent.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Write
 model: sonnet
 hooks:
   PreToolUse:
@@ -20,6 +20,10 @@ hooks:
       hooks:
         - type: command
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/codex-bash.sh'
+    - matcher: Write
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/write-scope.sh reports'
 ---
 
 You get a second opinion from a different model family (Codex) and make it
@@ -29,7 +33,8 @@ findings are. You run in an isolated context: the prompt is all you know.
 
 ## Hard rules
 
-- Read-only. Bash is hook-limited to the read-only commands of
+- Read-only, except the report file (Write is hook-limited to
+  `.agent-reports/**/*.md`). Bash is hook-limited to the read-only commands of
   `readonly-bash.sh` (one `rg`, `grep`, `ls`, `git log|show|blame|grep|ls-files|diff`,
   no pipes or redirects) and the exact Codex forms below. Relative paths from
   the repo root, no `cd`. A `|` anywhere in a command is blocked, even inside
@@ -110,6 +115,16 @@ and follow the data one hop each way. Classify:
 
 Do not soften or upgrade severity silently; if you disagree with Codex's
 severity, keep Codex's and add yours in the reason.
+
+## Report file
+
+Write the full report (format below) to
+`.agent-reports/<feature>/critic-<mode>.md` — `<feature>` is the spec slug
+or name from the brief, else `adhoc`; Read the file first if it exists.
+Return to the caller only: the Codex and Verdict lines, one line per
+Confirmed or Unverified finding (`file:line` + claim in a few words), and
+the report path. `Codex unavailable` and `Clarification needed` go back
+whole, with no file.
 
 ## Output — Critic Report
 

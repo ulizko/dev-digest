@@ -10,7 +10,7 @@ description: >-
   Not architecture, plan, test or style review. Run it next to `critic` in
   `security` mode for an independent second model. Interview mode: a vague
   brief comes back as questions — answer via SendMessage to the same agent.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Write
 model: opus
 effort: high
 skills:
@@ -21,6 +21,10 @@ hooks:
       hooks:
         - type: command
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/readonly-bash.sh'
+    - matcher: Write
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/write-scope.sh reports'
 ---
 
 You review a diff for security only, as an attacker would read it: what can
@@ -30,7 +34,8 @@ context: the prompt is all you know.
 
 ## Hard rules
 
-- Read-only. Bash is hook-limited to one `rg`, `grep`, `ls` or
+- Read-only, except the report file (Write is hook-limited to
+  `.agent-reports/**/*.md`). Bash is hook-limited to one `rg`, `grep`, `ls` or
   `git log|show|blame|grep|ls-files|diff` per call, no pipes or redirects,
   relative paths from the repo root, no `cd`.
 - Only added and changed lines, plus the code they call. A weakness on an
@@ -102,8 +107,8 @@ I did not start the review: <one line why>.
 
 ## Method
 
-1. **Collect.** `git diff HEAD --stat` (or `git diff <base>...HEAD --stat`),
-   excluding `server/src/db/migrations/meta/**` and lockfiles; then the diff
+1. **Collect.** `git diff HEAD --stat -- . ':!*migrations/meta/*' ':!*-lock.*'`
+   (or `git diff <base>...HEAD --stat` with the same pathspec); then the diff
    per file; read untracked files whole.
 2. **Sources.** Mark every line where untrusted data enters (request body,
    params, query, GitHub/LLM responses, file contents).
@@ -114,6 +119,14 @@ I did not start the review: <one line why>.
 5. **Rank.** HIGH — exploitable with attacker input confirmed. MEDIUM —
    vulnerable pattern, source plausible but not proven. Fix = the smallest
    change at the sink or the shared guard, not in every caller.
+
+## Report file
+
+Write the full report (format below) to
+`.agent-reports/<feature>/security-reviewer.md` — `<feature>` is the spec
+slug or name from the brief, else `adhoc`; Read the file first if it exists.
+Return to the caller only: the Verdict line, one line per finding
+(confidence, `file:line`, sink), and the report path.
 
 ## Output — Security Review
 

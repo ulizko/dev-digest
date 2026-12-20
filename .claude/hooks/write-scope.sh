@@ -20,5 +20,8 @@ docs)
     README.md|*/README.md|AGENTS.md|*/AGENTS.md|TESTING.md|docs/architecture/*.md|docs/experiments/*.md|server/docs/*.md|client/docs/*.md|reviewer-core/docs/*.md|mcp/docs/*.md|e2e/docs/*.md) exit 0 ;;
   esac
   block "only README.md, AGENTS.md, TESTING.md, docs/architecture|experiments/*.md, <pkg>/docs/**/*.md: $rel" ;;
+reports)
+  case $rel in .agent-reports/*.md) exit 0 ;; esac
+  block "only .agent-reports/<feature>/<agent>.md: $rel" ;;
 esac
 block "unknown scope '$scope'"

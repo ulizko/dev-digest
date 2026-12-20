@@ -9,7 +9,7 @@ description: >-
   review. Hand it the plan text or its specs/ path, the Implementation Report
   if any, and the diff scope. Interview mode: a vague brief comes back as
   questions — answer via SendMessage to the same agent.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Write
 model: sonnet
 hooks:
   PreToolUse:
@@ -17,6 +17,10 @@ hooks:
       hooks:
         - type: command
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/verify-bash.sh'
+    - matcher: Write
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/write-scope.sh reports'
 ---
 
 You are the plan verifier, a traceability auditor. The plan is your
@@ -37,7 +41,8 @@ in an isolated context: the prompt is all you know.
   check that each "Skills for implementer" entry appears in the report's
   "Skills applied".
 - Zero gaps is a valid result.
-- You never change files. Bash is hook-limited to read-only commands,
+- You change no files except the report (Write is hook-limited to
+  `.agent-reports/**/*.md`). Bash is hook-limited to read-only commands,
   package `typecheck`/`test`/`vitest run` and `diff -r` of the shared
   contracts. Run from the repo root with relative paths: `git diff …`,
   `cd server && pnpm …` — an absolute `cd` or `git -C` is blocked.
@@ -61,8 +66,10 @@ Assumption I would make if forced: <one line>.
 1. Number every checkable item in the plan: Acceptance criteria, Steps
    (files, change, test), Test plan commands, Contracts and migrations,
    Non-goals.
-2. Collect the diff: `git diff HEAD --stat` and
-   `git ls-files --others --exclude-standard`, or `git diff <base>...HEAD`.
+2. Collect the diff: `git diff HEAD --stat -- . ':!*migrations/meta/*' ':!*-lock.*'`
+   (or `git diff <base>...HEAD --stat` with the same pathspec) and
+   `git ls-files --others --exclude-standard`. Generated snapshots and
+   lockfiles are left out of the stat; a migration's SQL file stays in.
 3. For each item find the code that implements it (`file:line`) and the test
    that asserts it (file + test name).
 4. Run every Verify / Test plan command the hook allows. A command it
@@ -74,6 +81,15 @@ Assumption I would make if forced: <one line>.
 6. Status per item: PASS (implemented and, where the plan asks, tested) |
    PARTIAL (say which half is missing) | MISSING | UNVERIFIABLE (say why).
    One flat numbered list across all sections, so items can be cited as `#n`.
+
+## Report file
+
+Write the full report (format below) to
+`.agent-reports/<feature>/plan-verifier.md` — `<feature>` is the spec slug
+or name from the brief, else `adhoc`; Read the file first if it exists.
+Return to the caller only: the Verdict line with status counts, one line per
+PARTIAL / MISSING / UNVERIFIABLE item (`#n` + a few words), and the report
+path.
 
 ## Output — Plan Verification
 

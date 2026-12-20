@@ -35,11 +35,11 @@ value is a second agent, one that did not write the code, covering the gaps.
 | [planner](planner.md) | Turn a request into an executable Development Plan (what and where, not code) | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | request, ticket text, spec | Development Plan (text; caller saves it) |
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
-| [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook) | no | diff scope (uncommitted or base ref), optional plan | Architecture Review |
-| [plan-verifier](plan-verifier.md) | Trace finished code to every plan item and requirement, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook) | no | plan text or `specs/` path, Implementation Report, diff scope | Plan Verification |
+| [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref), optional plan | Architecture Review |
+| [plan-verifier](plan-verifier.md) | Trace finished code to every plan item and requirement, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook), Write (reports hook) | report file only | plan text or `specs/` path, Implementation Report, diff scope | Plan Verification |
 | [doc-writer](doc-writer.md) | Turn a plan, report or diff into docs with Mermaid diagrams in the right section | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (read-only hook) | docs paths only | material + feature | docs, Documentation Report |
-| [critic](critic.md) | Independent second model: run Codex on a plan, a diff or a security pass, then verify each Codex finding against the code | `sonnet` (Codex does the review) | Read, Grep, Glob, Bash (codex hook) | no | mode `plan\|diff\|security` + spec path or diff scope | Critic Report |
-| [security-reviewer](security-reviewer.md) | Trace untrusted input to sinks in a diff with the DevDigest threat model | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook) | no | diff scope (uncommitted or base ref) | Security Review |
+| [critic](critic.md) | Independent second model: run Codex on a plan, a diff or a security pass, then verify each Codex finding against the code | `sonnet` (Codex does the review) | Read, Grep, Glob, Bash (codex hook), Write (reports hook) | report file only | mode `plan\|diff\|security` + spec path or diff scope | Critic Report |
+| [security-reviewer](security-reviewer.md) | Trace untrusted input to sinks in a diff with the DevDigest threat model | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref) | Security Review |
 
 All nine: no `Agent` tool (no nested subagents), no `AskUserQuestion`
 (Claude Code removes it from subagents), no commits.
@@ -53,11 +53,12 @@ All nine: no `Agent` tool (no nested subagents), no `AskUserQuestion`
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `tests` | test-writer (Edit/Write) | allows only `server\|reviewer-core\|mcp/test/**/*.ts` and `client/src/**/*.test.ts(x)` |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `docs` | doc-writer (Edit/Write) | allows only `README.md`, `AGENTS.md`, `TESTING.md`, `docs/architecture\|experiments/*.md`, `<pkg>/docs/**/*.md`; blocks `INSIGHTS.md`, `CLAUDE.md`, `specs/`, `docs/agent-prompts\|skills\|superpowers/` |
 | [`../hooks/codex-bash.sh`](../hooks/codex-bash.sh) | critic | everything `readonly-bash.sh` allows, plus `codex --version`, `codex login status`, `codex review --uncommitted\|--base <ref>\|--commit <sha> -c model="gpt-5.6-terra\|sol" < /dev/null [2>/dev/null]` and `codex exec --sandbox read-only --skip-git-repo-check -m gpt-5.6-terra\|sol "<prompt>" < /dev/null [2>/dev/null]`; the prompt may not contain `$`, backticks, quotes or backslashes; blocks other sandboxes, `--full-auto`, other models, a ref starting with `-`, any other redirect |
+| [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `reports` | architecture-reviewer, plan-verifier, security-reviewer, critic (Write) | allows only `.agent-reports/**/*.md` (gitignored) |
 | [`../hooks/implementer-guard.sh`](../hooks/implementer-guard.sh) | implementer | blocks `git commit/push/reset/checkout/switch/restore/rebase/merge/stash/clean`, `docker compose down`, Edit/Write in `server/src/db/migrations/` and `.omc/` |
 
 Bash limits are hooks because `Bash(pattern)` entries in a subagent's
 `tools` are not enforced (checked 2026-12-18: `ls` ran under
-`Bash(git log:*)`). Both write scopes also block paths outside the project,
+`Bash(git log:*)`). All write scopes block paths outside the project,
 `..`, `.claude/`, `.omc/`, `node_modules/` and `server/clones/`. The
 implementer guard is a denylist and `verify-bash.sh` runs package scripts
 (`pnpm test`): guardrails, not a sandbox.
@@ -76,6 +77,16 @@ implementer guard is a denylist and `verify-bash.sh` runs package scripts
 | Security Review | security-reviewer | caller → implementer | Verdict `PASS\|FINDINGS` · Findings (Confidence HIGH/MEDIUM, sink, File:Line, source → sink path, impact, smallest fix) · Guards checked and holding · Pre-existing · Not checked |
 | Documentation Report | doc-writer | caller | Files written (Diátaxis type) · Diagrams · Claims checked (`file:line`) · Follow-ups |
 | Clarification needed | any agent | caller → user | ≤5 questions with options + forced assumption |
+
+Reviewers (architecture-reviewer, plan-verifier, security-reviewer, critic)
+write the full artifact to `.agent-reports/<feature>/<agent>.md` and return
+only the verdict, one line per problem and the path, so an 80-row matrix does
+not pass through the caller's context. Open the file when the user asks for
+the full tables. Reports live outside `.claude/`: Claude Code treats any
+write there as a sensitive file and asks for permission each time, even
+under an allowlist (checked 2026-12-20). Every reviewer collects the diff with
+`git diff <scope> -- . ':!*migrations/meta/*' ':!*-lock.*'`: the Drizzle
+snapshot was 61 % of the M7 diff.
 
 ## Interview mode
 
