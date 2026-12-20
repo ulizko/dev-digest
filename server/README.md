@@ -134,6 +134,8 @@ What the reviewer actually sends to the model is assembled in
 - **Grounding is mandatory.** Every finding must cite a line that exists in the
   diff or it is dropped (`groundFindings`), and the score is recomputed from the
   surviving findings — the model's self-reported score is ignored.
+- **The run log ends with the run's duration** (`Run complete in 1m 3s; trace
+  persisted`), formatted by `formatRunDuration` (`src/platform/duration.ts`).
 
 ## Testing
 
