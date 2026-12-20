@@ -8,6 +8,7 @@ import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './reposit
 import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
+import { formatRunDuration } from '../../platform/duration.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -280,7 +281,7 @@ export class ReviewRunExecutor {
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
       };
-      runLog.info('Run complete; trace persisted');
+      runLog.info(`Run complete in ${formatRunDuration(durationMs / 1000)}; trace persisted`);
       // Trace before status: pollers that see `done` read the trace right away.
       await this.repo.saveRunTrace(runId, trace);
       await this.repo.completeAgentRun(runId, {
