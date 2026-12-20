@@ -12,9 +12,6 @@ description: >-
 tools: Read, Grep, Glob, Bash, Write
 model: sonnet
 effort: high
-skills:
-  - onion-architecture
-  - ui-architecture
 hooks:
   PreToolUse:
     - matcher: Bash
@@ -77,7 +74,8 @@ Assumption I would make if forced: <one line>.
    Each FAIL line is a finding candidate; do not grep for these yourself.
    Spend the review on what a grep cannot judge.
 3. **Route.** Use the table in `.claude/skills/pr-self-review/SKILL.md`
-   ("Route paths to skills"), architecture rows only:
+   ("Route paths to skills"), architecture rows only. Read
+   `.claude/skills/<skill>/SKILL.md` only for skills the diff's paths hit:
    - `server/src/modules|platform|adapters/**`, `reviewer-core/src/**` →
      `onion-architecture` "Review checklist".
    - `client/src/**` → `ui-architecture` "Review checklist".

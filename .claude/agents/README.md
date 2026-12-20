@@ -106,6 +106,15 @@ legacy modules still break (`drizzle` outside `repository.ts`,
 `.parse(req.body)` in handlers) are not in it: they would flag old code on
 every run.
 
+## One implementer for sequential work
+
+Give the whole plan to one implementer when its parts depend on each other
+(backend contracts before the client that uses them). On M7 a second
+implementer for the client re-read the spec and the contracts for 70k
+tokens. Split only parts that can run in parallel, each with its own files.
+Changes of one or two files are cheaper in the main session than in any
+agent.
+
 ## Interview mode
 
 A vague brief (no concrete question, no acceptance criteria, unclear scope)
@@ -116,18 +125,19 @@ decide (implementer: `Plan deviation`).
 
 ## Skills
 
-planner and implementer preload the same two skills — `onion-architecture`
-and `ui-architecture` — so the plan and the code follow the same placement
-rules. Any other skill is chosen per path from the routing table in
+Only the planner preloads `onion-architecture` and `ui-architecture`: it
+plans across packages and must place every step. implementer, test-writer
+and architecture-reviewer read them on demand — `onion-architecture` for
+`server/` and `reviewer-core/` paths, `ui-architecture` for `client/` — so a
+one-package change does not load the other package's rules. Any other skill is chosen per path from the routing table in
 [`../skills/pr-self-review/SKILL.md`](../skills/pr-self-review/SKILL.md)
 ("Route paths to skills"): the planner lists it under "Skills for
 implementer", the implementer reads that `SKILL.md` before coding and reports
 it under "Skills applied". researcher uses no skills (`Skill` disallowed).
 
-test-writer preloads the same two (they say where tests live) and reads
-`react-testing-library` for client tests via the routing table.
-architecture-reviewer preloads both as its rule base and reads
-`next-best-practices` for `client/src/app/**`. plan-verifier preloads none: it
+test-writer also reads `react-testing-library` for client tests via the
+routing table; architecture-reviewer reads `next-best-practices` for
+`client/src/app/**`. plan-verifier preloads none: it
 only checks that the plan's skills appear in "Skills applied". doc-writer
 preloads `mermaid-diagram`. security-reviewer preloads `security` (OWASP,
 generic) and carries the DevDigest threat model in its own prompt. critic
@@ -168,7 +178,7 @@ SAB = [Skill authoring best practices](https://platform.claude.com/docs/en/agent
 | Any Bash can change files; a read-only agent needs Bash restricted | SA | planner → `readonly-bash.sh` |
 | `hooks` is a supported subagent frontmatter field | SA | both agents' `hooks:` |
 | Omit `Agent` from `tools` to stop nested subagents (default depth 3) | SA | both agents' `tools` |
-| `skills:` injects full skill content at startup; every loaded line is a recurring token cost | SA, SK | both preload only two small architecture skills; the rest read on demand |
+| `skills:` injects full skill content at startup; every loaded line is a recurring token cost | SA, SK | only the planner preloads the two architecture skills; every other agent reads skills per path on demand |
 | `description` decides delegation; keep it short, details in the body | SA | both `description:` fields (what, when, what to hand over) |
 | Subagent starts with an isolated context | SA | self-contained plan: files, test and Verify command per step |
 | `AskUserQuestion` is removed from subagents | SA | interview via the caller (`Clarification needed`) |

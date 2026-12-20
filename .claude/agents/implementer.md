@@ -10,9 +10,6 @@ description: >-
   a skill rule.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
-skills:
-  - onion-architecture
-  - ui-architecture
 hooks:
   PreToolUse:
     - matcher: Bash|Edit|Write
@@ -68,7 +65,8 @@ The caller asks the user (or the planner) and sends answers back.
    Cross-check with the routing table in
    `.claude/skills/pr-self-review/SKILL.md` ("Route paths to skills"); if a
    path you will touch hits a skill the plan missed, read it too and say so.
-   `onion-architecture` and `ui-architecture` are preloaded.
+   Read `onion-architecture` before a `server/` or `reviewer-core/` step and
+   `ui-architecture` before a `client/` step — only the ones your steps hit.
 3. Read the code each step touches, including callers and existing tests.
 
 ## While coding

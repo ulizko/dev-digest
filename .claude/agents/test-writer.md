@@ -11,9 +11,6 @@ description: >-
   questions — answer via SendMessage to the same agent.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
-skills:
-  - onion-architecture
-  - ui-architecture
 hooks:
   PreToolUse:
     - matcher: Edit|Write
@@ -76,8 +73,9 @@ The caller asks the user and sends the answers back.
 2. Match the paths you will test to skills with the table in
    `.claude/skills/pr-self-review/SKILL.md` ("Route paths to skills"). For
    `client/**/*.test.tsx` read `.claude/skills/react-testing-library/SKILL.md`.
-   `onion-architecture` and `ui-architecture` are preloaded (they also say
-   where tests live).
+   Read `onion-architecture` for `server/` or `reviewer-core/` tests and
+   `ui-architecture` for `client/` tests (they say where tests live) — only
+   the ones you need.
 3. Read the code under test and one or two neighbouring tests as the style
    reference.
 
