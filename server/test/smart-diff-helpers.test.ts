@@ -1,10 +1,15 @@
 import { describe, it, expect } from 'vitest';
+import { SmartDiffRole } from '@devdigest/shared';
 import { classifyFile } from '../src/modules/smart-diff/helpers.js';
 import { SMART_DIFF_ROLE_ORDER } from '../src/modules/smart-diff/constants.js';
 
 describe('SMART_DIFF_ROLE_ORDER', () => {
   it('is core, tests, wiring, docs, boilerplate', () => {
     expect([...SMART_DIFF_ROLE_ORDER]).toEqual(['core', 'tests', 'wiring', 'docs', 'boilerplate']);
+  });
+
+  it('lists every contract role exactly once', () => {
+    expect([...SMART_DIFF_ROLE_ORDER].sort()).toEqual([...SmartDiffRole.options].sort());
   });
 });
 

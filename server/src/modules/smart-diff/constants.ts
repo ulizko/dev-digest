@@ -1,8 +1,8 @@
-export const SMART_DIFF_ROLE_ORDER = ['core', 'tests', 'wiring', 'docs', 'boilerplate'] as const;
+import type { SmartDiffRole } from '@devdigest/shared';
 
-export type SmartDiffRoleName = (typeof SMART_DIFF_ROLE_ORDER)[number];
+export const SMART_DIFF_ROLE_ORDER: readonly SmartDiffRole[] = ['core', 'tests', 'wiring', 'docs', 'boilerplate'];
 
-export const CLASSIFY_RULES: { role: SmartDiffRoleName; patterns: RegExp[] }[] = [
+export const CLASSIFY_RULES: { role: SmartDiffRole; patterns: RegExp[] }[] = [
   {
     role: 'boilerplate',
     patterns: [

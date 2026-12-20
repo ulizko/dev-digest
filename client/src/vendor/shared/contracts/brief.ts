@@ -181,7 +181,7 @@ export const PriorPrs = z.object({ history: z.array(PriorPr) });
 export type PriorPrs = z.infer<typeof PriorPrs>;
 
 // ---- Smart Diff ----
-export const SmartDiffRole = z.enum(['core', 'wiring', 'boilerplate']);
+export const SmartDiffRole = z.enum(['core', 'tests', 'wiring', 'docs', 'boilerplate']);
 export type SmartDiffRole = z.infer<typeof SmartDiffRole>;
 
 export const SmartDiffFile = z.object({
