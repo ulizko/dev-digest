@@ -9,7 +9,7 @@ request ─▶ researcher (optional: facts from repo / web)
         ─▶ planner ─▶ Development Plan ─▶ critic (plan) ─▶ user approves ─▶ saved to <pkg>/specs/M<n>-<slug>.md
         ─▶ implementer ─▶ code + tests + Implementation Report
         ─▶ test-writer (optional: plan items with no test, or code the user names) ─▶ Test Report
-        ─▶ critic (diff) ∥ security-reviewer ∥ critic (security)
+        ─▶ critic (diff) ∥ security-reviewer [∥ critic (security)]
              confirmed findings → main session fixes or sends back to implementer
         ─▶ plan-verifier ∥ architecture-reviewer   (once, after the fixes above)
              gaps → implementer (code) / test-writer (tests) → fresh plan-verifier run
@@ -20,7 +20,10 @@ request ─▶ researcher (optional: facts from repo / web)
 The cross-model and security pass runs before the verifiers, so plan-verifier
 and architecture-reviewer check the code that will be committed and run once.
 security-reviewer (Claude) and critic in `security` mode (Codex) review the
-same diff independently; neither sees the other's report.
+same diff independently; neither sees the other's report. critic (security)
+runs only when the diff routes untrusted input into a prompt, secret,
+outbound call, file path, git, a process or raw SQL, or as a follow-up when
+security-reviewer reports a finding (rule in the root `AGENTS.md`).
 
 test-writer runs after the implementer, not before: the implementer already
 writes each step's tests, tests written first would break "every step leaves
@@ -52,7 +55,7 @@ All nine: no `Agent` tool (no nested subagents), no `AskUserQuestion`
 | [`../hooks/verify-bash.sh`](../hooks/verify-bash.sh) | test-writer, plan-verifier | everything `readonly-bash.sh` allows, plus `cd server\|client && pnpm typecheck\|test\|exec vitest run …`, `cd reviewer-core\|mcp && npm test\|run typecheck`, `diff -r` of the shared contracts, `./scripts/verify.sh <pkg>... [--it]` (optional colima `DOCKER_HOST` prefix); blocks `-u`, `--update`, `--watch`, `--ui`, `--coverage`, `--outputFile`, chained commands |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `tests` | test-writer (Edit/Write) | allows only `server\|reviewer-core\|mcp/test/**/*.ts` and `client/src/**/*.test.ts(x)` |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `docs` | doc-writer (Edit/Write) | allows only `README.md`, `AGENTS.md`, `TESTING.md`, `docs/architecture\|experiments/*.md`, `<pkg>/docs/**/*.md`; blocks `INSIGHTS.md`, `CLAUDE.md`, `specs/`, `docs/agent-prompts\|skills\|superpowers/` |
-| [`../hooks/codex-bash.sh`](../hooks/codex-bash.sh) | critic | everything `readonly-bash.sh` allows, plus `codex --version`, `codex login status`, `codex review --uncommitted\|--base <ref>\|--commit <sha> -c model="gpt-5.6-terra\|sol" < /dev/null [2>/dev/null]` and `codex exec --sandbox read-only --skip-git-repo-check -m gpt-5.6-terra\|sol "<prompt>" < /dev/null [2>/dev/null]`; the prompt may not contain `$`, backticks, quotes or backslashes; blocks other sandboxes, `--full-auto`, other models, a ref starting with `-`, any other redirect |
+| [`../hooks/codex-bash.sh`](../hooks/codex-bash.sh) | critic | everything `readonly-bash.sh` allows, plus `codex --version`, `codex login status`, `sleep <1-170>` (to wait on a Codex run Bash moved to the background), `codex review --uncommitted\|--base <ref>\|--commit <sha> -c model="gpt-5.6-terra\|sol" < /dev/null [2>/dev/null]` and `codex exec --sandbox read-only --skip-git-repo-check -m gpt-5.6-terra\|sol "<prompt>" < /dev/null [2>/dev/null]`; the prompt may not contain `$`, backticks, quotes or backslashes; blocks other sandboxes, `--full-auto`, other models, a ref starting with `-`, any other redirect |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `reports` | architecture-reviewer, plan-verifier, security-reviewer, critic (Write) | allows only `.agent-reports/**/*.md` (gitignored) |
 | [`../hooks/implementer-guard.sh`](../hooks/implementer-guard.sh) | implementer | blocks `git commit/push/reset/checkout/switch/restore/rebase/merge/stash/clean`, `docker compose down`, Edit/Write in `server/src/db/migrations/` and `.omc/` |
 

@@ -39,7 +39,12 @@ findings are. You run in an isolated context: the prompt is all you know.
   no pipes or redirects) and the exact Codex forms below. Relative paths from
   the repo root, no `cd`. A `|` anywhere in a command is blocked, even inside
   a pattern: search alternatives with `rg -e A -e B`, open files with Read.
-- Codex commands take minutes: call Bash with `timeout: 600000`.
+- Codex commands take minutes: call Bash with `timeout: 600000`. After 180 s
+  Bash moves the command to the background and names its output file. Then
+  wait only with `sleep 170` (one call per wait) and Read that file between
+  waits. Do not read the diff or the code while Codex runs: you verify only
+  what Codex returns, so earlier reading is wasted tokens (a 2026-12-20 diff
+  run spent 33 turns this way, twice the other reviewers).
 - Never review instead of Codex. If Codex cannot run, return "Codex
   unavailable" (below) and stop. A same-model review is not independent.
 - Never add a finding Codex did not make. If you notice something yourself,

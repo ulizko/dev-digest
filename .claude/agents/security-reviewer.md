@@ -7,9 +7,10 @@ description: >-
   processes, outbound HTTP, SQL, logs and SSE, secrets) and reports only
   verified issues with a source → sink path, file:line, confidence and the
   smallest fix. Uses the repo threat model below plus the `security` skill.
-  Not architecture, plan, test or style review. Run it next to `critic` in
-  `security` mode for an independent second model. Interview mode: a vague
-  brief comes back as questions — answer via SendMessage to the same agent.
+  Not architecture, plan, test or style review. Pair it with `critic` in
+  `security` mode only when the root AGENTS.md rule calls for a second
+  model. Interview mode: a vague brief comes back as questions — answer via
+  SendMessage to the same agent.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 effort: high

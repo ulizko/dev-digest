@@ -37,12 +37,17 @@ Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
 only), `critic` (Codex second opinion, verified), `security-reviewer`
 (read-only, threat model). None commits. Flow: planner → critic (plan) →
 user approves → `<pkg>/specs/` → implementer → [test-writer] → critic (diff)
-+ security-reviewer + critic (security) → fixes → plan-verifier +
++ security-reviewer [+ critic (security)] → fixes → plan-verifier +
 architecture-reviewer → doc-writer → main session commits.
 Independent review is a repo rule, not a personal one: before a multi-file or
 core-logic change is reported done, run `critic` (diff) and, when it touches
-input, data access, secrets, prompts or external calls, `security-reviewer`
-and `critic` (security). Act on confirmed findings or say why not.
+input, data access, secrets, prompts or external calls, `security-reviewer`.
+Add `critic` (security) only when the diff routes untrusted input (PR or repo
+content, imported skills, LLM output) into an LLM prompt, a secret, outbound
+HTTP, a file path, git or a process, or raw SQL, or when security-reviewer
+reports a finding; a workspace-scoped read through Drizzle does not need it
+(it cost ~30% of the M9 panel and found nothing new). Act on confirmed
+findings or say why not.
 `critic` needs codex-cli ≥ 0.144 with `codex login`; without it, it reports
 `Codex unavailable` and does no review.
 Subagents have no `AskUserQuestion`: a vague brief comes back as
