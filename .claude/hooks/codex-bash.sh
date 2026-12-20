@@ -1,0 +1,6 @@
+#!/bin/sh
+input=$(cat)
+printf '%s' "$input" | "$(dirname "$0")/readonly-bash.sh" 2>/dev/null && exit 0
+printf '%s' "$input" | jq -e '.tool_input.command | test("\\Acodex review (--uncommitted|--base [A-Za-z0-9][A-Za-z0-9._/-]*|--commit [0-9a-f]{7,40}) -c model=\"gpt-5\\.6-(terra|sol)\" < /dev/null( 2>/dev/null)?\\z") or test("\\Acodex exec --sandbox read-only --skip-git-repo-check -m gpt-5\\.6-(terra|sol) \"[^\"$`\\\\]+\" < /dev/null( 2>/dev/null)?\\z") or test("\\Acodex (--version|login status)\\z")' >/dev/null && exit 0
+echo "Bash allows read-only commands (see readonly-bash.sh), 'codex --version', 'codex login status', 'codex review --uncommitted|--base <ref>|--commit <sha> -c model=\"gpt-5.6-terra|sol\" < /dev/null [2>/dev/null]', or 'codex exec --sandbox read-only --skip-git-repo-check -m gpt-5.6-terra|sol \"<prompt without \$, backticks, quotes or backslashes>\" < /dev/null [2>/dev/null]'" >&2
+exit 2

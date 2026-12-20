@@ -31,9 +31,17 @@ Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
 `planner` (read-only plan), `implementer` (executes a plan), `test-writer`
 (test files only), `plan-verifier` (plan traceability, runs tests),
 `architecture-reviewer` (read-only boundaries), `doc-writer` (docs paths
-only). None commits. Flow: planner → user approves → `<pkg>/specs/` →
-implementer → [test-writer] → plan-verifier + architecture-reviewer →
-doc-writer → main session commits; security review is separate.
+only), `critic` (Codex second opinion, verified), `security-reviewer`
+(read-only, threat model). None commits. Flow: planner → critic (plan) →
+user approves → `<pkg>/specs/` → implementer → [test-writer] → critic (diff)
++ security-reviewer + critic (security) → fixes → plan-verifier +
+architecture-reviewer → doc-writer → main session commits.
+Independent review is a repo rule, not a personal one: before a multi-file or
+core-logic change is reported done, run `critic` (diff) and, when it touches
+input, data access, secrets, prompts or external calls, `security-reviewer`
+and `critic` (security). Act on confirmed findings or say why not.
+`critic` needs codex-cli ≥ 0.144 with `codex login`; without it, it reports
+`Codex unavailable` and does no review.
 Subagents have no `AskUserQuestion`: a vague brief comes back as
 "Clarification needed"; answer via `SendMessage` to the same agent.
 Bash and write limits are PreToolUse hooks in `.claude/hooks/`, because
