@@ -12,6 +12,7 @@ import {
   MockSecretsProvider,
 } from '../src/adapters/mocks.js';
 import { ReviewRepository } from '../src/modules/reviews/repository.js';
+import { ReviewService } from '../src/modules/reviews/service.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
@@ -229,6 +230,70 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     const runs = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json();
     expect(runs[0].cost_usd).toBe(run!.costUsd);
 
+    await app.close();
+  });
+
+  it('logs one prompt-assembly event per prompt with run id and model, never the prompt text (M8)', async () => {
+    const CANARY = 'CANARY_M8_c41e';
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF.replace('sk_live_xxx', `${CANARY}_DIFF`) }),
+        secrets: new MockSecretsProvider({}),
+        github: new MockGitHubClient(),
+        llm: { openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }) },
+      },
+    });
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Logged', provider: 'openai', model: 'gpt-4.1', system_prompt: `sec ${CANARY}_SYSTEM` },
+      })
+    ).json();
+    const skillId = (
+      await app.inject({
+        method: 'POST',
+        url: '/skills',
+        payload: { name: 'm8-canary', description: 'Use when X.', type: 'rubric', body: `${CANARY}_SKILL` },
+      })
+    ).json().id;
+    await app.inject({
+      method: 'POST',
+      url: `/agents/${agent.id}/skills`,
+      payload: { skills: [{ skill_id: skillId, enabled: true }] },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    await pg.handle.db
+      .update(t.pullRequests)
+      .set({ title: `Add ${CANARY}_TITLE`, body: `${CANARY}_BODY` })
+      .where(eq(t.pullRequests.id, pr.id));
+    const [agentRow] = await pg.handle.db.select().from(t.agents).where(eq(t.agents.id, agent.id));
+
+    const lines: { msg?: string; obj: Record<string, unknown>; data?: unknown }[] = [];
+    const push = (obj: unknown, msg?: string) => {
+      const o = obj as Record<string, unknown>;
+      lines.push({ msg, obj: o, data: o.data });
+    };
+    const log = { info: push, warn: push, error: push, debug: push };
+    const { runs } = await new ReviewService(app.container).runReview(workspaceId, pr.id, [agentRow!], log);
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const runId = runs[0]!.run_id;
+
+    const prompts = lines.filter((l) => (l.data as { type?: string } | undefined)?.type === 'prompt_assembly');
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]!.data).toMatchObject({ run_id: runId, model: 'gpt-4.1', call: 1, calls: 1 });
+    expect(prompts[0]!.obj).toMatchObject({ runIds: [runId], prId: pr.id, agent: 'Logged' });
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    expect(trace.log.filter((l: { msg: string }) => l.msg.startsWith('prompt 1/1: '))).toHaveLength(1);
+
+    const assembled = JSON.stringify(trace.prompt_assembly);
+    for (const part of ['SYSTEM', 'SKILL', 'TITLE', 'BODY', 'DIFF']) expect(assembled).toContain(`${CANARY}_${part}`);
+    for (const out of [lines, trace.log, app.container.runBus.buffer(runId)]) {
+      expect(JSON.stringify(out)).not.toContain(CANARY);
+    }
     await app.close();
   });
 

@@ -221,6 +221,8 @@ export class ReviewRunExecutor {
         ...(intent ? { intent } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
+        correlationId: runId,
+        promptLog: this.container.config.promptLogVerbose ? 'verbose' : 'summary',
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
         checkCancelled: () => {
           if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();

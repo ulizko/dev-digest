@@ -245,6 +245,10 @@ sequenceDiagram
      Відрендерена секція зберігається як `trace.prompt_assembly.intent`.
 
    Усе зовнішнє обгорнуте в `<untrusted source="…">`, а спроби закрити тег екрануються.
+   Кожен зібраний промпт логується однією подією `prompt <i>/<n>: …`: джерело, розмір і
+   приблизні токени кожної секції, модель і run id, без тексту секцій (M8,
+   `reviewer-core/README.md` "Prompt-assembly log"; `PROMPT_LOG_VERBOSE` локально додає
+   мітки елементів).
 3. **`llm.completeStructured<Review>`** з Zod-схемою `Review`
    (`server/src/vendor/shared/contracts/findings.ts`):
    - OpenAI: `response_format: json_schema, strict`;

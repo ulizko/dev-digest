@@ -18,6 +18,8 @@ export {
   type PromptParts,
   type PromptIntent,
   type AssembledPrompt,
+  type PromptSectionName,
+  type PromptSectionStat,
 } from './prompt.js';
 
 // Citation grounding — the mandatory mechanical gate for diff findings.
@@ -45,6 +47,7 @@ export {
   type ReviewEvent,
   type ReviewStrategy,
   type ReviewMode,
+  type PromptAssemblyEvent,
 } from './review/run.js';
 
 // Output: grounded Review → GitHubReviewPayload (body + inline comments + event).

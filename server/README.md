@@ -110,6 +110,7 @@ Flow: [`../docs/architecture/review-workflow.md`](../docs/architecture/review-wo
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
+| `PROMPT_LOG_VERBOSE` | `false` | prompt-assembly log adds per-item labels (skill names, spec indexes, diff paths — never text); startup fails with `NODE_ENV=production` or a non-loopback `API_HOST` |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
 
 Secrets (API keys, `GITHUB_TOKEN`) are **not** part of `AppConfig` — they go

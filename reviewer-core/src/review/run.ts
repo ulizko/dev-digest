@@ -7,7 +7,7 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt, type PromptIntent } from '../prompt.js';
+import { approxTokens, assemblePrompt, type PromptIntent, type PromptSectionStat } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
@@ -84,6 +84,10 @@ export interface ReviewInput {
    * review group into one session in the OpenRouter dashboard.
    */
   sessionId?: string;
+  /** The caller's run id, echoed in the prompt-assembly event as `run_id`. */
+  correlationId?: string;
+  /** Prompt-assembly event detail: `verbose` adds per-item labels and sizes. */
+  promptLog?: 'summary' | 'verbose';
   /** Progress sink. */
   onEvent?: (e: ReviewEvent) => void;
   /**
@@ -120,6 +124,28 @@ function selectMode(strategy: ReviewStrategy, diff: UnifiedDiff, threshold: numb
   // auto: map-reduce only when the diff is both large AND multi-file (else 1 call).
   const totalLines = diff.files.reduce((n, f) => n + f.additions + f.deletions, 0);
   return totalLines > threshold && diff.files.length > 1 ? 'map-reduce' : 'single-pass';
+}
+
+/** `data` of the per-prompt event: sizes and origins only, never section text. */
+export interface PromptAssemblyEvent {
+  type: 'prompt_assembly';
+  run_id: string | null;
+  model: string;
+  session_id: string | null;
+  chunk: string;
+  call: number;
+  calls: number;
+  total_chars: number;
+  approx_tokens: number;
+  sections: PromptSectionStat[];
+}
+
+/** Per-file label and size of a unified diff, in one pass over the text. */
+function diffFileSizes(raw: string): { label: string; chars: number }[] {
+  return raw
+    .split(/^(?=diff --git )/m)
+    .map((block) => ({ label: /^diff --git a\/.+? b\/(.+)$/m.exec(block)?.[1], chars: block.trimEnd().length }))
+    .filter((f): f is { label: string; chars: number } => f.label !== undefined);
 }
 
 export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutcome> {
@@ -162,7 +188,9 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   let costUsd: number | null = 0;
   const raws: string[] = [];
 
-  for (const chunk of chunks) {
+  const verbose = input.promptLog === 'verbose';
+  for (const [i, chunk] of chunks.entries()) {
+    const call = i + 1;
     // Cancellation checkpoint — stop before the next (expensive) LLM call.
     input.checkCancelled?.();
     // 'map:' prefix only for the map-reduce path (one call per file). In
@@ -172,8 +200,30 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
       mode === 'map-reduce' ? `map: reviewing ${chunk.label}` : `Reviewing ${chunk.label} in one pass`,
       { file: chunk.label },
     );
-    const a = assemblePrompt({ ...promptParts, diff: chunk.diffText });
+    const a = assemblePrompt({ ...promptParts, diff: chunk.diffText }, { verbose });
     if (mode === 'single-pass') assembly = a.assembly;
+    const diffItems = verbose ? diffFileSizes(chunk.diffText) : [];
+    const sections = verbose
+      ? a.sections.map((sec) => (sec.section === 'diff' ? { ...sec, count: diffItems.length, items: diffItems } : sec))
+      : a.sections;
+    const totalChars = a.messages.reduce((n, m) => n + m.content.length, 0);
+    const event: PromptAssemblyEvent = {
+      type: 'prompt_assembly',
+      run_id: input.correlationId ?? null,
+      model: input.model,
+      session_id: input.sessionId ?? null,
+      chunk: chunk.label,
+      call,
+      calls: chunks.length,
+      total_chars: totalChars,
+      approx_tokens: approxTokens(totalChars),
+      sections,
+    };
+    emit(
+      'info',
+      `prompt ${call}/${chunks.length}: ${sections.length} sections · ${totalChars} chars (~${event.approx_tokens} tok) · ${input.model}`,
+      event,
+    );
     const res = await input.llm.completeStructured<Review>({
       model: input.model,
       schema: ReviewSchema,

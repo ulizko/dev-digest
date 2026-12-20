@@ -110,18 +110,80 @@ export interface PromptParts {
   task?: string;
 }
 
+export type PromptSectionName =
+  | 'system'
+  | 'task'
+  | 'intent'
+  | 'pr_description'
+  | 'skills'
+  | 'memory'
+  | 'repo_map'
+  | 'specs'
+  | 'callers'
+  | 'diff';
+
+/** Size and origin of one prompt section — never its text. */
+export interface PromptSectionStat {
+  section: PromptSectionName;
+  source: string;
+  /** True when the section sits inside `wrapUntrusted` in the prompt. */
+  untrusted_wrapper: boolean;
+  /** Number of items (skills, specs, memory entries); 1 for single blocks. */
+  count: number;
+  chars: number;
+  approx_tokens: number;
+  /** Verbose only: per-item label (name, path or index — never text) and size. */
+  items?: { label: string; chars: number }[];
+}
+
+const SECTION_SOURCE: Record<PromptSectionName, string> = {
+  system: 'agent system prompt + injection guard',
+  task: 'PR number and title',
+  intent: 'derived PR intent',
+  pr_description: 'GitHub PR body',
+  skills: 'workspace skills',
+  memory: 'past reviews',
+  repo_map: 'repo index',
+  specs: 'repo files',
+  callers: 'repo index',
+  diff: 'git diff',
+};
+
+export const approxTokens = (chars: number): number => Math.ceil(chars / 4);
+
 export interface AssembledPrompt {
   messages: ChatMessage[];
   assembly: PromptAssembly;
+  /** Per-section sizes in prompt order (system first); absent sections omitted. */
+  sections: PromptSectionStat[];
 }
+
+const SKILL_HEADING = /^### ([^\n]{1,80})\n/;
 
 /**
  * Assemble the messages array + the PromptAssembly record for the run trace.
  * Untrusted blocks (specs, diff) are delimiter-wrapped; the injection guard is
  * appended to the system message.
  */
-export function assemblePrompt(parts: PromptParts): AssembledPrompt {
+export function assemblePrompt(parts: PromptParts, opts: { verbose?: boolean } = {}): AssembledPrompt {
   const system = `${parts.system}\n\n${INJECTION_GUARD}`;
+  const sections: PromptSectionStat[] = [];
+  const stat = (
+    section: PromptSectionName,
+    text: string,
+    untrusted: boolean,
+    items?: { label: string; chars: number }[],
+  ) =>
+    sections.push({
+      section,
+      source: SECTION_SOURCE[section],
+      untrusted_wrapper: untrusted,
+      count: items?.length ?? 1,
+      chars: text.length,
+      approx_tokens: approxTokens(text.length),
+      ...(opts.verbose && items ? { items } : {}),
+    });
+  stat('system', system, false);
 
   const skillsBlock =
     parts.skills && parts.skills.length > 0 ? parts.skills.join('\n\n') : undefined;
@@ -129,10 +191,8 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     parts.memory && parts.memory.length > 0
       ? parts.memory.map((m) => `- ${m}`).join('\n')
       : undefined;
-  const specsBlock =
-    parts.specs && parts.specs.length > 0
-      ? parts.specs.map((s, i) => wrapUntrusted(`spec-${i}`, s)).join('\n\n')
-      : undefined;
+  const specBlocks = parts.specs?.map((s, i) => wrapUntrusted(`spec-${i}`, s)) ?? [];
+  const specsBlock = specBlocks.length > 0 ? specBlocks.join('\n\n') : undefined;
 
   const prDescription =
     parts.prDescription && parts.prDescription.trim().length > 0
@@ -140,24 +200,52 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
       : undefined;
 
   const userSections: string[] = [];
-  if (parts.task) userSections.push(parts.task);
+  const add = (
+    section: PromptSectionName,
+    text: string,
+    untrusted: boolean,
+    items?: { label: string; chars: number }[],
+  ) => {
+    userSections.push(text);
+    stat(section, text, untrusted, items);
+  };
+  if (parts.task) add('task', parts.task, false);
   const intentSection = parts.intent ? renderIntent(parts.intent) : undefined;
-  if (intentSection) userSections.push(intentSection);
+  if (intentSection) add('intent', intentSection, true);
   if (prDescription) {
-    userSections.push(`## PR description\n${wrapUntrusted('pr-description', prDescription)}`);
+    add('pr_description', `## PR description\n${wrapUntrusted('pr-description', prDescription)}`, true);
   }
-  if (skillsBlock) userSections.push(`## Skills / rules\n${skillsBlock}`);
-  if (memoryBlock) userSections.push(`## Relevant memory\n${memoryBlock}`);
-  if (parts.repoMap && parts.repoMap.trim().length > 0) {
-    userSections.push(`## Repo skeleton\n${wrapUntrusted('repo-map', parts.repoMap)}`);
-  }
-  if (specsBlock) userSections.push(`## Project context\n${specsBlock}`);
-  if (parts.callers && parts.callers.trim().length > 0) {
-    userSections.push(
-      `## Callers of changed symbols\n${wrapUntrusted('callers', parts.callers)}`,
+  if (skillsBlock) {
+    add(
+      'skills',
+      `## Skills / rules\n${skillsBlock}`,
+      false,
+      parts.skills!.map((s, i) => ({ label: SKILL_HEADING.exec(s)?.[1] ?? `skill-${i}`, chars: s.length })),
     );
   }
-  userSections.push(`## Diff to review\n${wrapUntrusted('diff', parts.diff)}`);
+  if (memoryBlock) {
+    add(
+      'memory',
+      `## Relevant memory\n${memoryBlock}`,
+      false,
+      parts.memory!.map((m, i) => ({ label: `memory-${i}`, chars: m.length + 2 })),
+    );
+  }
+  if (parts.repoMap && parts.repoMap.trim().length > 0) {
+    add('repo_map', `## Repo skeleton\n${wrapUntrusted('repo-map', parts.repoMap)}`, true);
+  }
+  if (specsBlock) {
+    add(
+      'specs',
+      `## Project context\n${specsBlock}`,
+      true,
+      specBlocks.map((b, i) => ({ label: `spec-${i}`, chars: b.length })),
+    );
+  }
+  if (parts.callers && parts.callers.trim().length > 0) {
+    add('callers', `## Callers of changed symbols\n${wrapUntrusted('callers', parts.callers)}`, true);
+  }
+  add('diff', `## Diff to review\n${wrapUntrusted('diff', parts.diff)}`, true);
 
   const user = userSections.join('\n\n');
 
@@ -178,5 +266,5 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     user,
   };
 
-  return { messages, assembly };
+  return { messages, assembly, sections };
 }

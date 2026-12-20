@@ -241,6 +241,10 @@ sequenceDiagram
      The rendered section is saved as `trace.prompt_assembly.intent`.
 
    All external content is wrapped in `<untrusted source="…">`; attempts to close the tag are escaped.
+   Each assembled prompt is logged as one `prompt <i>/<n>: …` event: per-section source, size
+   and approximate tokens, the model and the run id, never section text (M8,
+   `reviewer-core/README.md` "Prompt-assembly log"; `PROMPT_LOG_VERBOSE` adds per-item
+   labels locally).
 3. **`llm.completeStructured<Review>`** with the Zod `Review` schema
    (`server/src/vendor/shared/contracts/findings.ts`):
    - OpenAI: `response_format: json_schema, strict`;
