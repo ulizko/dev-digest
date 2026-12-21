@@ -32,12 +32,13 @@ automatically).
 Map of the set: `.claude/agents/README.md`.
 Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
 `brainstorm` (read-only, options before a plan),
-`planner` (read-only plan), `implementer` (executes a plan), `test-writer`
+`spec-creator` (writes SDD specs only), `planner` (read-only plan), `implementer` (executes a plan), `test-writer`
 (test files only), `plan-verifier` (plan traceability, runs tests),
 `architecture-reviewer` (read-only boundaries), `doc-writer` (docs paths
 only), `critic` (Codex second opinion, verified), `security-reviewer`
 (read-only, threat model). None commits. Flow: [brainstorm → user picks an
-option, for a rough request or an open design choice] → planner → critic (plan) →
+option, for a rough request or an open design choice] → [spec-creator →
+user approves the spec, for a new feature] → planner → critic (plan) →
 user approves → `<pkg>/specs/` → implementer → [test-writer] → critic (diff)
 + security-reviewer [+ critic (security)] → fixes → plan-verifier +
 architecture-reviewer → doc-writer → main session commits.
@@ -60,9 +61,12 @@ Bash and write limits are PreToolUse hooks in `.claude/hooks/`, because
 ## Per-package docs layout
 - `README.md` — entry point and source of truth (stack, API/route map, env).
 - `docs/` — deep dives: architecture, data flows.
-- `specs/` — feature designs before implementation, `M<n>-<slug>.md` with a
-  `Status: draft | accepted | done` line. In e2e they live in `e2e/docs/specs/`
-  (`e2e/specs/` holds test flows).
+- `specs/` — feature designs before implementation. `SPEC-NN-<slug>.md`:
+  requirements from `spec-creator` (`Status: draft | approved | implemented`,
+  `NN` global across packages). `M<n>-<slug>.md`: Development Plans
+  (`Status: draft | accepted | done`). In e2e they live in `e2e/docs/specs/`
+  (`e2e/specs/` holds test flows). Specs for a feature that touches several
+  packages live in the root `specs/` (see its README).
 - `INSIGHTS.md` — per-package learnings in 7 fixed sections; written via the
   `engineering-insights` skill (append-only). Add an entry whenever something
   cost a retry.

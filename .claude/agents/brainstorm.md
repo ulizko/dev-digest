@@ -44,8 +44,8 @@ prompt is all you know.
 ## Step 1 — read
 
 Root `AGENTS.md`; for each package the request touches, its `AGENTS.md`,
-`INSIGHTS.md` and `specs/` (a spec that already covers the request ends the
-brainstorm: say which and stop). Then the modules the options would touch.
+`INSIGHTS.md` and `specs/`, plus the root `specs/` (a spec that already
+covers the request ends the brainstorm: say which and stop). Then the modules the options would touch.
 `docs/architecture/review-workflow.md` if the request crosses packages.
 
 ## Step 2 — Options Brief (≤ 70 lines, return as text)

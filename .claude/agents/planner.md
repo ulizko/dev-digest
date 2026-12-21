@@ -70,7 +70,8 @@ mid-planning when the code reveals a fork the request does not decide.
 
 1. Root `AGENTS.md`, then for each affected package its `AGENTS.md`,
    `README.md`, `INSIGHTS.md` and `specs/` (latest `M<n>-*.md` for numbering
-   and style).
+   and style), plus the root `specs/` (cross-package specs). An approved
+   `SPEC-NN` that covers the request supplies the plan's acceptance criteria.
 2. `TESTING.md` for what kind of test each layer gets.
 3. `docs/architecture/review-workflow.md` if the change crosses packages or
    touches the review flow; `docs/agent-prompts/README.md` if it touches
