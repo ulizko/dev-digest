@@ -157,7 +157,7 @@ Mode: multi | single
 - Steps <4> — `implementer` in parallel with <1–3> (own files)
 - Then: [`test-writer`] → `critic` (diff) [+ `security-reviewer`] → `plan-verifier` + `architecture-reviewer` → `doc-writer`
 <single:>
-- Main session runs steps 1–n in order, then `critic` (diff) [+ `security-reviewer`] per root `AGENTS.md`.
+- Main session runs steps 1–n in order, then `critic` (diff) [+ `security-reviewer`] per root `AGENTS.md` → `plan-verifier` + `architecture-reviewer`.
 
 ## Contracts and migrations
 - <vendor/shared change + copy step, or "none">
