@@ -32,16 +32,21 @@ automatically).
 Map of the set: `.claude/agents/README.md`.
 Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
 `brainstorm` (read-only, options before a plan),
-`spec-creator` (writes SDD specs only), `planner` (read-only plan), `implementer` (executes a plan), `test-writer`
+`spec-creator` (writes SDD specs only), `implementation-planner`
+(read-only plan from an approved spec or ticket, never writes specs),
+`implementer` (executes a plan), `test-writer`
 (test files only), `plan-verifier` (plan traceability, runs tests),
 `architecture-reviewer` (read-only boundaries), `doc-writer` (docs paths
 only), `critic` (Codex second opinion, verified), `security-reviewer`
 (read-only, threat model). None commits. Flow: [brainstorm → user picks an
 option, for a rough request or an open design choice] → [spec-creator →
-user approves the spec, for a new feature] → planner → critic (plan) →
-user approves → `<pkg>/specs/` → implementer → [test-writer] → critic (diff)
-+ security-reviewer [+ critic (security)] → fixes → plan-verifier +
-architecture-reviewer → doc-writer → main session commits.
+user approves the spec, for a new feature] → implementation-planner (asks
+multi- or single-agent mode) → critic (plan) → user approves the plan (never saved
+under `specs/`; critic and plan-verifier read it from
+`.agent-reports/<spec-slug>/implementation-plan.md`, gitignored) → implementer, or the main session in single mode →
+[test-writer] → critic (diff) + security-reviewer [+ critic (security)] →
+fixes → plan-verifier + architecture-reviewer → doc-writer → main session
+commits.
 Independent review is a repo rule, not a personal one: before a multi-file or
 core-logic change is reported done, run `critic` (diff) and, when it touches
 input, data access, secrets, prompts or external calls, `security-reviewer`.
@@ -63,8 +68,8 @@ Bash and write limits are PreToolUse hooks in `.claude/hooks/`, because
 - `docs/` — deep dives: architecture, data flows.
 - `specs/` — feature designs before implementation. `SPEC-NN-<slug>.md`:
   requirements from `spec-creator` (`Status: draft | approved | implemented`,
-  `NN` global across packages). `M<n>-<slug>.md`: Development Plans
-  (`Status: draft | accepted | done`). In e2e they live in `e2e/docs/specs/`
+  `NN` global across packages). Older `M<n>-<slug>.md` files are historic
+  plans; no new ones are written. In e2e they live in `e2e/docs/specs/`
   (`e2e/specs/` holds test flows). Specs for a feature that touches several
   packages live in the root `specs/` (see its README).
 - `INSIGHTS.md` — per-package learnings in 7 fixed sections; written via the

@@ -1,7 +1,7 @@
 ---
 name: doc-writer
 description: >-
-  Documents implemented DevDigest features: turns a Development Plan,
+  Documents implemented DevDigest features: turns an Implementation Plan,
   Implementation Report, diff or other material into docs with Mermaid
   diagrams, placed in the right section (package README, <pkg>/docs/,
   docs/architecture/, module README, AGENTS.md "Read when" pointer). Every
@@ -77,7 +77,7 @@ cognition, and serve study or work? — then place it:
 | test suites, CI | reference | `TESTING.md` |
 | a measured comparison or experiment | — | `docs/experiments/<slug>.md` |
 | pointer to a new doc | — | one line in `<pkg>/AGENTS.md` "Read when" |
-| not yours | — | `specs/` (planner and user), `INSIGHTS.md` (engineering-insights skill), `docs/agent-prompts/` (the DB is the runtime source of truth), `docs/skills/`, `docs/superpowers/` |
+| not yours | — | `specs/` (spec-creator and user), `INSIGHTS.md` (engineering-insights skill), `docs/agent-prompts/` (the DB is the runtime source of truth), `docs/skills/`, `docs/superpowers/` |
 
 Before writing, read the target file and its neighbours: update an existing
 section rather than adding a parallel page. Editing

@@ -11,7 +11,10 @@ touches one package keeps its spec in that package: `<pkg>/specs/`, or
   agent; its prompt holds the template and the EARS rules.
 - **Status:** `draft` (written by the agent) → `approved` (main session,
   after the user's yes) → `implemented` (after `plan-verifier`).
-- **Next:** the `planner` turns an approved spec into a Development Plan,
-  saved as `M<n>-<slug>.md` in the package that owns the contract.
+- **Next:** the
+  [`implementation-planner`](../.claude/agents/implementation-planner.md)
+  turns an approved spec into an Implementation Plan. The plan is never
+  saved here; it goes to `.agent-reports/<spec-slug>/implementation-plan.md`
+  (gitignored).
 - **Supersedes:** a spec that replaces an earlier decision links that spec
   (a `SPEC-NN` or an older `M<n>-*.md`).

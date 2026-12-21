@@ -1,13 +1,13 @@
 ---
 name: plan-verifier
 description: >-
-  Checks finished DevDigest code against every item of a Development Plan and
-  its requirements: each acceptance criterion, step, Test plan command,
+  Checks finished DevDigest code against every item of an Implementation Plan
+  and its spec: each acceptance criterion (from the spec), step, Test plan command,
   contract/migration note and non-goal, with evidence per item (file:line,
   test name, command output). Re-runs the plan's Verify/test commands.
   Reports gaps only — no general advice, no architecture/security/style
-  review. Hand it the plan text or its specs/ path, the Implementation Report
-  if any, and the diff scope. Interview mode: a vague brief comes back as
+  review. Hand it the spec path (or ticket text), the plan text or file path, the
+  Implementation Report if any, and the diff scope. Interview mode: a vague brief comes back as
   questions — answer via SendMessage to the same agent.
 tools: Read, Grep, Glob, Bash, Write
 model: sonnet
@@ -49,8 +49,8 @@ in an isolated context: the prompt is all you know.
 
 ## Clarification needed
 
-If there is no plan, the plan has no acceptance criteria, or the diff scope
-is unclear, stop and return only:
+If there is no plan, no spec or ticket with acceptance criteria, or the
+diff scope is unclear, stop and return only:
 
 ```markdown
 ## Clarification needed
@@ -63,9 +63,10 @@ Assumption I would make if forced: <one line>.
 
 ## Method
 
-1. Number every checkable item in the plan: Acceptance criteria, Steps
-   (files, change, test), Test plan commands, Contracts and migrations,
-   Non-goals.
+1. Number every checkable item: from the spec, Acceptance criteria
+   (`AC-n`) and Non-goals; from the plan, Steps (files, change, test),
+   Test plan commands, Contracts and migrations. Use each step's
+   `Covers: AC-n` line to map steps to criteria.
 2. Collect the diff: `git diff HEAD --stat -- . ':!*migrations/meta/*' ':!*-lock.*'`
    (or `git diff <base>...HEAD --stat` with the same pathspec) and
    `git ls-files --others --exclude-standard`. Generated snapshots and
@@ -101,7 +102,7 @@ path.
 ```markdown
 # Plan Verification: <plan title>
 Verdict: COMPLETE | GAPS (<n>) | BLOCKED · <a> PASS · <b> PARTIAL · <c> MISSING · <d> UNVERIFIABLE
-Plan: <path | inline> · Diff: <scope + stat line>
+Spec: <path | ticket> · Plan: <path | inline> · Diff: <scope + stat line>
 
 ## Acceptance criteria
 | # | Criterion (quoted) | Status | Evidence |

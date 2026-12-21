@@ -9,8 +9,10 @@ request ─▶ researcher (optional: facts from repo / web)
         ─▶ brainstorm (optional: rough request or open design choice) ─▶ user picks an option
         ─▶ spec-creator (new feature) ─▶ blocking questions ─▶ user ─▶ draft spec ─▶ user approves
              saved as <pkg>/specs/SPEC-NN-<slug>.md, or specs/ at the root when several packages
-        ─▶ planner ─▶ Development Plan ─▶ critic (plan) ─▶ user approves ─▶ saved to <pkg>/specs/M<n>-<slug>.md
-        ─▶ implementer ─▶ code + tests + Implementation Report
+        ─▶ implementation-planner ─▶ mode question (multi / single) + requirement questions ─▶ user
+             ─▶ Implementation Plan (.agent-reports/<spec-slug>/implementation-plan.md) ─▶ critic (plan) ─▶ user approves
+        ─▶ implementer, or the main session in single mode
+             ─▶ code + tests + Implementation Report
         ─▶ test-writer (optional: plan items with no test, or code the user names) ─▶ Test Report
         ─▶ critic (diff) ∥ security-reviewer [∥ critic (security)]
              confirmed findings → main session fixes or sends back to implementer
@@ -40,11 +42,11 @@ value is a second agent, one that did not write the code, covering the gaps.
 | [researcher](researcher.md) | Answer one concrete question from the repo or external sources | `sonnet` | Read, Grep, Glob, Bash (read-only hook), WebSearch, WebFetch | no | question + scope (package, library, version) | Repository / External research report |
 | [brainstorm](brainstorm.md) | Turn a rough request into 2–3 approaches with trade-offs and the questions only the user can answer; no steps, no code | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | raw request, ticket text, prototype | Options Brief (text) |
 | [spec-creator](spec-creator.md) | Turn a request and the user's design sources into an SDD spec (what and why) with EARS acceptance criteria; blocking questions first, the rest in Open questions | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook), Write | spec file only (prompt rule, no hook) | request + design sources (text, Figma frames passed by the caller, screenshots, code) | Clarification needed, then a `draft` spec |
-| [planner](planner.md) | Turn a request into an executable Development Plan (what and where, not code) | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | request, ticket text, spec | Development Plan (text; caller saves it) |
+| [implementation-planner](implementation-planner.md) | Check an approved spec or ticket against the code, ask about gaps, recommend improvements, settle multi- or single-agent mode, then plan what and where (not code); never writes specs | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | approved spec path or ticket with ACs, `mode: multi\|single` if known | Clarification needed, then Implementation Plan (text; main session saves it to `.agent-reports/`, never `specs/`) |
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
 | [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `sonnet`, `effort: high`; pass `model: opus` for a cross-package diff over ~15 code files | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref), optional plan | Architecture Review |
-| [plan-verifier](plan-verifier.md) | Trace finished code to every plan item and requirement, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook), Write (reports hook) | report file only | plan text or `specs/` path, Implementation Report, diff scope | Plan Verification |
+| [plan-verifier](plan-verifier.md) | Trace finished code to every plan item and requirement, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook), Write (reports hook) | report file only | spec path + plan text, Implementation Report, diff scope | Plan Verification |
 | [doc-writer](doc-writer.md) | Turn a plan, report or diff into docs with Mermaid diagrams in the right section | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (read-only hook) | docs paths only | material + feature | docs, Documentation Report |
 | [critic](critic.md) | Independent second model: run Codex on a plan, a diff or a security pass, then verify each Codex finding against the code | `sonnet` (Codex does the review) | Read, Grep, Glob, Bash (codex hook), Write (reports hook) | report file only | mode `plan\|diff\|security` + spec path or diff scope | Critic Report |
 | [security-reviewer](security-reviewer.md) | Trace untrusted input to sinks in a diff with the DevDigest threat model | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref) | Security Review |
@@ -56,7 +58,7 @@ All eleven: no `Agent` tool (no nested subagents), no `AskUserQuestion`
 
 | Hook | Used by | Allows / blocks |
 |---|---|---|
-| [`../hooks/readonly-bash.sh`](../hooks/readonly-bash.sh) | researcher, brainstorm, spec-creator, planner, architecture-reviewer, security-reviewer, doc-writer (Bash) | allows one `rg` / `grep` / `ls` / `git log\|show\|blame\|grep\|ls-files\|diff` per call, or `./scripts/verify.sh --rules`; blocks pipes, redirects, `;`, `&&`, `$(...)`, `--output`, `--ext-diff`, `rg --pre`, `git grep -O` |
+| [`../hooks/readonly-bash.sh`](../hooks/readonly-bash.sh) | researcher, brainstorm, spec-creator, implementation-planner, architecture-reviewer, security-reviewer, doc-writer (Bash) | allows one `rg` / `grep` / `ls` / `git log\|show\|blame\|grep\|ls-files\|diff` per call, or `./scripts/verify.sh --rules`; blocks pipes, redirects, `;`, `&&`, `$(...)`, `--output`, `--ext-diff`, `rg --pre`, `git grep -O` |
 | [`../hooks/verify-bash.sh`](../hooks/verify-bash.sh) | test-writer, plan-verifier | everything `readonly-bash.sh` allows, plus `cd server\|client && pnpm typecheck\|test\|exec vitest run …`, `cd reviewer-core\|mcp && npm test\|run typecheck`, `diff -r` of the shared contracts, `./scripts/verify.sh <pkg>... [--it]` (optional colima `DOCKER_HOST` prefix); blocks `-u`, `--update`, `--watch`, `--ui`, `--coverage`, `--outputFile`, chained commands |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `tests` | test-writer (Edit/Write) | allows only `server\|reviewer-core\|mcp/test/**/*.ts` and `client/src/**/*.test.ts(x)` |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `docs` | doc-writer (Edit/Write) | allows only `README.md`, `AGENTS.md`, `TESTING.md`, `docs/architecture\|experiments/*.md`, `<pkg>/docs/**/*.md`; blocks `INSIGHTS.md`, `CLAUDE.md`, `specs/`, `docs/agent-prompts\|skills\|superpowers/` |
@@ -76,9 +78,9 @@ implementer guard is a denylist and `verify-bash.sh` runs package scripts
 | Artifact | Produced by | Consumed by | Key sections |
 |---|---|---|---|
 | Research report | researcher | caller | Answer + confidence · Findings with evidence (`file:line` or quote + URL + date) · References / Sources · Not found |
-| Options Brief | brainstorm | user (picks an option), planner | Problem · Constraints found (`path:line`) · Options (what changes, data, user sees, +/−, size) · Recommendation · Questions for the user · Out of scope |
-| Spec | spec-creator | user (approval), planner | `Spec ID` · `Status` · `Supersedes` · Problem and user · Goals / Non-goals · User stories · Acceptance criteria (EARS, `AC-n`) · Edge cases · Non-functional requirements · Inputs and provenance · Untrusted inputs · Open questions (incl. `Proposal:`) |
-| Development Plan | planner | user (approval), implementer | Acceptance criteria · Affected modules · Constraints with `path:line` · Skills for implementer · Steps (files, change, skills, test, Verify command) · Contracts/migrations · Test plan · Risks · For architecture/security review |
+| Options Brief | brainstorm | user (picks an option), spec-creator | Problem · Constraints found (`path:line`) · Options (what changes, data, user sees, +/−, size) · Recommendation · Questions for the user · Out of scope |
+| Spec | spec-creator | user (approval), implementation-planner, critic (plan), plan-verifier | `Spec ID` · `Status` · `Supersedes` · Problem and user · Goals / Non-goals · User stories · Acceptance criteria (EARS, `AC-n`) · Edge cases · Non-functional requirements · Inputs and provenance · Untrusted inputs · Open questions (incl. `Proposal:`) |
+| Implementation Plan | implementation-planner | user (approval), implementer or main session, plan-verifier | `Spec` · `Mode` · Requirements check (`AC-n` → steps, gaps) · Recommendations · Affected modules · Constraints with `path:line` · Skills for implementer · Steps (`Covers: AC-n`, files, change, skills, test, Verify command) · Agent routing (by mode) · Contracts/migrations · Test plan · Risks · For architecture/security review |
 | Implementation Report | implementer | caller, reviewers | Status `done\|partial\|blocked` · Steps · Files changed · Skills applied (quoted checklist item) · Verification (command + result) · Plan deviation · Not done · For architecture/security review |
 | Test Report | test-writer | caller, plan-verifier | Status · Tests added (covers, catches which regression) · Existing tests changed · Skills applied · Verification · Source defects / blockers · Not covered |
 | Architecture Review | architecture-reviewer | caller → implementer | Verdict `PASS\|FINDINGS` · Findings table (Severity Important/Nit/Pre-existing, File:Line, Rule, Issue, Evidence, Smallest fix) · Dimensions checked (module boundaries, dependencies, contracts, coupling, data flow, prompt assembly) · Skills applied · Not checked |
@@ -135,13 +137,13 @@ decide (implementer: `Plan deviation`).
 
 ## Skills
 
-Only the planner preloads `onion-architecture` and `ui-architecture`: it
+Only implementation-planner preloads `onion-architecture` and `ui-architecture`: it
 plans across packages and must place every step. implementer, test-writer
 and architecture-reviewer read them on demand — `onion-architecture` for
 `server/` and `reviewer-core/` paths, `ui-architecture` for `client/` — so a
 one-package change does not load the other package's rules. Any other skill is chosen per path from the routing table in
 [`../skills/pr-self-review/SKILL.md`](../skills/pr-self-review/SKILL.md)
-("Route paths to skills"): the planner lists it under "Skills for
+("Route paths to skills"): implementation-planner lists it under "Skills for
 implementer", the implementer reads that `SKILL.md` before coding and reports
 it under "Skills applied". researcher uses no skills (`Skill` disallowed).
 
@@ -178,7 +180,7 @@ same on any machine that has it and fails loudly on one that doesn't:
   same-model review would not be an independent check; security-reviewer
   still runs.
 
-## Sources behind planner and implementer
+## Sources behind implementation-planner and implementer
 
 Anthropic docs, fetched 2026-12-18 (pages carry no publication date).
 SA = [Subagents](https://code.claude.com/docs/en/sub-agents),
@@ -188,16 +190,16 @@ SAB = [Skill authoring best practices](https://platform.claude.com/docs/en/agent
 
 | Rule | Source | Applied in |
 |---|---|---|
-| Least privilege via the `tools` allowlist — enforced, not requested in the prompt | BP, SA | planner `tools` (no write tools); implementer `tools` |
-| Any Bash can change files; a read-only agent needs Bash restricted | SA | planner → `readonly-bash.sh` |
+| Least privilege via the `tools` allowlist — enforced, not requested in the prompt | BP, SA | implementation-planner `tools` (no write tools); implementer `tools` |
+| Any Bash can change files; a read-only agent needs Bash restricted | SA | implementation-planner → `readonly-bash.sh` |
 | `hooks` is a supported subagent frontmatter field | SA | both agents' `hooks:` |
 | Omit `Agent` from `tools` to stop nested subagents (default depth 3) | SA | both agents' `tools` |
-| `skills:` injects full skill content at startup; every loaded line is a recurring token cost | SA, SK | only the planner preloads the two architecture skills; every other agent reads skills per path on demand |
+| `skills:` injects full skill content at startup; every loaded line is a recurring token cost | SA, SK | only implementation-planner preloads the two architecture skills; every other agent reads skills per path on demand |
 | `description` decides delegation; keep it short, details in the body | SA | both `description:` fields (what, when, what to hand over) |
 | Subagent starts with an isolated context | SA | self-contained plan: files, test and Verify command per step |
 | `AskUserQuestion` is removed from subagents | SA | interview via the caller (`Clarification needed`) |
 | Brief = objective, output format, tools/sources, task boundaries | [Multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) (2025-06-13) | each agent's "Hard rules", reading list and "Output" section |
-| Model per role; `effort` controls reasoning depth | SA, BP | planner `opus` + `effort: medium` (role choice is our judgement; `high` cost 230k tokens on M7 for a plan that pre-wrote code); implementer `sonnet` |
+| Model per role; `effort` controls reasoning depth | SA, BP | implementation-planner `opus` + `effort: medium` (role choice is our judgement; `high` cost 230k tokens on M7 for a plan that pre-wrote code); implementer `sonnet` |
 | Give a pass/fail check and ask for evidence (command + output) | BP | plan `Verify:` per step and Test plan; implementer Self-check, Verification, "never write pass for a command you did not run" |
 | Review in a separate fresh-context agent, against the spec | BP | neither agent reviews architecture/security; both hand concerns to reviewers |
 | Plan in a structured format → validate → execute → verify | SAB | plan format with acceptance criteria; Verify after each step; `Plan deviation` stop |
@@ -241,7 +243,7 @@ carry no date. CR = Code Review docs
 Our own design (no primary source found): test-writer may not edit source;
 "README is the source of truth, link don't copy" (a project rule from root
 `AGENTS.md`); report templates; write-scope path globs; the doc placement
-table; models per role (planner and security-reviewer `opus`, the rest `sonnet`; architecture-reviewer was `opus` until the grep rules moved into `scripts/verify.sh`).
+table; models per role (implementation-planner and security-reviewer `opus`, the rest `sonnet`; architecture-reviewer was `opus` until the grep rules moved into `scripts/verify.sh`).
 Not in scope, possible follow-up: deterministic boundary lint
 (dependency-cruiser, eslint-plugin-boundaries).
 
@@ -251,7 +253,7 @@ Agent definitions load at session start. Check one headlessly from the repo
 root with a narrow session allowlist, e.g.:
 
 ```bash
-claude -p "Dispatch the 'planner' subagent with: '<probe>'. Print its reply verbatim." \
+claude -p "Dispatch the 'implementation-planner' subagent with: '<probe>'. Print its reply verbatim." \
   --model claude-haiku-4-5 --allowedTools "Agent,Bash(rg:*),Bash(cat:*)"
 ```
 

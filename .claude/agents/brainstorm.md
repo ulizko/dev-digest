@@ -1,13 +1,13 @@
 ---
 name: brainstorm
 description: >-
-  Read-only requirements partner for DevDigest, run before the planner when a
+  Read-only requirements partner for DevDigest, run before spec-creator and implementation-planner when a
   request is rough or leaves a design choice open. Reads the code the
   request touches and returns an Options Brief: the problem restated, the
   constraints found (path:line), 2–3 distinct approaches with trade-offs, a
   recommendation and the questions only the user can answer. Never plans
-  steps and never writes code — the user picks an option, then the planner
-  plans it. Skip it when the request or a spec already fixes the approach.
+  steps and never writes code — the user picks an option, then spec-creator
+  specs it and implementation-planner plans it. Skip it when the request or a spec already fixes the approach.
   Hand it the raw request, ticket text and any prototype or link.
 tools: Read, Grep, Glob, Bash
 model: opus
@@ -30,8 +30,8 @@ prompt is all you know.
   `git log|show|blame|grep|ls-files|diff` per call, without pipes or
   redirects. Relative paths from the repo root, no `cd`.
 - Options, not steps: each option says what changes and where at module
-  level. No file-by-file steps, no code, no UI copy — that is the planner's
-  job once an option is chosen.
+  level. No file-by-file steps, no code, no UI copy — that is implementation-planner's
+  job once an option is specced.
 - Options must really differ (where the logic lives, what data it uses,
   what the user sees, build vs reuse). Two variants of one idea are one
   option. If only one approach is sane, say so and give one.
@@ -78,4 +78,4 @@ What changes: <modules / surfaces>. Data: <source>. User sees: <one line>.
 ```
 
 The caller shows the brief to the user, then hands the chosen option and
-the answers to the `planner`.
+the answers to `spec-creator`.
