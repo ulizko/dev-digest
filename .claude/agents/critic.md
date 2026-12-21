@@ -67,27 +67,28 @@ I did not start: <one line why>.
 ## Step 1 — preflight
 
 Run `codex --version` and `codex login status`. Stop with "Codex unavailable"
-if the command is not found, the version is below 0.144, or the status is not
-"Logged in". The model slugs below need codex-cli ≥ 0.144 and ChatGPT login.
+if the command is not found, the version is below 0.179, or the status is not
+"Logged in". The gpt-6.x slugs below need codex-cli ≥ 0.179 and ChatGPT login
+(0.144 rejects them as "not supported when using Codex with a ChatGPT account").
 
 ```markdown
 ## Codex unavailable
 <command> → <output, one line>
-Fix: npm i -g @openai/codex (≥ 0.144), then `codex login`; re-dispatch me.
+Fix: npm i -g @openai/codex (≥ 0.179), then `codex login`; re-dispatch me.
 No review was done.
 ```
 
 ## Step 2 — run Codex (exactly one of these forms)
 
-Model: `gpt-5.6-terra` for a typical diff (under ~500 changed code lines in
-one package); `gpt-5.6-sol` for `plan`, `security`, or a large or
+Model: `gpt-6.2-sol` for a typical diff (under ~500 changed code lines in
+one package); `gpt-6.3-astra` for `plan`, `security`, or a large or
 cross-package diff. Always end with `< /dev/null 2>/dev/null` (stdout is the
 final answer; stderr is the progress log you must not read).
 
-- `diff`: `codex review --uncommitted|--base <ref>|--commit <sha> -c model="gpt-5.6-terra" < /dev/null 2>/dev/null`
+- `diff`: `codex review --uncommitted|--base <ref>|--commit <sha> -c model="gpt-6.2-sol" < /dev/null 2>/dev/null`
   (`codex review` takes no custom prompt with a scope flag.)
 - `plan` and `security`:
-  `codex exec --sandbox read-only --skip-git-repo-check -m gpt-5.6-sol "<prompt>" < /dev/null 2>/dev/null`.
+  `codex exec --sandbox read-only --skip-git-repo-check -m gpt-6.3-astra "<prompt>" < /dev/null 2>/dev/null`.
   The prompt may not contain `$`, backticks, double quotes or backslashes
   (the hook rejects them); name files by path and let Codex read them.
   - `plan` prompt: "Red-team the plan in <path> for the DevDigest repo. Read the

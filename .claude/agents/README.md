@@ -57,7 +57,7 @@ All ten: no `Agent` tool (no nested subagents), no `AskUserQuestion`
 | [`../hooks/verify-bash.sh`](../hooks/verify-bash.sh) | test-writer, plan-verifier | everything `readonly-bash.sh` allows, plus `cd server\|client && pnpm typecheck\|test\|exec vitest run …`, `cd reviewer-core\|mcp && npm test\|run typecheck`, `diff -r` of the shared contracts, `./scripts/verify.sh <pkg>... [--it]` (optional colima `DOCKER_HOST` prefix); blocks `-u`, `--update`, `--watch`, `--ui`, `--coverage`, `--outputFile`, chained commands |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `tests` | test-writer (Edit/Write) | allows only `server\|reviewer-core\|mcp/test/**/*.ts` and `client/src/**/*.test.ts(x)` |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `docs` | doc-writer (Edit/Write) | allows only `README.md`, `AGENTS.md`, `TESTING.md`, `docs/architecture\|experiments/*.md`, `<pkg>/docs/**/*.md`; blocks `INSIGHTS.md`, `CLAUDE.md`, `specs/`, `docs/agent-prompts\|skills\|superpowers/` |
-| [`../hooks/codex-bash.sh`](../hooks/codex-bash.sh) | critic | everything `readonly-bash.sh` allows, plus `codex --version`, `codex login status`, `sleep <1-170>` (to wait on a Codex run Bash moved to the background), `codex review --uncommitted\|--base <ref>\|--commit <sha> -c model="gpt-5.6-terra\|sol" < /dev/null [2>/dev/null]` and `codex exec --sandbox read-only --skip-git-repo-check -m gpt-5.6-terra\|sol "<prompt>" < /dev/null [2>/dev/null]`; the prompt may not contain `$`, backticks, quotes or backslashes; blocks other sandboxes, `--full-auto`, other models, a ref starting with `-`, any other redirect |
+| [`../hooks/codex-bash.sh`](../hooks/codex-bash.sh) | critic | everything `readonly-bash.sh` allows, plus `codex --version`, `codex login status`, `sleep <1-170>` (to wait on a Codex run Bash moved to the background), `codex review --uncommitted\|--base <ref>\|--commit <sha> -c model="gpt-6.2-sol\|gpt-6.3-astra" < /dev/null [2>/dev/null]` and `codex exec --sandbox read-only --skip-git-repo-check -m gpt-6.2-sol\|gpt-6.3-astra "<prompt>" < /dev/null [2>/dev/null]`; the prompt may not contain `$`, backticks, quotes or backslashes; blocks other sandboxes, `--full-auto`, other models, a ref starting with `-`, any other redirect |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `reports` | architecture-reviewer, plan-verifier, security-reviewer, critic (Write) | allows only `.agent-reports/**/*.md` (gitignored) |
 | [`../hooks/implementer-guard.sh`](../hooks/implementer-guard.sh) | implementer | blocks `git commit/push/reset/checkout/switch/restore/rebase/merge/stash/clean`, `docker compose down`, Edit/Write in `server/src/db/migrations/` and `.omc/` |
 
@@ -154,12 +154,15 @@ preloads none: the review is Codex's.
 critic is the only agent that needs a tool outside the repo, so it works the
 same on any machine that has it and fails loudly on one that doesn't:
 
-- Needs codex-cli ≥ 0.144 (`npm i -g @openai/codex`) and `codex login`
-  (ChatGPT account). Slugs: `gpt-5.6-terra` (typical diff), `gpt-5.6-sol`
-  (plans, security, large or cross-package diffs). The bare `gpt-5.6` is not
-  valid on ChatGPT auth.
+- Needs codex-cli ≥ 0.179 (`npm i -g @openai/codex`) and `codex login`
+  (ChatGPT account). Slugs: `gpt-6.2-sol` (typical diff), `gpt-6.3-astra`
+  (plans, security, large or cross-package diffs); moved from the legacy
+  gpt-5.6 family on 2026-12-21. Bare aliases (`gpt-6`) are not valid on
+  ChatGPT auth.
 - Errors: "requires a newer version of Codex" → upgrade the CLI; "not
-  supported when using Codex with a ChatGPT account" → wrong slug; "You've
+  supported when using Codex with a ChatGPT account" → wrong slug or a CLI
+  too old for the family (0.144.4 rejected every 6.x slug this way;
+  0.179.0 runs them) — upgrade before calling a slug unavailable; "You've
   hit your usage limit" → wait for the reset time it names.
 - `codex review` rejects a custom prompt together with `--uncommitted`,
   `--base` or `--commit` (checked on 0.144.4), so focused passes (plan,
@@ -249,7 +252,7 @@ claude -p "Dispatch the 'planner' subagent with: '<probe>'. Print its reply verb
 
 A command the session allows but the agent's hook blocks proves the hook
 works. `claude -p` stops background subagents 10 minutes after its last turn;
-a critic probe in `plan` or `security` mode (Codex `sol`, often over 10
+a critic probe in `plan` or `security` mode (Codex `gpt-6.3-astra`, often over 10
 minutes) needs `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` in front of it.
 Prefer this narrow allowlist to `--permission-mode bypassPermissions`.
 A write-scope probe that succeeds leaves its file behind: delete it and

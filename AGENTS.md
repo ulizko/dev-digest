@@ -50,7 +50,7 @@ HTTP, a file path, git or a process, or raw SQL, or when security-reviewer
 reports a finding; a workspace-scoped read through Drizzle does not need it
 (it cost ~30% of the M9 panel and found nothing new). Act on confirmed
 findings or say why not.
-`critic` needs codex-cli ≥ 0.144 with `codex login`; without it, it reports
+`critic` needs codex-cli ≥ 0.179 with `codex login`; without it, it reports
 `Codex unavailable` and does no review.
 Subagents have no `AskUserQuestion`: a vague brief comes back as
 "Clarification needed"; answer via `SendMessage` to the same agent.
