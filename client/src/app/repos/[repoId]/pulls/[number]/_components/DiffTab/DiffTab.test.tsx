@@ -1,10 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiffResponse } from "@devdigest/shared";
-import messages from "../../../../../../../../messages/en/prReview.json";
-import shell from "../../../../../../../../messages/en/shell.json";
+import { IntlProvider } from "@/test/intl";
 import { DiffTab } from "./DiffTab";
 
 const file = (path: string): PrFile => ({ path, additions: 2, deletions: 1, patch: null });
@@ -65,9 +63,9 @@ function renderTab() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ prReview: messages, shell }}>
+      <IntlProvider>
         <DiffTab prId="p1" filesCount={3} files={FILES} />
-      </NextIntlClientProvider>
+      </IntlProvider>
     </QueryClientProvider>,
   );
   return qc;

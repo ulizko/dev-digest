@@ -21,7 +21,9 @@ src/vendor/shared contracts · messages/en/*.json i18n strings
   `fetch` in components.
 - UI primitives come from `@devdigest/ui`; add missing ones there, not ad hoc.
 - User-facing strings go through `next-intl` (`useTranslations`) with keys in
-  `messages/en/<namespace>.json`.
+  `messages/en/<namespace>.json`. Tests wrap the tree in `IntlProvider` from
+  `@/test/intl` (every namespace, as the app loads them), never a hand-picked
+  `messages={{ ns: json }}`.
 - API types come from `@devdigest/shared`, not hand-written interfaces.
 - Import only types from `@devdigest/shared` (`import type`). A runtime value
   (e.g. `Severity.options`) breaks the Next build while tsc and vitest still
