@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord, ReviewRecord } from "@devdigest/shared";
-import messages from "../../../../../../../messages/en/prReview.json";
+import { IntlProvider } from "@/test/intl";
 
 const usePrReviews = vi.fn();
 vi.mock("@/lib/hooks/reviews", () => ({ usePrReviews: (prId: string | null) => usePrReviews(prId) }));
@@ -38,11 +37,11 @@ const REVIEWS = [
 
 function renderPopover() {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+    <IntlProvider>
       <FindingsPopover prId="pr1" reviewIds={["rv1", "rv2"]} count={3}>
         <span>counts</span>
       </FindingsPopover>
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -119,11 +118,11 @@ describe("FindingsPopover", () => {
 
     usePrReviews.mockReturnValue({ data: [REVIEWS[0]], isError: false, isFetching: false, refetch });
     rerender(
-      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+      <IntlProvider>
         <FindingsPopover prId="pr1" reviewIds={["rv1", "rv2"]} count={3}>
           <span>counts</span>
         </FindingsPopover>
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     expect(refetch).toHaveBeenCalledOnce();
   });

@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { ConventionCandidate } from "@devdigest/shared";
-import messages from "../../../../../../../../../messages/en/conventions.json";
+import { IntlProvider } from "@/test/intl";
 
 const mutate = vi.fn();
 const notifySuccess = vi.fn();
@@ -20,9 +19,9 @@ const onClose = vi.fn();
 
 function renderModal() {
   render(
-    <NextIntlClientProvider locale="en" messages={{ conventions: messages }}>
+    <IntlProvider>
       <ConventionSkillModal repoId="r1" fullName="acme/api" accepted={ACCEPTED} onClose={onClose} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -63,9 +62,9 @@ describe("ConventionSkillModal", () => {
     ];
     const renderTwo = () =>
       render(
-        <NextIntlClientProvider locale="en" messages={{ conventions: messages }}>
+        <IntlProvider>
           <ConventionSkillModal repoId="r1" fullName="acme/api" accepted={TWO} onClose={onClose} />
-        </NextIntlClientProvider>,
+        </IntlProvider>,
       );
     const box = (name: string) => screen.getByRole("checkbox", { name });
 

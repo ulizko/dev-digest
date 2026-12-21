@@ -1,9 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NextIntlClientProvider } from "next-intl";
 import type { ConventionCandidate } from "@devdigest/shared";
-import messages from "../../../../../../../messages/en/conventions.json";
+import { IntlProvider } from "@/test/intl";
 
 vi.mock("../../../../../../components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -39,9 +38,9 @@ function renderView() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ conventions: messages }}>
+      <IntlProvider>
         <ConventionsView repoId="r1" repoName="acme/payments-api" />
-      </NextIntlClientProvider>
+      </IntlProvider>
     </QueryClientProvider>,
   );
 }

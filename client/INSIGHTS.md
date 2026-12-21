@@ -35,6 +35,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-20 — Shared `src/components/diff-viewer` takes its strings from `shell.diffViewer`, never a route namespace like `prReview`; an RTL test that renders it must pass the whole `messages/en/shell.json`, not a hand-picked subset, or new keys fail as `MISSING_MESSAGE` (`src/components/diff-viewer/CodeLine/CodeLine.tsx:52`, `src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/DiffTab.test.tsx:68`)
 
+- 2026-12-21 — Supersedes 2026-12-20 "an RTL test that renders diff-viewer must pass the whole shell.json": wrap every test tree in `IntlProvider` from `@/test/intl`, which loads every namespace through the app's own `loadMessages`, so no test picks namespaces or imports `messages/en/*.json` (`src/test/intl.tsx:5`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)

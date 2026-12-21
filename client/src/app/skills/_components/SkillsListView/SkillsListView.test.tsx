@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { SkillListItem } from "@devdigest/shared";
-import messages from "../../../../../messages/en/skills.json";
+import { IntlProvider } from "@/test/intl";
 
 const skillsQuery = { data: undefined as SkillListItem[] | undefined, isLoading: false, isError: false, refetch: vi.fn() };
 const mutate = vi.fn();
@@ -50,9 +49,9 @@ const skill = (id: string, name: string, body: string): SkillListItem => ({
 
 function renderView() {
   render(
-    <NextIntlClientProvider locale="en" messages={{ skills: messages }}>
+    <IntlProvider>
       <SkillsListView />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 

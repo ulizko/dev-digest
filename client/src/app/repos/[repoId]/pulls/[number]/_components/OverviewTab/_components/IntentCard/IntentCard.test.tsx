@@ -1,9 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NextIntlClientProvider } from "next-intl";
 import type { PrIntent, PrIntentResponse } from "@devdigest/shared";
-import messages from "../../../../../../../../../../messages/en/intent.json";
+import { IntlProvider } from "@/test/intl";
 import { IntentCard } from "./IntentCard";
 
 const INTENT: PrIntent = {
@@ -38,9 +37,9 @@ function renderCard() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ intent: messages }}>
+      <IntlProvider>
         <IntentCard prId="p1" />
-      </NextIntlClientProvider>
+      </IntlProvider>
     </QueryClientProvider>,
   );
 }

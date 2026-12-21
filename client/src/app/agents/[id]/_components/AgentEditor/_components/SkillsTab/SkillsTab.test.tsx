@@ -1,9 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { AgentSkillLink, SkillListItem } from "@devdigest/shared";
-import agentMessages from "../../../../../../../../messages/en/agents.json";
-import skillMessages from "../../../../../../../../messages/en/skills.json";
+import { IntlProvider } from "@/test/intl";
 
 const mutate = vi.fn();
 const refetchLinks = vi.fn();
@@ -48,9 +46,9 @@ const link = (skill_id: string, order: number, enabled = true): AgentSkillLink =
 
 function renderTab() {
   render(
-    <NextIntlClientProvider locale="en" messages={{ agents: agentMessages, skills: skillMessages }}>
+    <IntlProvider>
       <SkillsTab agentId="ag1" />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 

@@ -1,10 +1,9 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import { Gallery } from "../components/showcase";
 import { DiffViewer } from "../components/diff-viewer";
 import type { PrFile } from "../lib/types";
-import shellMessages from "../../messages/en/shell.json";
+import { IntlProvider } from "./intl";
 
 afterEach(cleanup);
 
@@ -34,11 +33,11 @@ describe("web smoke (both themes)", () => {
       },
     ];
     render(
-      <NextIntlClientProvider locale="en" messages={{ shell: shellMessages }}>
+      <IntlProvider>
         <div data-theme="dark">
           <DiffViewer files={files} />
         </div>
-      </NextIntlClientProvider>
+      </IntlProvider>
     );
     expect(screen.getByText("src/config.ts")).toBeInTheDocument();
     expect(screen.getByText("const c = 4;")).toBeInTheDocument();

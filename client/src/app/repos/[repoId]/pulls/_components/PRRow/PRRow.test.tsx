@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { PrMeta } from "@devdigest/shared";
-import messages from "../../../../../../../messages/en/prReview.json";
+import { IntlProvider } from "@/test/intl";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/hooks/reviews", () => ({
@@ -35,9 +34,9 @@ function pr(o: Partial<PrMeta>): PrMeta {
 
 function renderRow(p: PrMeta) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+    <IntlProvider>
       <PRRow pr={p} repoId="repo-1" />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
