@@ -6,6 +6,7 @@ that commits.
 
 ```
 request ─▶ researcher (optional: facts from repo / web)
+        ─▶ brainstorm (optional: rough request or open design choice) ─▶ user picks an option
         ─▶ planner ─▶ Development Plan ─▶ critic (plan) ─▶ user approves ─▶ saved to <pkg>/specs/M<n>-<slug>.md
         ─▶ implementer ─▶ code + tests + Implementation Report
         ─▶ test-writer (optional: plan items with no test, or code the user names) ─▶ Test Report
@@ -35,6 +36,7 @@ value is a second agent, one that did not write the code, covering the gaps.
 | Agent | Responsibility | Model | Tools | Writes files | Input | Output |
 |---|---|---|---|---|---|---|
 | [researcher](researcher.md) | Answer one concrete question from the repo or external sources | `sonnet` | Read, Grep, Glob, Bash (read-only hook), WebSearch, WebFetch | no | question + scope (package, library, version) | Repository / External research report |
+| [brainstorm](brainstorm.md) | Turn a rough request into 2–3 approaches with trade-offs and the questions only the user can answer; no steps, no code | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | raw request, ticket text, prototype | Options Brief (text) |
 | [planner](planner.md) | Turn a request into an executable Development Plan (what and where, not code) | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | request, ticket text, spec | Development Plan (text; caller saves it) |
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
@@ -44,14 +46,14 @@ value is a second agent, one that did not write the code, covering the gaps.
 | [critic](critic.md) | Independent second model: run Codex on a plan, a diff or a security pass, then verify each Codex finding against the code | `sonnet` (Codex does the review) | Read, Grep, Glob, Bash (codex hook), Write (reports hook) | report file only | mode `plan\|diff\|security` + spec path or diff scope | Critic Report |
 | [security-reviewer](security-reviewer.md) | Trace untrusted input to sinks in a diff with the DevDigest threat model | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref) | Security Review |
 
-All nine: no `Agent` tool (no nested subagents), no `AskUserQuestion`
+All ten: no `Agent` tool (no nested subagents), no `AskUserQuestion`
 (Claude Code removes it from subagents), no commits.
 
 ## Guard hooks
 
 | Hook | Used by | Allows / blocks |
 |---|---|---|
-| [`../hooks/readonly-bash.sh`](../hooks/readonly-bash.sh) | researcher, planner, architecture-reviewer, security-reviewer, doc-writer (Bash) | allows one `rg` / `grep` / `ls` / `git log\|show\|blame\|grep\|ls-files\|diff` per call, or `./scripts/verify.sh --rules`; blocks pipes, redirects, `;`, `&&`, `$(...)`, `--output`, `--ext-diff`, `rg --pre`, `git grep -O` |
+| [`../hooks/readonly-bash.sh`](../hooks/readonly-bash.sh) | researcher, brainstorm, planner, architecture-reviewer, security-reviewer, doc-writer (Bash) | allows one `rg` / `grep` / `ls` / `git log\|show\|blame\|grep\|ls-files\|diff` per call, or `./scripts/verify.sh --rules`; blocks pipes, redirects, `;`, `&&`, `$(...)`, `--output`, `--ext-diff`, `rg --pre`, `git grep -O` |
 | [`../hooks/verify-bash.sh`](../hooks/verify-bash.sh) | test-writer, plan-verifier | everything `readonly-bash.sh` allows, plus `cd server\|client && pnpm typecheck\|test\|exec vitest run …`, `cd reviewer-core\|mcp && npm test\|run typecheck`, `diff -r` of the shared contracts, `./scripts/verify.sh <pkg>... [--it]` (optional colima `DOCKER_HOST` prefix); blocks `-u`, `--update`, `--watch`, `--ui`, `--coverage`, `--outputFile`, chained commands |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `tests` | test-writer (Edit/Write) | allows only `server\|reviewer-core\|mcp/test/**/*.ts` and `client/src/**/*.test.ts(x)` |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `docs` | doc-writer (Edit/Write) | allows only `README.md`, `AGENTS.md`, `TESTING.md`, `docs/architecture\|experiments/*.md`, `<pkg>/docs/**/*.md`; blocks `INSIGHTS.md`, `CLAUDE.md`, `specs/`, `docs/agent-prompts\|skills\|superpowers/` |
@@ -71,6 +73,7 @@ implementer guard is a denylist and `verify-bash.sh` runs package scripts
 | Artifact | Produced by | Consumed by | Key sections |
 |---|---|---|---|
 | Research report | researcher | caller | Answer + confidence · Findings with evidence (`file:line` or quote + URL + date) · References / Sources · Not found |
+| Options Brief | brainstorm | user (picks an option), planner | Problem · Constraints found (`path:line`) · Options (what changes, data, user sees, +/−, size) · Recommendation · Questions for the user · Out of scope |
 | Development Plan | planner | user (approval), implementer | Acceptance criteria · Affected modules · Constraints with `path:line` · Skills for implementer · Steps (files, change, skills, test, Verify command) · Contracts/migrations · Test plan · Risks · For architecture/security review |
 | Implementation Report | implementer | caller, reviewers | Status `done\|partial\|blocked` · Steps · Files changed · Skills applied (quoted checklist item) · Verification (command + result) · Plan deviation · Not done · For architecture/security review |
 | Test Report | test-writer | caller, plan-verifier | Status · Tests added (covers, catches which regression) · Existing tests changed · Skills applied · Verification · Source defects / blockers · Not covered |

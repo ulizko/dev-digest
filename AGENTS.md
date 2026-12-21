@@ -31,11 +31,13 @@ automatically).
 ## Agents
 Map of the set: `.claude/agents/README.md`.
 Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
+`brainstorm` (read-only, options before a plan),
 `planner` (read-only plan), `implementer` (executes a plan), `test-writer`
 (test files only), `plan-verifier` (plan traceability, runs tests),
 `architecture-reviewer` (read-only boundaries), `doc-writer` (docs paths
 only), `critic` (Codex second opinion, verified), `security-reviewer`
-(read-only, threat model). None commits. Flow: planner → critic (plan) →
+(read-only, threat model). None commits. Flow: [brainstorm → user picks an
+option, for a rough request or an open design choice] → planner → critic (plan) →
 user approves → `<pkg>/specs/` → implementer → [test-writer] → critic (diff)
 + security-reviewer [+ critic (security)] → fixes → plan-verifier +
 architecture-reviewer → doc-writer → main session commits.
