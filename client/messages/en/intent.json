@@ -1,0 +1,58 @@
+{
+  "title": "Intent",
+  "error": "Could not load the PR intent",
+  "empty": "Intent has not been worked out for this PR yet.",
+  "compute": "Compute",
+  "recompute": "Recompute",
+  "stale": "Stale — new commits since",
+  "inScope": "In scope",
+  "outOfScope": "Out of scope",
+  "sources": "Sources",
+  "fallbackModel": "rule-based (no model)",
+  "footer": "{model} · ${cost, number, ::.0000} · {time}",
+  "footerNoCost": "{model} · {time}",
+  "confidence": {
+    "high": "High confidence",
+    "medium": "Medium confidence",
+    "low": "Low confidence"
+  },
+  "category": {
+    "feat": "Feature",
+    "fix": "Fix",
+    "refactor": "Refactor",
+    "perf": "Performance",
+    "docs": "Docs",
+    "test": "Test",
+    "build": "Build",
+    "ci": "CI",
+    "chore": "Chore",
+    "style": "Style",
+    "revert": "Revert",
+    "unknown": "Unknown"
+  },
+  "sourceKind": {
+    "spec": "Spec",
+    "issue": "Issue",
+    "description": "Description",
+    "title": "Title",
+    "commits": "Commits",
+    "branch": "Branch",
+    "paths": "Paths",
+    "external_link": "External link"
+  },
+  "sourceNote": {
+    "truncated": "truncated",
+    "not_found": "not found",
+    "github_unavailable": "GitHub unavailable",
+    "from_clone_default_branch": "read from the default branch",
+    "not_fetched_policy": "not fetched: external link"
+  },
+  "warning": {
+    "no_description": "The PR has no useful description, so the intent is inferred from indirect signals.",
+    "classifier_unavailable": "The classifier was unavailable; a rule-based fallback was used.",
+    "classifier_invalid": "The classifier returned an invalid answer; a rule-based fallback was used.",
+    "injection_suspected": "The PR content looks like it tries to instruct the model; confidence was capped.",
+    "external_links_skipped": "External links were not fetched.",
+    "doc_not_found": "A linked document could not be found."
+  }
+}

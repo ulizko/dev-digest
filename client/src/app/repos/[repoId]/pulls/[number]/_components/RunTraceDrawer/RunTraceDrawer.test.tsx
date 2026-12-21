@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { RunTrace } from "@devdigest/shared";
-import messages from "../../../../../../../../messages/en/runs.json"; // apps/web/messages/en/runs.json
+import { IntlProvider } from "@/test/intl";
 
 // Mock the trace hooks so the drawer renders without a query client / SSE.
 const TRACE: RunTrace = {
@@ -32,9 +31,9 @@ afterEach(cleanup);
 
 function renderWithIntl(ui: React.ReactElement) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ runs: messages }}>
+    <IntlProvider>
       <div data-theme="dark">{ui}</div>
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -68,6 +67,17 @@ describe("A5 Run Trace drawer (smoke)", () => {
     fireEvent.click(screen.getByText("Prompt assembly"));
     const skillsRow = screen.getByText("Skills (dynamic)").parentElement!;
     expect(skillsRow).toHaveTextContent("≈ 3 tokens");
+  });
+
+  it("shows the PR intent block when the trace has one", () => {
+    TRACE.prompt_assembly = { ...TRACE.prompt_assembly, intent: "## PR intent (confidence: high)" };
+    try {
+      renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+      fireEvent.click(screen.getByText("Prompt assembly"));
+      expect(screen.getByText("PR intent (dynamic)")).toBeInTheDocument();
+    } finally {
+      TRACE.prompt_assembly = { ...TRACE.prompt_assembly, intent: null };
+    }
   });
 
   it("switches to the live log tab", () => {

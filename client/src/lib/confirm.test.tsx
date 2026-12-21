@@ -1,7 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
-import common from "../../messages/en/common.json";
+import { IntlProvider } from "@/test/intl";
 
 const nav = vi.hoisted(() => ({ pathname: "/agents" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
@@ -19,11 +18,11 @@ function Trigger({ onResult }: { onResult: (ok: boolean) => void }) {
 
 function renderApp(onResult: (ok: boolean) => void) {
   const ui = () => (
-    <NextIntlClientProvider locale="en" messages={{ common }}>
+    <IntlProvider>
       <ConfirmProvider>
         <Trigger onResult={onResult} />
       </ConfirmProvider>
-    </NextIntlClientProvider>
+    </IntlProvider>
   );
   const view = render(ui());
   return { rerender: () => view.rerender(ui()) };

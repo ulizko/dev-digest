@@ -1,9 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, within, act } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { Skill, SkillVersion } from "@devdigest/shared";
-import messages from "../../../../../../messages/en/skills.json";
-import common from "../../../../../../messages/en/common.json";
+import { IntlProvider } from "@/test/intl";
 import { ConfirmProvider } from "@/lib/confirm";
 
 const nav = vi.hoisted(() => ({ tab: null as string | null, replace: vi.fn(), push: vi.fn() }));
@@ -51,11 +49,11 @@ import { SkillEditorView } from "./SkillEditorView";
 function renderPage(tab: string | null = null) {
   nav.tab = tab;
   render(
-    <NextIntlClientProvider locale="en" messages={{ skills: messages, common }}>
+    <IntlProvider>
       <ConfirmProvider>
         <SkillEditorView />
       </ConfirmProvider>
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 

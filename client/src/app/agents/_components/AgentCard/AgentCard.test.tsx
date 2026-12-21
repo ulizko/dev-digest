@@ -1,10 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Agent } from "@devdigest/shared";
-import messages from "../../../../../messages/en/agents.json";
-import common from "../../../../../messages/en/common.json";
+import { IntlProvider } from "@/test/intl";
 import { ConfirmProvider } from "../../../../lib/confirm";
 
 const deleteMutate = vi.fn();
@@ -33,9 +31,9 @@ function renderWithIntl(ui: React.ReactElement) {
   const qc = new QueryClient();
   return render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ agents: messages, common }}>
+      <IntlProvider>
         <ConfirmProvider>{ui}</ConfirmProvider>
-      </NextIntlClientProvider>
+      </IntlProvider>
     </QueryClientProvider>,
   );
 }

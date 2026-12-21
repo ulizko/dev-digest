@@ -1,11 +1,16 @@
 "use client";
 
 import React from "react";
-import { SectionLabel, Button } from "@devdigest/ui";
-import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
-import { usePrComments, useCreatePrComment } from "@/lib/hooks/reviews";
+import { useTranslations } from "next-intl";
+import { SectionLabel, Button, Skeleton, ErrorState } from "@devdigest/ui";
+import { DiffViewer, diffStyles, type DiffCommentApi, type DiffFindingApi } from "@/components/diff-viewer";
+import { usePrComments, useCreatePrComment, useSmartDiff, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
 import { notify } from "@/lib/toast";
-import type { PrFile } from "@devdigest/shared";
+import type { FindingRecord, PrFile } from "@devdigest/shared";
+import { ROLE_META } from "./constants";
+import { orderedGroups, latestReviewFindings, findingsByFile, filesWithFindings, hasReview } from "./helpers";
+import { FindingCard } from "../FindingCard";
+import { DiffGroup } from "./_components/DiffGroup";
 
 interface DiffTabProps {
   prId: string | null;
@@ -13,15 +18,40 @@ interface DiffTabProps {
   files: PrFile[];
   /** Inline commenting is offered only on open PRs (GitHub rejects otherwise). */
   canComment?: boolean;
+  repoFullName?: string | null;
+  headSha?: string | null;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
+export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
+  const t = useTranslations("prReview.smartDiff");
   const { data: comments } = usePrComments(prId);
+  const smartDiff = useSmartDiff(prId);
+  const [smartOrder, setSmartOrder] = React.useState(true);
   const create = useCreatePrComment(prId);
-  // Comments start hidden so the diff is clean by default — toggle to reveal.
-  const [showComments, setShowComments] = React.useState(false);
+  const { data: reviews } = usePrReviews(prId);
+  const findingAction = useFindingAction();
+  const [commentsChoice, setShowComments] = React.useState<boolean | null>(null);
 
   const commentCount = comments?.length ?? 0;
+  const reviewed = hasReview(reviews ?? []);
+  const byFile = React.useMemo(() => findingsByFile(latestReviewFindings(reviews ?? [])), [reviews]);
+  const findingsCount = React.useMemo(() => [...byFile.values()].reduce((n, list) => n + list.length, 0), [byFile]);
+  const showComments = commentsChoice ?? findingsCount > 0;
+
+  const findingApi: DiffFindingApi = {
+    byFile,
+    show: showComments,
+    renderFinding: (f: FindingRecord) => (
+      <FindingCard
+        f={f}
+        defaultExpanded
+        onAction={(action) => findingAction.mutate({ findingId: f.id, action, prId: prId ?? undefined })}
+        pending={findingAction.isPending}
+        repoFullName={repoFullName}
+        headSha={headSha}
+      />
+    ),
+  };
 
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
@@ -40,26 +70,73 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
     },
   };
 
+  const additions = files.reduce((sum, f) => sum + f.additions, 0);
+  const deletions = files.reduce((sum, f) => sum + f.deletions, 0);
+
+  const renderSmartOrder = () => {
+    if (smartDiff.isError) return <ErrorState title={t("loadError")} onRetry={() => smartDiff.refetch()} />;
+    if (!smartDiff.data) return <Skeleton height={120} />;
+    return (
+      <div>
+        {orderedGroups(smartDiff.data, files).map((g) => {
+          const meta = ROLE_META[g.role];
+          const withFindings = (reviewed && filesWithFindings(g.files, byFile)) || null;
+          return (
+            <DiffGroup
+              key={g.role}
+              color={meta.color}
+              label={t(meta.labelKey)}
+              description={t(meta.descKey)}
+              filesCountLabel={t("filesCount", { count: g.files.length })}
+              filesWithFindings={withFindings}
+              findingsLabel={t("filesWithFindings", { count: withFindings ?? 0 })}
+              defaultOpen={meta.defaultOpen}
+            >
+              <DiffViewer files={g.files} commenting={commenting} findings={findingApi} />
+            </DiffGroup>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <section>
       <SectionLabel
         icon="Code"
         right={
-          commentCount > 0 ? (
+          commentCount + findingsCount > 0 ? (
             <Button
               kind="ghost"
               size="sm"
               icon={showComments ? "EyeOff" : "Eye"}
-              onClick={() => setShowComments((v) => !v)}
+              onClick={() => setShowComments(!showComments)}
             >
-              {showComments ? "Hide comments" : "Show comments"} ({commentCount})
+              {showComments ? t("hideComments") : t("showComments")} ({commentCount + findingsCount})
             </Button>
           ) : undefined
         }
       >
-        Files changed · {filesCount} files
+        {smartOrder ? t("header") : t("filesChanged")}
       </SectionLabel>
-      <DiffViewer files={files} commenting={commenting} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+        <span className="mono tnum" style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+          {t("filesCount", { count: filesCount })} ·{" "}
+          <span style={diffStyles.addText}>+{additions}</span> <span style={diffStyles.delText}>−{deletions}</span>
+        </span>
+        <div style={{ display: "inline-flex", gap: 2, padding: 2, border: "1px solid var(--border)", borderRadius: 8 }}>
+          <Button size="sm" kind="tertiary" active={smartOrder} aria-pressed={smartOrder} onClick={() => setSmartOrder(true)}>
+            {t("smartOrder")}
+          </Button>
+          <Button size="sm" kind="tertiary" active={!smartOrder} aria-pressed={!smartOrder} onClick={() => setSmartOrder(false)}>
+            {t("originalOrder")}
+          </Button>
+        </div>
+      </div>
+      {reviews && !reviewed && (
+        <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 12 }}>{t("notReviewed")}</div>
+      )}
+      {smartOrder ? renderSmartOrder() : <DiffViewer files={files} commenting={commenting} findings={findingApi} />}
     </section>
   );
 }

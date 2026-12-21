@@ -13,6 +13,7 @@ import type {
   ReviewRunResponse,
   RunEvent,
   RunSummary,
+  SmartDiffResponse,
 } from "@devdigest/shared";
 
 // ---- Active (in-flight) runs — server-side source of truth ----
@@ -31,6 +32,24 @@ export function usePrActiveRuns(prId: string | null | undefined) {
     queryFn: () => api.get<ActiveRun[]>(`/pulls/${prId}/runs/active`),
     enabled: !!prId,
     refetchInterval: (query) => ((query.state.data?.length ?? 0) > 0 ? 4000 : false),
+  });
+}
+
+/** Reviews written by a run finish outside the Findings tab too: refetch them when the run stops. */
+export function useRefreshReviewsOnRun(prId: string | null, running: boolean) {
+  const qc = useQueryClient();
+  const wasRunning = React.useRef(running);
+  React.useEffect(() => {
+    if (wasRunning.current && !running && prId) qc.invalidateQueries({ queryKey: ["reviews", prId] });
+    wasRunning.current = running;
+  }, [running, prId, qc]);
+}
+
+export function useSmartDiff(prId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["smart-diff", prId],
+    queryFn: () => api.get<SmartDiffResponse>(`/pulls/${prId}/smart-diff`),
+    enabled: !!prId,
   });
 }
 

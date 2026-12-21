@@ -26,3 +26,6 @@ test-results/
 
 # oh-my-claudecode local state
 .omc/
+
+# subagent reports (full review tables; the caller gets a summary)
+.agent-reports/

@@ -52,9 +52,9 @@ export const FEATURE_MODELS: FeatureModelDef[] = [
   {
     id: 'review_intent',
     label: 'PR Review · Intent',
-    description: 'Derives a PR’s intent and scope before review.',
-    defaultProvider: 'openai',
-    defaultModel: 'gpt-4.1',
+    description: 'Classifies why a PR exists (cheap model) before review.',
+    defaultProvider: 'openrouter',
+    defaultModel: 'deepseek/deepseek-v4-flash',
   },
   {
     id: 'risk_brief',
@@ -161,6 +161,7 @@ export const PrMeta = z.object({
   id: z.string().nullish(),
   number: z.number().int(),
   title: z.string(),
+  body: z.string().nullish(),
   author: z.string(),
   branch: z.string(),
   base: z.string(),
@@ -207,7 +208,6 @@ export const IssueMeta = z.object({
 export type IssueMeta = z.infer<typeof IssueMeta>;
 
 export const PrDetail = PrMeta.extend({
-  body: z.string().nullish(),
   files: z.array(PrFile),
   commits: z.array(PrCommit),
   linked_issue: IssueMeta.nullish(),

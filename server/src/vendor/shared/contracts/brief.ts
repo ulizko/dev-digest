@@ -13,6 +13,82 @@ export const Intent = z.object({
 });
 export type Intent = z.infer<typeof Intent>;
 
+export const IntentCategory = z.enum([
+  'feat',
+  'fix',
+  'refactor',
+  'perf',
+  'docs',
+  'test',
+  'build',
+  'ci',
+  'chore',
+  'style',
+  'revert',
+  'unknown',
+]);
+export type IntentCategory = z.infer<typeof IntentCategory>;
+
+export const IntentConfidence = z.enum(['high', 'medium', 'low']);
+export type IntentConfidence = z.infer<typeof IntentConfidence>;
+
+export const IntentSourceKind = z.enum([
+  'spec',
+  'issue',
+  'description',
+  'title',
+  'commits',
+  'branch',
+  'paths',
+  'external_link',
+]);
+export type IntentSourceKind = z.infer<typeof IntentSourceKind>;
+
+export const IntentSourceNote = z.enum([
+  'truncated',
+  'not_found',
+  'github_unavailable',
+  'from_clone_default_branch',
+  'not_fetched_policy',
+]);
+export type IntentSourceNote = z.infer<typeof IntentSourceNote>;
+
+export const IntentSource = z.object({
+  kind: IntentSourceKind,
+  ref: z.string().max(300),
+  used: z.boolean(),
+  note: IntentSourceNote.nullable(),
+});
+export type IntentSource = z.infer<typeof IntentSource>;
+
+export const IntentWarning = z.enum([
+  'no_description',
+  'classifier_unavailable',
+  'classifier_invalid',
+  'injection_suspected',
+  'external_links_skipped',
+  'doc_not_found',
+]);
+export type IntentWarning = z.infer<typeof IntentWarning>;
+
+export const PrIntent = Intent.extend({
+  category: IntentCategory,
+  confidence: IntentConfidence,
+  sources: z.array(IntentSource),
+  warnings: z.array(IntentWarning),
+  model: z.string().nullable(),
+  cost_usd: z.number().nullable(),
+  head_sha: z.string(),
+  computed_at: z.string(),
+});
+export type PrIntent = z.infer<typeof PrIntent>;
+
+export const PrIntentResponse = z.object({
+  intent: PrIntent.nullable(),
+  stale: z.boolean(),
+});
+export type PrIntentResponse = z.infer<typeof PrIntentResponse>;
+
 // ---- Blast radius ----
 export const ChangedSymbol = z.object({
   name: z.string(),
@@ -105,7 +181,7 @@ export const PriorPrs = z.object({ history: z.array(PriorPr) });
 export type PriorPrs = z.infer<typeof PriorPrs>;
 
 // ---- Smart Diff ----
-export const SmartDiffRole = z.enum(['core', 'wiring', 'boilerplate']);
+export const SmartDiffRole = z.enum(['core', 'tests', 'wiring', 'docs', 'boilerplate']);
 export type SmartDiffRole = z.infer<typeof SmartDiffRole>;
 
 export const SmartDiffFile = z.object({

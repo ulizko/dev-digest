@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { SkillListItem } from "@devdigest/shared";
-import messages from "../../../../../../../messages/en/skills.json";
+import { IntlProvider } from "@/test/intl";
 import { SkillCard } from "./SkillCard";
 
 afterEach(cleanup);
@@ -22,9 +21,9 @@ const SKILL: SkillListItem = {
 
 function renderCard(skill: SkillListItem, onOpen = vi.fn(), onToggle = vi.fn()) {
   render(
-    <NextIntlClientProvider locale="en" messages={{ skills: messages }}>
+    <IntlProvider>
       <SkillCard skill={skill} onOpen={onOpen} onToggle={onToggle} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
   return { onOpen, onToggle };
 }

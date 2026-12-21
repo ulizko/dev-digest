@@ -36,6 +36,16 @@ export function PrDetailHeader({
     onRunsStarted();
   }, [onRunsStarted]);
 
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = rootRef.current;
+    const scroller = el?.parentElement;
+    if (!el || !scroller) return;
+    const ro = new ResizeObserver(() => scroller.style.setProperty("--pr-header-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const statusColor =
     pr.status === "merged"
       ? "var(--ok)"
@@ -44,7 +54,7 @@ export function PrDetailHeader({
         : "var(--warn)";
 
   return (
-    <div style={s.root}>
+    <div ref={rootRef} style={s.root}>
       <div style={s.titleRow}>
         <div style={s.titleCol}>
           <h1 style={s.h1}>

@@ -50,6 +50,19 @@ describe('config', () => {
     expect(custom.apiHost).toBe('0.0.0.0');
     expect(custom.allowedHosts).toEqual(expect.arrayContaining(['devbox.local', '10.0.0.5']));
   });
+
+  it('allows PROMPT_LOG_VERBOSE only in local dev and rejects bad values', () => {
+    const base = { ...process.env, NODE_ENV: 'development', API_HOST: '127.0.0.1' } as NodeJS.ProcessEnv;
+    delete base.PROMPT_LOG_VERBOSE;
+    expect(loadConfig(base).promptLogVerbose).toBe(false);
+    expect(loadConfig({ ...base, PROMPT_LOG_VERBOSE: '' }).promptLogVerbose).toBe(false);
+    expect(loadConfig({ ...base, PROMPT_LOG_VERBOSE: 'true' }).promptLogVerbose).toBe(true);
+    expect(loadConfig({ ...base, PROMPT_LOG_VERBOSE: 'true', API_HOST: '::1' }).promptLogVerbose).toBe(true);
+    expect(() => loadConfig({ ...base, PROMPT_LOG_VERBOSE: 'true', NODE_ENV: 'production' })).toThrow(/local-only/);
+    expect(() => loadConfig({ ...base, PROMPT_LOG_VERBOSE: 'true', API_HOST: '0.0.0.0' })).toThrow(/local-only/);
+    expect(() => loadConfig({ ...base, PROMPT_LOG_VERBOSE: 'yes' })).toThrow();
+    expect(loadConfig({ ...base, PROMPT_LOG_VERBOSE: 'false', NODE_ENV: 'production' }).promptLogVerbose).toBe(false);
+  });
 });
 
 describe('onRequest guard (app.inject)', () => {

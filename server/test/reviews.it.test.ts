@@ -4,8 +4,15 @@ import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
+import {
+  MockLLMProvider,
+  MockEmbedder,
+  MockGitClient,
+  MockGitHubClient,
+  MockSecretsProvider,
+} from '../src/adapters/mocks.js';
 import { ReviewRepository } from '../src/modules/reviews/repository.js';
+import { ReviewService } from '../src/modules/reviews/service.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
@@ -111,15 +118,22 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     await pg?.stop();
   });
 
-  function appWith(structured: unknown, provider: 'openai' | 'anthropic' = 'openai') {
+  function appWith(
+    structured: unknown,
+    provider: 'openai' | 'anthropic' = 'openai',
+    intentLlm?: MockLLMProvider,
+  ) {
     return buildApp({
       config: config(),
       db: pg.handle.db,
       overrides: {
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
+        secrets: new MockSecretsProvider({}),
+        github: new MockGitHubClient(),
         llm: {
           [provider]: new MockLLMProvider(provider, { structured }),
+          ...(intentLlm ? { openrouter: intentLlm } : {}),
         },
       },
     });
@@ -219,6 +233,70 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     await app.close();
   });
 
+  it('logs one prompt-assembly event per prompt with run id and model, never the prompt text (M8)', async () => {
+    const CANARY = 'CANARY_M8_c41e';
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF.replace('sk_live_xxx', `${CANARY}_DIFF`) }),
+        secrets: new MockSecretsProvider({}),
+        github: new MockGitHubClient(),
+        llm: { openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }) },
+      },
+    });
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Logged', provider: 'openai', model: 'gpt-4.1', system_prompt: `sec ${CANARY}_SYSTEM` },
+      })
+    ).json();
+    const skillId = (
+      await app.inject({
+        method: 'POST',
+        url: '/skills',
+        payload: { name: 'm8-canary', description: 'Use when X.', type: 'rubric', body: `${CANARY}_SKILL` },
+      })
+    ).json().id;
+    await app.inject({
+      method: 'POST',
+      url: `/agents/${agent.id}/skills`,
+      payload: { skills: [{ skill_id: skillId, enabled: true }] },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    await pg.handle.db
+      .update(t.pullRequests)
+      .set({ title: `Add ${CANARY}_TITLE`, body: `${CANARY}_BODY` })
+      .where(eq(t.pullRequests.id, pr.id));
+    const [agentRow] = await pg.handle.db.select().from(t.agents).where(eq(t.agents.id, agent.id));
+
+    const lines: { msg?: string; obj: Record<string, unknown>; data?: unknown }[] = [];
+    const push = (obj: unknown, msg?: string) => {
+      const o = obj as Record<string, unknown>;
+      lines.push({ msg, obj: o, data: o.data });
+    };
+    const log = { info: push, warn: push, error: push, debug: push };
+    const { runs } = await new ReviewService(app.container).runReview(workspaceId, pr.id, [agentRow!], log);
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const runId = runs[0]!.run_id;
+
+    const prompts = lines.filter((l) => (l.data as { type?: string } | undefined)?.type === 'prompt_assembly');
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]!.data).toMatchObject({ run_id: runId, model: 'gpt-4.1', call: 1, calls: 1 });
+    expect(prompts[0]!.obj).toMatchObject({ runIds: [runId], prId: pr.id, agent: 'Logged' });
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    expect(trace.log.filter((l: { msg: string }) => l.msg.startsWith('prompt 1/1: '))).toHaveLength(1);
+
+    const assembled = JSON.stringify(trace.prompt_assembly);
+    for (const part of ['SYSTEM', 'SKILL', 'TITLE', 'BODY', 'DIFF']) expect(assembled).toContain(`${CANARY}_${part}`);
+    for (const out of [lines, trace.log, app.container.runBus.buffer(runId)]) {
+      expect(JSON.stringify(out)).not.toContain(CANARY);
+    }
+    await app.close();
+  });
+
   async function traceSkillsFor(app: Awaited<ReturnType<typeof appWith>>, agentId: string) {
     const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
     const res = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId } });
@@ -315,6 +393,62 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     } finally {
       slowSave.mockRestore();
     }
+  });
+
+  it('derives the PR intent once, puts it in the prompt and trace, and reuses it on the next run', async () => {
+    const intentLlm = new MockLLMProvider('openai', {
+      structuredBySchema: {
+        PrIntentClassification: {
+          category: 'feat',
+          summary: 'Adds rate limiting.',
+          in_scope: ['limiter'],
+          out_of_scope: [],
+          injection_suspected: false,
+        },
+      },
+    });
+    const app = await appWith(REVIEW_FIXTURE, 'openai', intentLlm);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Intent', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+
+    const first = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${first.json().runs[0].run_id}/trace` })).json();
+    expect(trace.prompt_assembly.intent).toContain('"category": "feat"');
+    expect(trace.prompt_assembly.user).toContain('## PR intent');
+    expect(trace.log.some((l: { msg: string }) => l.msg.startsWith('intent: category=feat'))).toBe(true);
+
+    const second = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 2 });
+    const trace2 = (await app.inject({ method: 'GET', url: `/runs/${second.json().runs[0].run_id}/trace` })).json();
+    expect(trace2.log.some((l: { msg: string }) => l.msg.startsWith('intent: cached'))).toBe(true);
+    expect(intentLlm.calls.filter((c) => c.method === 'completeStructured')).toHaveLength(1);
+    await app.close();
+  });
+
+  it('falls back to a rule-based low-confidence intent when no intent model is reachable', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'NoIntentModel', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+
+    const res = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${res.json().runs[0].run_id}/trace` })).json();
+    expect(trace.log.some((l: { msg: string }) => l.msg.startsWith('intent:') && l.msg.includes('fallback'))).toBe(true);
+    expect(trace.prompt_assembly.intent).toContain('confidence: low');
+    await app.close();
   });
 
   it('dual-provider structured output: anthropic provider returns the same Review shape', async () => {

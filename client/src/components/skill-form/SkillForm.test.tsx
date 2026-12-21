@@ -1,17 +1,16 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { SkillDraft } from "@/lib/hooks/skills";
-import messages from "../../../messages/en/skills.json";
+import { IntlProvider } from "@/test/intl";
 import { SkillForm } from "./SkillForm";
 
 const value: SkillDraft = { name: "edge-cases", description: "Use when…", type: "rubric", body: "# Edge" };
 
 function renderForm(isEdit: boolean, onChange = vi.fn()) {
   render(
-    <NextIntlClientProvider locale="en" messages={{ skills: messages }}>
+    <IntlProvider>
       <SkillForm value={value} onChange={onChange} isEdit={isEdit} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
   return onChange;
 }

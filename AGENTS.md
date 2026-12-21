@@ -18,12 +18,44 @@ Every `CLAUDE.md` is a one-line `@AGENTS.md` import for Claude Code: edit
 ## Commands
 - Full stack: `./scripts/dev.sh` (`--no-seed` · `--no-client` · `--db-only`)
 - Per package: see that package's AGENTS.md
+- All checks for changed packages: `./scripts/verify.sh <server|client|reviewer-core|mcp>... [--it]`
+  (typecheck, tests, shared-contract diff, architecture grep rules; a passing
+  tree is cached, so a second run on the same code is free)
 
 ## Skills
 Task playbooks live in `.claude/skills/<name>/SKILL.md`; the frontmatter
 `description` says when one applies. If it does, read that `SKILL.md` and
 follow it before starting (agents with native skill support load them
 automatically).
+
+## Agents
+Map of the set: `.claude/agents/README.md`.
+Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
+`brainstorm` (read-only, options before a plan),
+`planner` (read-only plan), `implementer` (executes a plan), `test-writer`
+(test files only), `plan-verifier` (plan traceability, runs tests),
+`architecture-reviewer` (read-only boundaries), `doc-writer` (docs paths
+only), `critic` (Codex second opinion, verified), `security-reviewer`
+(read-only, threat model). None commits. Flow: [brainstorm → user picks an
+option, for a rough request or an open design choice] → planner → critic (plan) →
+user approves → `<pkg>/specs/` → implementer → [test-writer] → critic (diff)
++ security-reviewer [+ critic (security)] → fixes → plan-verifier +
+architecture-reviewer → doc-writer → main session commits.
+Independent review is a repo rule, not a personal one: before a multi-file or
+core-logic change is reported done, run `critic` (diff) and, when it touches
+input, data access, secrets, prompts or external calls, `security-reviewer`.
+Add `critic` (security) only when the diff routes untrusted input (PR or repo
+content, imported skills, LLM output) into an LLM prompt, a secret, outbound
+HTTP, a file path, git or a process, or raw SQL, or when security-reviewer
+reports a finding; a workspace-scoped read through Drizzle does not need it
+(it cost ~30% of the M9 panel and found nothing new). Act on confirmed
+findings or say why not.
+`critic` needs codex-cli ≥ 0.179 with `codex login`; without it, it reports
+`Codex unavailable` and does no review.
+Subagents have no `AskUserQuestion`: a vague brief comes back as
+"Clarification needed"; answer via `SendMessage` to the same agent.
+Bash and write limits are PreToolUse hooks in `.claude/hooks/`, because
+`Bash(pattern)` entries in a subagent's `tools` are not enforced.
 
 ## Per-package docs layout
 - `README.md` — entry point and source of truth (stack, API/route map, env).
@@ -45,6 +77,7 @@ automatically).
 
 ## Read when
 - Changing the review flow across packages → read `docs/architecture/review-workflow.md`
+- Touching Smart Diff / Files changed grouping or findings in the diff → read `docs/architecture/smart-diff.md`
 - Editing built-in agent prompts → read `docs/agent-prompts/README.md`
 - Adding tests or touching CI workflows → read `TESTING.md`
 - Starting a milestone feature → check that package's specs first

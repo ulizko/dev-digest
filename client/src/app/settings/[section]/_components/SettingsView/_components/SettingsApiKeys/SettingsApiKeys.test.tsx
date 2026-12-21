@@ -1,7 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
-import messages from "../../../../../../../../messages/en/settings.json";
+import { IntlProvider } from "@/test/intl";
 import { SettingsApiKeys } from "./SettingsApiKeys";
 
 /** S11 (security hardening) — a verified key leaves the input; a failed one stays for fixing. */
@@ -14,9 +13,9 @@ vi.mock("@/lib/hooks", () => ({
 
 function renderView() {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ settings: messages }}>
+    <IntlProvider>
       <SettingsApiKeys />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -26,9 +25,9 @@ afterEach(() => {
 });
 
 async function typeAndTest(value: string) {
-  const input = screen.getAllByPlaceholderText(messages.apiKeys.placeholder)[0] as HTMLInputElement;
+  const input = screen.getAllByPlaceholderText("•••• stored via SecretsProvider (.env)")[0] as HTMLInputElement;
   fireEvent.change(input, { target: { value } });
-  fireEvent.click(screen.getAllByRole("button", { name: messages.apiKeys.testConnection })[0]!);
+  fireEvent.click(screen.getAllByRole("button", { name: "Test connection" })[0]!);
   return input;
 }
 

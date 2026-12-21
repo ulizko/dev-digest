@@ -18,6 +18,7 @@ import {
   PrMeta,
   RunStats,
   RunSummary,
+  PrIntentResponse,
 } from '@devdigest/shared';
 
 /**
@@ -119,6 +120,16 @@ describe('AI contracts parse fixtures', () => {
       split_suggestion: { too_big: false, total_lines: 285, proposed_splits: [] },
     });
     expect(d.groups[0]!.role).toBe('core');
+  });
+
+  it('SmartDiff accepts the tests and docs roles, rejects unknown ones', () => {
+    const group = (role: string) => ({
+      groups: [{ role, files: [] }],
+      split_suggestion: { too_big: false, total_lines: 0, proposed_splits: [] },
+    });
+    expect(() => SmartDiff.parse(group('tests'))).not.toThrow();
+    expect(() => SmartDiff.parse(group('docs'))).not.toThrow();
+    expect(() => SmartDiff.parse(group('other'))).toThrow();
   });
 
   it('Conformance / Onboarding / EvalRun / MemoryItem', () => {
@@ -273,5 +284,30 @@ describe('platform DTOs', () => {
     const unreviewed = PrMeta.parse({ ...pr, severity_counts: null, review_ids: null });
     expect(unreviewed.severity_counts).toBeNull();
     expect(() => PrMeta.parse({ ...pr, severity_counts: { critical: 1 } })).toThrow();
+  });
+});
+
+describe('PrIntentResponse', () => {
+  const intent = {
+    intent: 'Adds rate limiting to public endpoints.',
+    in_scope: ['rate limiter'],
+    out_of_scope: [],
+    category: 'feat',
+    confidence: 'high',
+    sources: [{ kind: 'spec', ref: 'specs/a.md', used: true, note: null }],
+    warnings: [],
+    model: 'deepseek/deepseek-v4-flash',
+    cost_usd: 0.0002,
+    head_sha: 'abc',
+    computed_at: '2026-12-20T10:00:00.000Z',
+  };
+
+  it('accepts a full intent and the empty response', () => {
+    expect(PrIntentResponse.parse({ intent, stale: false }).intent?.category).toBe('feat');
+    expect(PrIntentResponse.parse({ intent: null, stale: false }).intent).toBeNull();
+  });
+
+  it('rejects an unknown category', () => {
+    expect(() => PrIntentResponse.parse({ intent: { ...intent, category: 'bogus' }, stale: false })).toThrow();
   });
 });

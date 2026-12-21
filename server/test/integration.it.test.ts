@@ -144,6 +144,24 @@ d('Testcontainers: DB-backed routes via app.inject', () => {
     await app.close();
   });
 
+  it('PR list sync stores the PR body and refreshes it on the next sync', async () => {
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
+    const sync = async (body: string) => {
+      const app = await buildApp({
+        config,
+        db: pg.handle.db,
+        overrides: { git: new MockGitClient(), github: new MockGitHubClient({ pulls: [{ ...pr(903), body }] }) },
+      });
+      const repoId = (await app.inject({ method: 'GET', url: '/repos' })).json()[0]!.id;
+      expect((await app.inject({ method: 'GET', url: `/repos/${repoId}/pulls` })).statusCode).toBe(200);
+      await app.close();
+      const [row] = await pg.handle.db.select().from(t.pullRequests).where(eq(t.pullRequests.number, 903));
+      return row!.body;
+    };
+    expect(await sync('Closes #12')).toBe('Closes #12');
+    expect(await sync('Closes #13')).toBe('Closes #13');
+  });
+
   it('PR list: cost_usd = sum of run costs, null when none known', async () => {
     const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
     const app = await buildApp({

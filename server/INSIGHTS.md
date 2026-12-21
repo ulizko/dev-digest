@@ -4,11 +4,17 @@ Append-only — written via the engineering-insights skill.
 
 ## What Works
 
+- 2026-12-20 — To assert what a review run sends to pino in an `*.it.test.ts`, call `new ReviewService(app.container).runReview(workspaceId, prId, [agentRow], captureLog)` instead of `POST /pulls/:id/review`: the route logs through `req.log`, which a test cannot intercept (`test/reviews.it.test.ts:281`)
+
 ## What Doesn't Work
 
 - 2026-11-20 — Don't run `npx prettier --write` on server files: there is no prettier config, so it rewrites every quote to double and reindents the file; edit by hand in the existing single-quote style (`src/db/schema/runs.ts`)
 
 - 2026-12-07 — `POST /pulls/:id/review` on a PR that only came in through `GET /repos/:id/pulls` reviews an EMPTY diff (score 100, "the diff is empty"): `pr_files` are written only when the PR detail is first loaded. Call `GET /pulls/:id` (or open the PR page) before the first review of a fresh PR, and delete the bogus run (`src/modules/pulls/routes.ts:216`)
+
+- 2026-12-20 — Don't pick test PRs by `body` from `GET /repos/:id/pulls`: the list carries no body, so every PR looks "empty" there (an M7 live check took templated and filled PRs for empty ones). Read `body` from `GET /pulls/:id` (`src/modules/pulls/routes.ts:26`)
+
+- 2026-12-20 — Supersedes 2026-12-20 "the list carries no body": GitHub's `pulls.list` does return `body`; our `listPullRequests` dropped it, so a PR reviewed without opening its detail page gave the intent classifier an empty description. Both list syncs now store it — keep `pulls/routes.ts` and `polling/routes.ts` in step when the PR row gains a field (`src/modules/pulls/routes.ts:54`, `src/modules/polling/routes.ts:38`)
 
 ## Codebase Patterns
 
@@ -31,6 +37,10 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-17 — The repo-intel index can lag the repo by many commits: on 2026-12-17 `ulizko/dev-digest` was indexed at `92268dc` while `main` was `a439e18`, so whole modules (skills, conventions) were missing from blast callers. Blast lines come from the index, not the PR head — link them with the index `lastIndexedSha`, and `POST /repos/:id/resync` before a live check or demo (`src/modules/blast/service.ts:23`)
 
 
+- 2026-12-20 — `RunLogger.event` sends `data` to SSE and pino only; the persisted trace log keeps `{t, kind, msg}`. Put what the Log tab must keep in `msg`, keep prompt or PR text out of `msg` and `data` alike, and test a no-leak rule in all three sinks (`src/platform/run-logger.ts:52`, `src/platform/run-logger.ts:94`)
+
+- 2026-12-20 — Smart Diff picks "the latest review per agent" twice — in SQL on the server and in JS on the client from `GET /pulls/:id/reviews` — and both rely on the order `createdAt desc, id desc`. `reviewsForPull` gained the `id` tie-break for this; keep every query that feeds a latest-per-agent pick on the same order, or the counters and the server's `finding_lines` disagree on equal timestamps (`src/modules/reviews/repository/review.repo.ts:66`, `src/modules/smart-diff/repository.ts:40`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
@@ -49,6 +59,10 @@ Append-only — written via the engineering-insights skill.
 
 
 - 2026-12-17 — On a fork, GitHub's `GET /commits/{sha}/pulls` also returns the parent repo's PRs, whose numbers clash with the fork's; key PRs by `base.repo.full_name` + number and link through that repo, never by number alone (`src/adapters/github/octokit.ts:396`)
+
+- 2026-12-20 — `deepseek/deepseek-v4-flash` is a reasoning model and `max_tokens` covers its hidden `reasoning_tokens`: at 600 the intent classifier hit `finish_reason: length` with `content: null` on ~1 in 3 PRs, which surfaces only as "failed schema validation". Reasoning reached 1304 tokens on a tiny PR; budget ≥4000 for structured calls on this model, and check `completion_tokens_details.reasoning_tokens` when a cheap model "returns invalid JSON" (`src/modules/intent/constants.ts:3`)
+
+- 2026-12-20 — Octokit `repos.getContent` with `mediaType: { format: 'raw' }` downloads the whole file (up to 100 MB) before any cap applies; the default JSON format inlines base64 `content` only for files ≤ 1 MB and returns it empty above that, so use JSON when reading untrusted paths and cap afterwards (`src/adapters/github/octokit.ts:381`)
 
 ## Recurring Errors & Fixes
 
@@ -80,6 +94,12 @@ Append-only — written via the engineering-insights skill.
 - M6 Blast radius (`specs/M6-blast-radius.md`): `GET /pulls/:id/blast` over one `getBlastRadius` call; facade fixes — per-symbol cap instead of a global one, partial index → `index_partial`, flag off → `flag_off` without parsing the clone, callers carry `declFile` (`src/modules/blast/helpers.ts:28`, `src/modules/repo-intel/service.ts:221`).
 
 
+### 2026-12-20
+- M8 prompt-assembly logging (`specs/M8-prompt-assembly-logging.md`): executor passes `correlationId: runId` and `promptLog`; `PROMPT_LOG_VERBOSE` fails fast at config load with `NODE_ENV=production` or a non-loopback `API_HOST` (`src/platform/config.ts:90`).
+
+### 2026-12-20
+- M9 Smart Diff (`specs/M9-smart-diff.md`): `GET /pulls/:id/smart-diff` over a pure regex `classifyFile` (first match wins, HTTP-free for L08), response enforced by the `SmartDiff` contract, no LLM or GitHub call (`src/modules/smart-diff/helpers.ts:5`)
+
 ## Open Questions
 
 - 2026-12-03 — `/runs/:id/events`, cancel and `/runs/:id/trace` never check the run's workspace; since M3.3 a trace carries full skill bodies. Fine for a single-user local tool — needs its own ticket before multi-tenant use (`src/modules/reviews/routes.ts:48`)
@@ -89,3 +109,4 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-13 — The `reviews.it.test.ts` "puts only skills enabled for the agent…" flake recurred on 2026-12-12 and 2026-12-13: one failure per full 314-test parallel run, 8/8 when run alone. Two repeats now, so the ticket from the 2026-12-04 entry is due (`test/reviews.it.test.ts:229`)
 - 2026-12-16 — `POST /runs/:id/cancel` likely never stops a live run: `cancelRun` calls `runBus.cancel()` and then `complete()`, which deletes the id from `cancelled`, so the executor's `isCancelled` check no longer sees it and the run can finish as `done` over the `cancelled` row. Needs its own ticket; the MCP server deliberately does not cancel on client abort until then (`src/platform/sse.ts:79`, `src/modules/reviews/service.ts:85`)
 - 2026-12-17 — Supersedes 2026-12-04 and 2026-12-13 "`reviews.it.test.ts` skills test flakes in a full parallel run": root cause found and fixed — the executor marked the run `done` before saving its trace, so a test that saw `done` could read a missing trace (`trace.prompt_assembly` undefined). It also hit "leaves the skills block out…" in CI on 2026-12-17. Full `.it.test` ran 3/3 green after the fix (`src/modules/reviews/run-executor.ts:284`)
+- 2026-12-20 — `withTimeout` only stops waiting: the intent classifier call (20 s) and every other LLM call keep running and billing after the timeout, because LLM ports take no `AbortSignal`. Threading a signal through reviewer-core providers is a cross-package change — own ticket (`src/platform/resilience.ts:20`, `src/modules/intent/service.ts:138`)

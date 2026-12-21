@@ -79,6 +79,8 @@ flowchart TB
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
     blast["blast<br/>/pulls/:id/blast"]
+    intent["intent<br/>GET|POST /pulls/:id/intent"]
+    smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff"]
   end
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
@@ -86,6 +88,23 @@ flowchart TB
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+**PR intent** (`modules/intent`): `GET /pulls/:id/intent` returns the saved intent
+with `stale` (saved `head_sha` ≠ the PR's), or `{ intent: null, stale: false }`;
+`POST /pulls/:id/intent` force-recomputes (10/min) and falls back to rule-based
+intent instead of failing when the classifier is unavailable. Both → 404 for an
+unknown or other-workspace PR. The classifier model is the `review_intent` feature
+model, default `openrouter/deepseek/deepseek-v4-flash` (changeable in Settings).
+Flow: [`../docs/architecture/review-workflow.md`](../docs/architecture/review-workflow.md).
+
+**Smart diff** (`modules/smart-diff`): `GET /pulls/:id/smart-diff` groups the PR's
+files by role in the fixed order core → tests → wiring → docs → boilerplate (empty
+groups omitted, files sorted by path) using the pure `classifyFile`. Each file carries
+`finding_lines`: the sorted unique `start_line`s of its non-dismissed findings from
+the latest `kind='review'` review of each agent. Reads the DB only — no LLM or GitHub
+call. `404` for an unknown or other-workspace PR, `422` for a bad id; works with zero
+reviews (all `finding_lines` empty). Rules and client flow:
+[`../docs/architecture/smart-diff.md`](../docs/architecture/smart-diff.md).
 
 ## Environment
 
@@ -101,6 +120,7 @@ flowchart TB
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
+| `PROMPT_LOG_VERBOSE` | `false` | prompt-assembly log adds per-item labels (skill names, spec indexes, diff paths — never text); startup fails with `NODE_ENV=production` or a non-loopback `API_HOST` |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
 
 Secrets (API keys, `GITHUB_TOKEN`) are **not** part of `AppConfig` — they go

@@ -1,9 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NextIntlClientProvider } from "next-intl";
 import type { BlastRadiusResponse } from "@devdigest/shared";
-import messages from "../../../../../../../../../../messages/en/blast.json";
+import { IntlProvider } from "@/test/intl";
 import { BlastRadius } from "./BlastRadius";
 
 const sym = (name: string) => ({ name, file: "src/x.ts", kind: "function" });
@@ -53,9 +52,9 @@ function renderBlast(repoFullName: string | null = "acme/api") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ blast: messages }}>
+      <IntlProvider>
         <BlastRadius prId="p1" repoId="r1" repoFullName={repoFullName} headSha="h1" />
-      </NextIntlClientProvider>
+      </IntlProvider>
     </QueryClientProvider>,
   );
 }

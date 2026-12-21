@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { ConventionCandidate } from "@devdigest/shared";
-import messages from "../../../../../../../../../messages/en/conventions.json";
+import { IntlProvider } from "@/test/intl";
 import { ConventionCard } from "./ConventionCard";
 
 const onUpdate = vi.fn();
@@ -23,9 +22,9 @@ const REPO = { fullName: "acme/payments-api", defaultBranch: "main" };
 
 function renderCard(c = candidate(), repo: { fullName: string; defaultBranch: string } | null = REPO) {
   render(
-    <NextIntlClientProvider locale="en" messages={{ conventions: messages }}>
+    <IntlProvider>
       <ConventionCard candidate={c} repo={repo} onUpdate={onUpdate} onReject={onReject} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 

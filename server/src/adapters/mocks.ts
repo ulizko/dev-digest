@@ -131,6 +131,10 @@ export interface MockGitHubOptions {
   commitsByPath?: Record<string, CommitRef[]>;
   /** listPullsIntroducingCommit result per sha. */
   pullsBySha?: Record<string, CommitPull[]>;
+  /** getFileContent result per path. */
+  files?: Record<string, string>;
+  /** getIssue overrides per issue number. */
+  issues?: Record<number, IssueMeta>;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -148,6 +152,7 @@ export class MockGitHubClient implements GitHubClient {
         {
           number: 482,
           title: 'Add rate limiting to public API endpoints',
+          body: 'Add rate limiting. Closes #471.',
           author: 'marisa.koch',
           branch: 'feat/rate-limit-public',
           base: 'main',
@@ -238,7 +243,11 @@ export class MockGitHubClient implements GitHubClient {
   }
 
   async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
-    return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+    return this.opts.issues?.[n] ?? { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  }
+
+  async getFileContent(_repo: RepoRef, path: string, _ref: string): Promise<string | null> {
+    return this.opts.files?.[path] ?? null;
   }
 
   async currentLogin(): Promise<string> {

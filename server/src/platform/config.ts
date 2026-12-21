@@ -39,6 +39,9 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
+  // Local-only: adds per-item labels (skill names, spec indexes, diff paths) to
+  // the prompt-assembly log. Never section text. Rejected outside local dev.
+  PROMPT_LOG_VERBOSE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['true', 'false']).optional()),
   LOG_LEVEL: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
@@ -75,10 +78,20 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /** Per-item prompt-assembly log (local dev only, see PROMPT_LOG_VERBOSE). */
+  promptLogVerbose: boolean;
 };
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = EnvSchema.parse(env);
+  const promptLogVerbose = parsed.PROMPT_LOG_VERBOSE === 'true';
+  if (promptLogVerbose && (parsed.NODE_ENV === 'production' || !LOOPBACK_HOSTS.has(parsed.API_HOST.toLowerCase()))) {
+    throw new Error(
+      `PROMPT_LOG_VERBOSE=true is local-only: needs NODE_ENV other than production and a loopback API_HOST (got NODE_ENV=${parsed.NODE_ENV}, API_HOST=${parsed.API_HOST})`,
+    );
+  }
   const cloneDirRaw =
     parsed.DEVDIGEST_CLONE_DIR ?? join(homedir(), '.devdigest', 'workspace');
   const cloneDir = isAbsolute(cloneDirRaw) ? cloneDirRaw : resolve(process.cwd(), cloneDirRaw);
@@ -104,5 +117,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    promptLogVerbose,
   };
 }

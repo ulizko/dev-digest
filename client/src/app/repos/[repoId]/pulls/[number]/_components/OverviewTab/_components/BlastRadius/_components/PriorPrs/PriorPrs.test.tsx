@@ -1,9 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NextIntlClientProvider } from "next-intl";
 import type { PriorPrs as PriorPrsData } from "@devdigest/shared";
-import messages from "../../../../../../../../../../../../messages/en/blast.json";
+import { IntlProvider } from "@/test/intl";
 import { PriorPrs } from "./PriorPrs";
 
 let response: () => Promise<Response>;
@@ -36,9 +35,9 @@ function renderPriorPrs() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ blast: messages }}>
+      <IntlProvider>
         <PriorPrs prId="p1" headSha="h1" repoFullName="acme/api" />
-      </NextIntlClientProvider>
+      </IntlProvider>
     </QueryClientProvider>,
   );
   return screen.getByText("Prior PRs touching these files").closest("details")!;

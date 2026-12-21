@@ -164,6 +164,49 @@ Client: `RunReviewDropdown` → `useRunReview` (`client/src/lib/hooks/reviews.ts
   `git diff base...headSha` in the clone. If that throws or yields an empty diff, it
   rebuilds a unified diff from `pr_files.patch`.
 - If the diff cannot be loaded, `failAll` marks every run `failed`, saves the trace and completes the bus.
+- **PR intent** (`IntentService.resolveForReview`, `server/src/modules/intent/service.ts`) runs
+  after the diff loads and before the agent loop, so a failed diff costs no classifier call and
+  its log lines reach every run's trace. It never fails the run: any error is logged as
+  `intent: skipped — …` and the agents run without an intent.
+  - Evidence: title, body, up to 3 same-repo issues (`#n`), up to 3 same-repo `.md` docs (linked
+    in the body, or `specs/` / `docs/` files changed in the PR, read from GitHub at the PR head,
+    clone as fallback), commit subjects, branch, changed paths. Other-host URLs are recorded, never fetched.
+  - The classifier uses the `review_intent` feature model (default `openrouter/deepseek/deepseek-v4-flash`),
+    20 s timeout, one retry. Confidence is derived from the evidence, not from the model:
+    `high` with a used spec or issue, `medium` with a real description, else `low`;
+    category `unknown` or a suspected injection forces `low`.
+  - Cache: the result is saved in `pr_intent` with a hash of the exact classifier input and model.
+    A review with an equal hash reuses it (`intent: cached`); `POST /pulls/:id/intent` always recomputes and logs to pino only (no run buffer).
+  - Fallback: classifier unavailable or invalid output → rule-based intent (Conventional Commits
+    prefix, else `unknown`), `confidence = low`, `model = null`, saved with `input_hash = null`
+    so the next review retries the classifier.
+
+```mermaid
+sequenceDiagram
+  participant R as run-executor
+  participant I as IntentService
+  participant GH as GitHub
+  participant DB as Postgres
+  participant L as LLM (review_intent)
+
+  R->>I: resolveForReview(pull, repo, runLog)
+  I->>GH: getIssue, getFileContent at head SHA
+  Note over I: no token or error: clone file, or note only
+  I->>DB: read pr_intent
+  alt input hash equals saved input_hash
+    I-->>R: saved intent
+  else
+    I->>L: completeStructured (20 s timeout, 1 retry)
+    alt classified
+      L-->>I: category, summary, scope
+      Note over I: sanitize, derive confidence
+    else error or invalid
+      Note over I: rule-based fallback, input_hash null
+    end
+    I->>DB: upsert pr_intent
+    I-->>R: PrIntent
+  end
+```
 
 **Per agent, sequentially (`runOneAgent`):**
 
@@ -189,10 +232,19 @@ Client: `RunReviewDropdown` → `useRunReview` (`client/src/lib/hooks/reviews.ts
    when configured on the agent.
 2. **`assemblePrompt`** (`reviewer-core/src/prompt.ts`):
    - system = agent prompt + `INJECTION_GUARD`;
-   - user = task, PR description (capped at 4000 chars), skills, memory, repo skeleton,
-     specs, callers, diff.
+   - user = task, `## PR intent`, PR description (capped at 4000 chars), skills, memory,
+     repo skeleton, specs, callers, diff.
+   - `## PR intent` is optional (`ReviewInput.intent`): category, summary, scope and the used
+     evidence as JSON in `<untrusted source="pr-intent">`, then a trusted usage note (unrelated
+     scope at most SUGGESTION; never lowers a security or correctness finding; an extra
+     low-confidence note when confidence is `low`). Without an intent the section is absent.
+     The rendered section is saved as `trace.prompt_assembly.intent`.
 
    All external content is wrapped in `<untrusted source="…">`; attempts to close the tag are escaped.
+   Each assembled prompt is logged as one `prompt <i>/<n>: …` event: per-section source, size
+   and approximate tokens, the model and the run id, never section text (M8,
+   `reviewer-core/README.md` "Prompt-assembly log"; `PROMPT_LOG_VERBOSE` adds per-item
+   labels locally).
 3. **`llm.completeStructured<Review>`** with the Zod `Review` schema
    (`server/src/vendor/shared/contracts/findings.ts`):
    - OpenAI: `response_format: json_schema, strict`;

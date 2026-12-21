@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord } from "@devdigest/shared";
-import messages from "../../../../../../../../messages/en/prReview.json";
+import { IntlProvider } from "@/test/intl";
 
 vi.mock("../../../../../../../lib/hooks/reviews", () => ({
   useFindingAction: () => ({ mutate: vi.fn(), isPending: false }),
@@ -35,9 +34,9 @@ const FINDINGS: FindingRecord[] = [
 
 function renderWithIntl(ui: React.ReactElement) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+    <IntlProvider>
       {ui}
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -154,9 +153,9 @@ describe("FindingsPanel severity filter", () => {
       f.id === "w1" ? { ...f, dismissed_at: "2026-11-22T00:00:00Z" } : f,
     );
     rerender(
-      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+      <IntlProvider>
         <FindingsPanel findings={refetched} prId="pr1" />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     expect(screen.getByRole("button", { name: "2 WARNING" })).toHaveAttribute("aria-pressed", "true");
     expect(titles()).toEqual(["WARNING w1", "WARNING w3"]);
