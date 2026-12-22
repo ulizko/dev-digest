@@ -11,6 +11,11 @@ touches one package keeps its spec in that package: `<pkg>/specs/`, or
   agent; its prompt holds the template and the EARS rules.
 - **Status:** `draft` (written by the agent) → `approved` (main session,
   after the user's yes) → `implemented` (after `plan-verifier`).
+- **Before `approved`:** every AC is one testable thing with a clear
+  trigger and response; no contradictions; behaviour, not an implementation
+  detail; non-goals explicit; no `[NEEDS CLARIFICATION]` left.
+  implementation-planner checks the same list and returns a "Spec gap"
+  instead of a plan when one fails.
 - **Next:** the
   [`implementation-planner`](../.claude/agents/implementation-planner.md)
   turns an approved spec into an Implementation Plan. The plan is never

@@ -40,8 +40,9 @@ Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
 only), `critic` (Codex second opinion, verified), `security-reviewer`
 (read-only, threat model). None commits. Flow: [brainstorm → user picks an
 option, for a rough request or an open design choice] → [spec-creator →
-user approves the spec, for a new feature] → implementation-planner (asks
-multi- or single-agent mode) → critic (plan) → user approves the plan (never saved
+user approves the spec, for a new feature] → implementation-planner (gates
+the spec — a failing one returns as "Spec gap" to spec-creator — then asks
+multi- or single-agent mode; every step `Covers: AC-n`) → critic (plan) → user approves the plan (never saved
 under `specs/`; critic and plan-verifier read it from
 `.agent-reports/<spec-slug>/implementation-plan.md`, gitignored) → implementer, or the main session in single mode →
 [test-writer] → critic (diff) + security-reviewer [+ critic (security)] →

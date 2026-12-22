@@ -11,7 +11,8 @@ request ─▶ researcher (optional: facts from repo / web)
              ─▶ blocking questions ─▶ user ─▶ draft spec, open points as [NEEDS CLARIFICATION]
              ─▶ all closed ─▶ user approves
              saved as <pkg>/specs/SPEC-NN-<slug>.md, or specs/ at the root when several packages
-        ─▶ implementation-planner ─▶ mode question (multi / single) + requirement questions ─▶ user
+        ─▶ implementation-planner (how and in what order) ─▶ entry gate on the spec
+             fails ─▶ Spec gap ─▶ back to spec-creator · passes ─▶ mode question (multi / single) ─▶ user
              ─▶ Implementation Plan (.agent-reports/<spec-slug>/implementation-plan.md) ─▶ critic (plan) ─▶ user approves
         ─▶ implementer, or the main session in single mode
              ─▶ code + tests + Implementation Report
@@ -44,7 +45,7 @@ value is a second agent, one that did not write the code, covering the gaps.
 | [researcher](researcher.md) | Answer one concrete question from the repo or external sources | `sonnet` | Read, Grep, Glob, Bash (read-only hook), WebSearch, WebFetch | no | question + scope (package, library, version) | Repository / External research report |
 | [brainstorm](brainstorm.md) | Turn a rough request into 2–3 approaches with trade-offs and the questions only the user can answer; no steps, no code | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | raw request, ticket text, prototype | Options Brief (text) |
 | [spec-creator](spec-creator.md) | Turn a request and the user's design sources into an SDD spec (what and why) with EARS acceptance criteria; six clarification categories, blocking questions first, the rest as `[NEEDS CLARIFICATION]`; code and doc research delegated to parallel researchers | `opus`, `effort: medium`; preloads 6 skills | Read, Grep, Glob, Bash (read-only hook), Write, Edit, WebFetch, Agent (researcher only, prompt rule), devdigest MCP read tools (`list_agents`, `get_findings`, `get_conventions`, `get_blast_radius`) | spec file only (prompt rule, no hook) | request + design sources (text, Figma frames passed by the caller, screenshots, links, code) | Clarification needed, then a `draft` spec |
-| [implementation-planner](implementation-planner.md) | Check an approved spec or ticket against the code, ask about gaps, recommend improvements, settle multi- or single-agent mode, then plan what and where (not code); never writes specs | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | approved spec path or ticket with ACs, `mode: multi\|single` if known | Clarification needed, then Implementation Plan (text; main session saves it to `.agent-reports/`, never `specs/`) |
+| [implementation-planner](implementation-planner.md) | Gate the spec (approved, six-item checklist, no open `[NEEDS CLARIFICATION]`), settle multi- or single-agent mode, then plan how and in what order, every step `Covers: AC-n`; never clarifies requirements, never writes specs | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | approved spec path or ticket with ACs, `mode: multi\|single` if known | Spec gap or Mode needed, then Implementation Plan (text; main session saves it to `.agent-reports/`, never `specs/`) |
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
 | [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `sonnet`, `effort: high`; pass `model: opus` for a cross-package diff over ~15 code files | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref), optional plan | Architecture Review |
@@ -85,7 +86,8 @@ implementer guard is a denylist and `verify-bash.sh` runs package scripts
 | Research report | researcher | caller | Answer + confidence · Findings with evidence (`file:line` or quote + URL + date) · References / Sources · Not found |
 | Options Brief | brainstorm | user (picks an option), spec-creator | Problem · Constraints found (`path:line`) · Options (what changes, data, user sees, +/−, size) · Recommendation · Questions for the user · Out of scope |
 | Spec | spec-creator | user (approval), implementation-planner, critic (plan), plan-verifier | `Spec ID` · `Status` · `Supersedes` · Problem and user · Goals / Non-goals · User stories · Acceptance criteria (EARS, `AC-n`) · Edge cases · Non-functional requirements · Inputs and provenance · Untrusted inputs · Open questions (every inline `[NEEDS CLARIFICATION]`, then `Proposal:` lines) |
-| Implementation Plan | implementation-planner | user (approval), implementer or main session, plan-verifier | `Spec` · `Mode` · Requirements check (`AC-n` → steps, gaps) · Recommendations · Affected modules · Constraints with `path:line` · Skills for implementer · Steps (`Covers: AC-n`, files, change, skills, test, Verify command) · Agent routing (by mode) · Contracts/migrations · Test plan · Risks · For architecture/security review |
+| Implementation Plan | implementation-planner | user (approval), implementer or main session, plan-verifier | `Spec` · `Mode` · AC coverage (`AC-n` → steps → test) · Affected modules · Constraints with `path:line` · Skills for implementer · Steps (`Covers: AC-n`, files, change, skills, test, Verify command) · Agent routing (by mode) · Contracts/migrations · Test plan · Risks · For architecture/security review · Decisions |
+| Spec gap | implementation-planner | main session → spec-creator | checklist item · `AC-n` / section · what is wrong (`path:line` when the code is the reason) |
 | Implementation Report | implementer | caller, reviewers | Status `done\|partial\|blocked` · Steps · Files changed · Skills applied (quoted checklist item) · Verification (command + result) · Plan deviation · Not done · For architecture/security review |
 | Test Report | test-writer | caller, plan-verifier | Status · Tests added (covers, catches which regression) · Existing tests changed · Skills applied · Verification · Source defects / blockers · Not covered |
 | Architecture Review | architecture-reviewer | caller → implementer | Verdict `PASS\|FINDINGS` · Findings table (Severity Important/Nit/Pre-existing, File:Line, Rule, Issue, Evidence, Smallest fix) · Dimensions checked (module boundaries, dependencies, contracts, coupling, data flow, prompt assembly) · Skills applied · Not checked |
@@ -142,7 +144,7 @@ decide (implementer: `Plan deviation`).
 
 ## Skills
 
-Only implementation-planner preloads `onion-architecture` and `ui-architecture`: it
+Among the code-facing agents only implementation-planner preloads `onion-architecture` and `ui-architecture`: it
 plans across packages and must place every step. implementer, test-writer
 and architecture-reviewer read them on demand — `onion-architecture` for
 `server/` and `reviewer-core/` paths, `ui-architecture` for `client/` — so a
@@ -205,7 +207,7 @@ SAB = [Skill authoring best practices](https://platform.claude.com/docs/en/agent
 | Any Bash can change files; a read-only agent needs Bash restricted | SA | implementation-planner → `readonly-bash.sh` |
 | `hooks` is a supported subagent frontmatter field | SA | both agents' `hooks:` |
 | Omit `Agent` from `tools` to stop nested subagents (default depth 3) | SA | both agents' `tools` |
-| `skills:` injects full skill content at startup; every loaded line is a recurring token cost | SA, SK | only implementation-planner preloads the two architecture skills; every other agent reads skills per path on demand |
+| `skills:` injects full skill content at startup; every loaded line is a recurring token cost | SA, SK | implementation-planner preloads the two architecture skills, spec-creator six project-knowledge skills; every other agent reads skills per path on demand |
 | `description` decides delegation; keep it short, details in the body | SA | both `description:` fields (what, when, what to hand over) |
 | Subagent starts with an isolated context | SA | self-contained plan: files, test and Verify command per step |
 | `AskUserQuestion` is removed from subagents | SA | interview via the caller (`Clarification needed`) |
