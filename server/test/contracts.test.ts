@@ -19,6 +19,7 @@ import {
   RunStats,
   RunSummary,
   PrIntentResponse,
+  ProjectDocumentText,
 } from '@devdigest/shared';
 
 /**
@@ -284,6 +285,15 @@ describe('platform DTOs', () => {
     const unreviewed = PrMeta.parse({ ...pr, severity_counts: null, review_ids: null });
     expect(unreviewed.severity_counts).toBeNull();
     expect(() => PrMeta.parse({ ...pr, severity_counts: { critical: 1 } })).toThrow();
+  });
+});
+
+describe('ProjectDocumentText', () => {
+  it('parses an empty usable document and a too-large one without text', () => {
+    const empty = { path: 'docs/a.md', state: 'usable', text: '', tokens: 0 };
+    const tooLarge = { path: 'docs/b.md', state: 'too_large' };
+    expect(ProjectDocumentText.parse(empty)).toEqual(empty);
+    expect(ProjectDocumentText.parse(tooLarge)).toEqual(tooLarge);
   });
 });
 

@@ -30,6 +30,8 @@ export interface BuildAppOptions {
   config?: AppConfig;
   db?: Db;
   overrides?: ContainerOverrides;
+  /** Where the logger writes instead of stdout; lets tests read the log. */
+  logStream?: { write(line: string): void };
 }
 
 /**
@@ -51,13 +53,15 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     logger:
       config.logLevel === 'silent'
         ? false
-        : {
-            level: config.logLevel,
-            transport:
-              config.nodeEnv === 'development'
-                ? { target: 'pino-pretty', options: { colorize: true } }
-                : undefined,
-          },
+        : opts.logStream
+          ? { level: config.logLevel, stream: opts.logStream }
+          : {
+              level: config.logLevel,
+              transport:
+                config.nodeEnv === 'development'
+                  ? { target: 'pino-pretty', options: { colorize: true } }
+                  : undefined,
+            },
   });
 
   // Use zod schemas directly for request validation + response serialization.

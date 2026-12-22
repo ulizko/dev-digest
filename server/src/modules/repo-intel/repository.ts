@@ -17,6 +17,7 @@ import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import { clampIndexedName } from '../../db/schema/context.js';
+import { RESYNC_JOB_KIND } from './constants.js';
 import type { DegradedReason, FileRankRow, IndexState, IndexStatus } from './types.js';
 
 /** Chunk size for batched inserts — same value blast already uses. */
@@ -133,6 +134,22 @@ export interface ResolvedCallerRow {
 
 export class RepoIntelRepository {
   constructor(private db: Db) {}
+
+  /** Status of one resync job, only if it belongs to this workspace and repo. */
+  async getResyncJob(workspaceId: string, repoId: string, jobId: string) {
+    const [row] = await this.db
+      .select({ status: t.jobs.status, error: t.jobs.error })
+      .from(t.jobs)
+      .where(
+        and(
+          eq(t.jobs.id, jobId),
+          eq(t.jobs.workspaceId, workspaceId),
+          eq(t.jobs.kind, RESYNC_JOB_KIND),
+          sql`${t.jobs.payload}->>'repoId' = ${repoId}`,
+        ),
+      );
+    return row ?? null;
+  }
 
   async getRepoBasics(repoId: string): Promise<RepoBasics | null> {
     const [row] = await this.db

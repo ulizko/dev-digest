@@ -278,7 +278,7 @@ export interface MockGitOptions {
 
 export class MockGitClient implements GitClient {
   public cloned: { repo: RepoRef; url: string }[] = [];
-  public syncs: { repo: RepoRef; branch: string }[] = [];
+  public syncs: { repo: RepoRef }[] = [];
   private syncedHead?: string;
 
   constructor(private opts: MockGitOptions = {}) {}
@@ -286,13 +286,16 @@ export class MockGitClient implements GitClient {
   clonePathFor(repo: RepoRef): string {
     return `/mock/clones/${repo.owner}/${repo.name}`;
   }
-  async clone(repo: RepoRef, url: string, _opts?: CloneOptions): Promise<{ path: string }> {
+  async clone(repo: RepoRef, url: string, _opts?: CloneOptions): Promise<{ path: string; cloned: boolean }> {
     this.cloned.push({ repo, url });
-    return { path: this.clonePathFor(repo) };
+    return { path: this.clonePathFor(repo), cloned: true };
   }
   async fetchPullHead(): Promise<void> {}
-  async sync(repo: RepoRef, branch: string): Promise<{ head: string }> {
-    this.syncs.push({ repo, branch });
+  async listFiles(): Promise<string[] | null> {
+    return Object.keys(this.opts.files ?? {});
+  }
+  async sync(repo: RepoRef): Promise<{ head: string }> {
+    this.syncs.push({ repo });
     // After a sync, HEAD advances to syncedHead (or stays at head if unset).
     this.syncedHead = this.opts.syncedHead ?? this.opts.head ?? 'a1b2c3d4';
     return { head: this.syncedHead };

@@ -1,24 +1,45 @@
 {
   "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
+  "crumbWorkspace": "Workspace",
+  "loading": "Loading documents",
+  "loadError": {
+    "title": "Couldn’t load documents",
+    "body": "The document list could not be loaded."
+  },
+  "retry": "Retry",
+  "notCloned": {
+    "title": "Repository is not cloned",
+    "body": "Documents are read from the local clone, which does not exist yet."
+  },
   "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
+    "title": "No documents found",
+    "body": "No Markdown files were found under these folders: {folders}."
   },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
+  "filterLabel": "Filter documents by path",
+  "filterPlaceholder": "Filter by path…",
+  "listLabel": "Documents",
+  "noMatch": "No matching documents",
+  "tokens": "≈ {count, plural, one {# token} other {# tokens}}",
+  "tooLarge": "Too large (over {limit, number} characters)",
+  "preview": {
+    "none": "Select a document to preview it.",
+    "notFound": "Document not found",
+    "tooLarge": "This document is too large to preview: over {limit, number} characters.",
+    "loadError": "Couldn’t load the document",
+    "image": "image"
   },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "refresh": {
+    "label": "Refresh documents",
+    "running": "Updating the documents…",
+    "updated": "Documents updated.",
+    "notUpdated": "Documents were not updated: {reason}",
+    "unknownReason": "no reason was given",
+    "unconfirmed": "The update is not confirmed. It may still finish; reload the page later."
+  },
+  "footer": {
+    "count": "{count, plural, one {# document} other {# documents}}",
+    "total": "≈ {count, plural, one {# token} other {# tokens}} total",
+    "synced": "Last synced {when}",
+    "syncUnknown": "Last sync time unknown"
   }
 }

@@ -77,6 +77,11 @@ export class RepoRepository {
       .where(eq(t.repos.id, repoId));
   }
 
+  /** Record that the local clone is up to date with GitHub as of now. */
+  async markSynced(repoId: string): Promise<void> {
+    await this.db.update(t.repos).set({ lastSyncedAt: new Date() }).where(eq(t.repos.id, repoId));
+  }
+
   async remove(workspaceId: string, id: string): Promise<boolean> {
     const deleted = await this.db
       .delete(t.repos)

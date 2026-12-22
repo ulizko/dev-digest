@@ -77,7 +77,8 @@ flowchart TB
     conventions["conventions<br/>/repos/:id/conventions · /extract · /skill<br/>/repos/:id/conventions/:conventionId"]
   end
   subgraph Intel["Repo intelligence"]
-    repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
+    repoIntel["repo-intel<br/>/repos/:id/index-state · /resync · /resync/:jobId"]
+    projectContext["project-context<br/>/repos/:id/context · /context/document"]
     blast["blast<br/>/pulls/:id/blast"]
     intent["intent<br/>GET|POST /pulls/:id/intent"]
     smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff"]
@@ -106,6 +107,24 @@ call. `404` for an unknown or other-workspace PR, `422` for a bad id; works with
 reviews (all `finding_lines` empty). Rules and client flow:
 [`../docs/architecture/smart-diff.md`](../docs/architecture/smart-diff.md).
 
+**Project context** (`modules/project-context`): `GET /repos/:id/context` lists the
+documents of the local clone: committed `.md` files (not symlinks) with a
+`PROJECT_CONTEXT_FOLDERS` name anywhere in their parent path; `type` is the innermost
+such folder. The list carries `folders`, `cloned` (`false` without a clone) and
+`last_synced_at` (set by the first clone and by a resync, not by a PR sync).
+`GET /repos/:id/context/document?path=` returns one listed document. A document over
+50,000 characters is `too_large` and has no text; `tokens` is an estimate (characters
+/ 4). Read-only, no LLM. `404` for an unknown or other-workspace repo, or a path that
+is not a document.
+
+**Resync** (`modules/repo-intel`): `POST /repos/:id/resync` answers 202 with
+`{ id, state: 'running' }`, or `{ state: 'not_updated', reason }` without a clone or
+when the job cannot be enqueued. The job asks the remote for its current default
+branch, fetches it and force-checks it out in the clone. It ends when the clone is
+updated; re-indexing is a follow-up job. `GET /repos/:id/resync/:jobId` returns
+`running`, `updated` or `not_updated` with a `reason`. Both → 404 for an unknown or
+other-workspace repo, and the `GET` also for another repo's job.
+
 ## Environment
 
 `server/.env` (copied from `.env.example`):
@@ -119,6 +138,7 @@ reviews (all `finding_lines` empty). Rules and client flow:
 | `EMBEDDINGS_ENABLED` | `false` | memory/RAG embeddings (OpenAI); off → **zero** OpenAI calls |
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
+| `PROJECT_CONTEXT_FOLDERS` | `specs,docs,insights` | comma-separated folder names whose `.md` files are project documents; startup fails on an empty name, `.`, `..` or a name with a slash |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
 | `PROMPT_LOG_VERBOSE` | `false` | prompt-assembly log adds per-item labels (skill names, spec indexes, diff paths — never text); startup fails with `NODE_ENV=production` or a non-loopback `API_HOST` |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |

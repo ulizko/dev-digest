@@ -53,4 +53,7 @@ and a per-agent `repo_intel` flag.
 ## Routes
 
 - `GET /repos/:id/index-state` — index status (drives the **Indexed** badge).
-- `POST /repos/:id/resync` — enqueue a re-index.
+- `POST /repos/:id/resync` — update the clone to the remote's default branch, then
+  enqueue a re-index; answers 202 with a `RefreshStatus`.
+- `GET /repos/:id/resync/:jobId` — outcome of that resync (the clone update only,
+  not the re-index).

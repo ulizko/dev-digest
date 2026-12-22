@@ -27,6 +27,7 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
   CONV["/repos/:repoId/conventions<br/>extracted conventions · accept / edit / reject"]
+  CTX["/repos/:repoId/context<br/>Project Context · document list, preview, Refresh"]
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
   SKILLS["/skills<br/>skill cards · create / import drawer"] --> SKILL["/skills/:id<br/>config · preview · versioning (diff · restore)"]
@@ -39,7 +40,14 @@ flowchart TD
   SKILL -->|"/skills/:id · /skills/:id/versions · …/versions/:version/restore"| API
   CONV -->|"GET /repos/:id/conventions · POST …/extract<br/>PATCH · DELETE …/conventions/:conventionId"| API
   SETTINGS -->|"/settings · /providers"| API
+  CTX -->|"GET /repos/:id/context · /context/document<br/>POST /repos/:id/resync · GET …/resync/:jobId"| API
 ```
+
+On Project Context, Refresh starts a
+[resync](../server/README.md#api-map-starter), polls it every 2 s and reloads the
+documents once it is `updated`; after 120 s it reports the result as not confirmed.
+If the list fails to load, also after a successful Refresh, the page shows an error
+with Retry.
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readContainedFile } from '../src/platform/contained-read.js';
+import { readContainedFile, readContainedText } from '../src/platform/contained-read.js';
 import { parseChangedFiles } from '../src/adapters/astgrep/index.js';
 
 /**
@@ -35,6 +35,12 @@ describe('readContainedFile', () => {
 
   it('follows a symlink that stays inside the clone', async () => {
     expect(await readContainedFile(clone, 'src/alias.ts')).toBe('export const ok = 1;\n');
+  });
+
+  it('readContainedText refuses a link that stays inside the clone', async () => {
+    expect(await readContainedText(clone, 'src/ok.ts', 100)).toEqual({ text: 'export const ok = 1;\n' });
+    expect(await readContainedText(clone, 'src/alias.ts', 100)).toBeNull();
+    expect(await readContainedText(clone, 'big.txt', 10)).toBe('too_large');
   });
 
   it('refuses a symlink pointing outside the clone', async () => {

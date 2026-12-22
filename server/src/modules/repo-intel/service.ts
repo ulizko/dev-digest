@@ -17,7 +17,7 @@
  * The constructor takes ONLY a Container. No astgrep / depgraph / tokenizer
  * deps are imported here — those land later and plug into this same shell.
  */
-import type { CodeSymbol, RepoRef } from '@devdigest/shared';
+import type { CodeSymbol, RefreshStatus, RepoRef } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { extractEndpoints } from '../../adapters/codeindex/extract.js';
 import {
@@ -29,6 +29,8 @@ import {
 import { readContainedFile } from '../../platform/contained-read.js';
 import { extname } from 'node:path';
 import { RepoIntelRepository, type FullSymbolRow } from './repository.js';
+import { RepoRepository } from '../repos/repository.js';
+import { NotFoundError } from '../../platform/errors.js';
 import type {
   BlastCallerRow,
   BlastChangedSymbol,
@@ -102,8 +104,11 @@ const PHANTOM_GLOBALS_ALLOWLIST: ReadonlySet<string> = new Set([
 export class RepoIntelService implements RepoIntel {
   private readonly repo: RepoIntelRepository;
 
+  private readonly repos: RepoRepository;
+
   constructor(private container: Container) {
     this.repo = new RepoIntelRepository(container.db);
+    this.repos = new RepoRepository(container.db);
   }
 
   // -------------------------------------------------------------------------
@@ -134,32 +139,49 @@ export class RepoIntelService implements RepoIntel {
   }
 
   /**
-   * Manual "re-analyze": advance the clone to `origin/<defaultBranch>` (so the
-   * index reflects the latest code), then run an incremental refresh. The
-   * incremental pass falls back to a full reindex internally when the diff base
-   * is unreachable or the indexer version moved, so this is always
-   * correct — never a destructive re-clone. Degrades (never throws) when the
-   * repo isn't cloned yet or the fetch fails.
+   * Bring the clone up to date with the remote's default branch. Throws when it
+   * could not, so the resync job's status and error are the outcome. Indexing
+   * runs as a follow-up job: it can neither delay nor fail that outcome.
    */
-  async resyncRepo(repoId: string): Promise<IndexResult> {
-    const startedAt = Date.now();
-    const repo = await this.repo.getRepoBasics(repoId);
-    if (!repo || !repo.clonePath) {
-      return { status: 'degraded', filesIndexed: 0, filesSkipped: 0, durationMs: Date.now() - startedAt, reason: 'no_clone' };
-    }
+  async resyncRepo(workspaceId: string, repoId: string): Promise<void> {
+    const repo = await this.repos.getById(workspaceId, repoId);
+    if (!repo?.clonePath) throw new Error('The repository is not cloned');
     const ref: RepoRef = { owner: repo.owner, name: repo.name };
     try {
-      await this.container.git.sync(ref, repo.defaultBranch);
+      await this.container.git.sync(ref);
     } catch (err) {
-      return {
-        status: 'degraded',
-        filesIndexed: 0,
-        filesSkipped: 0,
-        durationMs: Date.now() - startedAt,
-        reason: `sync_failed:${err instanceof Error ? err.message : String(err)}`,
-      };
+      const message = err instanceof Error ? err.message : String(err);
+      // The reason is shown to the user: never with credentials from a URL.
+      throw new Error(message.replace(/(:\/\/)[^\s/'"]+@/g, '$1'));
     }
-    return runIncremental(this.container, this.repo, { repoId });
+    await this.repos.markSynced(repoId);
+    try {
+      await this.container.jobs.enqueue(workspaceId, REFRESH_JOB_KIND, { repoId, ...ref });
+    } catch {
+      // The clone is updated; the index catches up on the next resync.
+    }
+  }
+
+  async startResync(workspaceId: string, repoId: string): Promise<RefreshStatus> {
+    const repo = await this.repos.getById(workspaceId, repoId);
+    if (!repo) throw new NotFoundError('Repo not found');
+    if (!repo.clonePath) return { state: 'not_updated', reason: 'The repository is not cloned' };
+    try {
+      const job = await this.container.jobs.enqueue(workspaceId, RESYNC_JOB_KIND, { workspaceId, repoId });
+      return { id: job.id, state: 'running' };
+    } catch {
+      return { state: 'not_updated', reason: 'The resync could not be started' };
+    }
+  }
+
+  async getResync(workspaceId: string, repoId: string, jobId: string): Promise<RefreshStatus> {
+    const job = await this.repo.getResyncJob(workspaceId, repoId, jobId);
+    if (!job) throw new NotFoundError('Resync not found');
+    if (job.status === 'done') return { id: jobId, state: 'updated' };
+    if (job.status === 'failed') {
+      return { id: jobId, state: 'not_updated', reason: job.error ?? 'The resync failed' };
+    }
+    return { id: jobId, state: 'running' };
   }
 
   /**
@@ -178,7 +200,8 @@ export class RepoIntelService implements RepoIntel {
       await this.refreshIndex((payload as IndexPayload).repoId);
     });
     this.container.jobs.register(RESYNC_JOB_KIND, async (payload) => {
-      await this.resyncRepo((payload as IndexPayload).repoId);
+      const { workspaceId, repoId } = payload as { workspaceId: string; repoId: string };
+      await this.resyncRepo(workspaceId, repoId);
     });
   }
 

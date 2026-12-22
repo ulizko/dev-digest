@@ -26,7 +26,7 @@ export function safeUrlTransform(url: string): string {
  * whatever context the model was tricked into writing into it. Images are
  * therefore rendered as inert text with their URL visible, never loaded.
  */
-export function Markdown({ children }: { children?: string | null }) {
+export function Markdown({ children, imageLabel = "image" }: { children?: string | null; imageLabel?: string }) {
   if (!children) return null;
   return (
     <div className="dd-md" style={{ fontSize: "inherit", lineHeight: 1.55 }}>
@@ -36,7 +36,7 @@ export function Markdown({ children }: { children?: string | null }) {
         components={{
           img: ({ alt, src }) => (
             <span className="mono" data-testid="md-image-placeholder" style={{ color: "var(--text-secondary)" }}>
-              [image{alt ? `: ${alt}` : ""}]{typeof src === "string" && src ? ` (${src})` : ""}
+              [{imageLabel}{alt ? `: ${alt}` : ""}]{typeof src === "string" && src ? ` (${src})` : ""}
             </span>
           ),
           p: ({ children }) => <p style={{ margin: "0 0 10px" }}>{children}</p>,
