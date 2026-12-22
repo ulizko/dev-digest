@@ -35,7 +35,8 @@ Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
 `spec-creator` (writes SDD specs only), `implementation-planner`
 (read-only plan from an approved spec or ticket, never writes specs),
 `implementer` (executes a plan), `test-writer`
-(test files only), `plan-verifier` (plan traceability, runs tests),
+(test files only), `plan-verifier` (read-only final gate: AC → task → test →
+commit matrix, runs tests),
 `architecture-reviewer` (read-only boundaries), `doc-writer` (docs paths
 only), `critic` (Codex second opinion, verified), `security-reviewer`
 (read-only, threat model). None commits. Flow: [brainstorm → user picks an
@@ -46,8 +47,9 @@ multi- or single-agent mode; every step `Covers: AC-n`) → critic (plan) → us
 under `specs/`; critic and plan-verifier read it from
 `.agent-reports/<spec-slug>/implementation-plan.md`, gitignored) → implementer, or the main session in single mode →
 [test-writer] → critic (diff) + security-reviewer [+ critic (security)] →
-fixes → plan-verifier + architecture-reviewer → doc-writer → main session
-commits.
+fixes → architecture-reviewer → doc-writer → main session commits →
+plan-verifier (final, on the commits; gaps are fixed in a new commit and it
+runs again).
 Independent review is a repo rule, not a personal one: before a multi-file or
 core-logic change is reported done, run `critic` (diff) and, when it touches
 input, data access, secrets, prompts or external calls, `security-reviewer`.

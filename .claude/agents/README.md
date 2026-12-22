@@ -19,14 +19,16 @@ request ─▶ researcher (optional: facts from repo / web)
         ─▶ test-writer (optional: plan items with no test, or code the user names) ─▶ Test Report
         ─▶ critic (diff) ∥ security-reviewer [∥ critic (security)]
              confirmed findings → main session fixes or sends back to implementer
-        ─▶ plan-verifier ∥ architecture-reviewer   (once, after the fixes above)
-             gaps → implementer (code) / test-writer (tests) → fresh plan-verifier run
+        ─▶ architecture-reviewer   (once, after the fixes above)
         ─▶ doc-writer ─▶ docs + Documentation Report
         ─▶ main session commits after user approval
+        ─▶ plan-verifier (final, read-only) ─▶ matrix AC → task → test → commit
+             gaps → implementer (code) / test-writer (tests) → new commit → fresh plan-verifier run
 ```
 
-The cross-model and security pass runs before the verifiers, so plan-verifier
-and architecture-reviewer check the code that will be committed and run once.
+The cross-model and security pass runs before architecture-reviewer, so it
+checks the code that will be committed and runs once. plan-verifier runs
+last, on the committed work: its matrix needs the commit of every AC.
 security-reviewer (Claude) and critic in `security` mode (Codex) review the
 same diff independently; neither sees the other's report. critic (security)
 runs only when the diff routes untrusted input into a prompt, secret,
@@ -49,7 +51,7 @@ value is a second agent, one that did not write the code, covering the gaps.
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
 | [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `sonnet`, `effort: high`; pass `model: opus` for a cross-package diff over ~15 code files | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref), optional plan | Architecture Review |
-| [plan-verifier](plan-verifier.md) | Trace finished code to every plan item and requirement, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook), Write (reports hook) | report file only | spec path + plan text, Implementation Report, diff scope | Plan Verification |
+| [plan-verifier](plan-verifier.md) | Final read-only gate on committed work: matrix AC → task → test → commit, every plan item, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook) | no (report returned as text) | spec path + plan text, Implementation Report, base ref of the implementation commits | Plan Verification |
 | [doc-writer](doc-writer.md) | Turn a plan, report or diff into docs with Mermaid diagrams in the right section | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (read-only hook) | docs paths only | material + feature | docs, Documentation Report |
 | [critic](critic.md) | Independent second model: run Codex on a plan, a diff or a security pass, then verify each Codex finding against the code | `sonnet` (Codex does the review) | Read, Grep, Glob, Bash (codex hook), Write (reports hook) | report file only | mode `plan\|diff\|security` + spec path or diff scope | Critic Report |
 | [security-reviewer](security-reviewer.md) | Trace untrusted input to sinks in a diff with the DevDigest threat model | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref) | Security Review |
@@ -69,7 +71,7 @@ three levels below the main session (docs, checked 2026-12-22).
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `tests` | test-writer (Edit/Write) | allows only `server\|reviewer-core\|mcp/test/**/*.ts` and `client/src/**/*.test.ts(x)` |
 | [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `docs` | doc-writer (Edit/Write) | allows only `README.md`, `AGENTS.md`, `TESTING.md`, `docs/architecture\|experiments/*.md`, `<pkg>/docs/**/*.md`; blocks `INSIGHTS.md`, `CLAUDE.md`, `specs/`, `docs/agent-prompts\|skills\|superpowers/` |
 | [`../hooks/codex-bash.sh`](../hooks/codex-bash.sh) | critic | everything `readonly-bash.sh` allows, plus `codex --version`, `codex login status`, `sleep <1-170>` (to wait on a Codex run Bash moved to the background), `codex review --uncommitted\|--base <ref>\|--commit <sha> -c model="gpt-6.2-sol\|gpt-6.3-astra" < /dev/null [2>/dev/null]` and `codex exec --sandbox read-only --skip-git-repo-check -m gpt-6.2-sol\|gpt-6.3-astra "<prompt>" < /dev/null [2>/dev/null]`; the prompt may not contain `$`, backticks, quotes or backslashes; blocks other sandboxes, `--full-auto`, other models, a ref starting with `-`, any other redirect |
-| [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `reports` | architecture-reviewer, plan-verifier, security-reviewer, critic (Write) | allows only `.agent-reports/**/*.md` (gitignored) |
+| [`../hooks/write-scope.sh`](../hooks/write-scope.sh) `reports` | architecture-reviewer, security-reviewer, critic (Write) | allows only `.agent-reports/**/*.md` (gitignored) |
 | [`../hooks/implementer-guard.sh`](../hooks/implementer-guard.sh) | implementer | blocks `git commit/push/reset/checkout/switch/restore/rebase/merge/stash/clean`, `docker compose down`, Edit/Write in `server/src/db/migrations/` and `.omc/` |
 
 Bash limits are hooks because `Bash(pattern)` entries in a subagent's
@@ -91,16 +93,17 @@ implementer guard is a denylist and `verify-bash.sh` runs package scripts
 | Implementation Report | implementer | caller, reviewers | Status `done\|partial\|blocked` · Steps · Files changed · Skills applied (quoted checklist item) · Verification (command + result) · Plan deviation · Not done · For architecture/security review |
 | Test Report | test-writer | caller, plan-verifier | Status · Tests added (covers, catches which regression) · Existing tests changed · Skills applied · Verification · Source defects / blockers · Not covered |
 | Architecture Review | architecture-reviewer | caller → implementer | Verdict `PASS\|FINDINGS` · Findings table (Severity Important/Nit/Pre-existing, File:Line, Rule, Issue, Evidence, Smallest fix) · Dimensions checked (module boundaries, dependencies, contracts, coupling, data flow, prompt assembly) · Skills applied · Not checked |
-| Plan Verification | plan-verifier | caller → implementer / test-writer | Verdict `COMPLETE\|GAPS\|BLOCKED` with status counts · per-item tables (Acceptance criteria, Steps, Test plan) with status `PASS\|PARTIAL\|MISSING\|UNVERIFIABLE` + evidence · Scope · Gaps |
+| Plan Verification | plan-verifier | caller → implementer / test-writer | Verdict `COMPLETE\|GAPS\|BLOCKED` with status counts · traceability matrix (AC → task → test → commit) and per-item tables (Steps, Test plan) with status `PASS\|PARTIAL\|MISSING\|UNVERIFIABLE` + evidence · Scope · Gaps |
 | Critic Report | critic | caller → user (plan) / implementer (diff) | Codex version + model · Verdict counts · table (Codex severity, File:Line, claim, Confirmed\|Rejected\|Unverified, evidence) · Noticed, not from Codex — or `Codex unavailable` |
 | Security Review | security-reviewer | caller → implementer | Verdict `PASS\|FINDINGS` · Findings (Confidence HIGH/MEDIUM, sink, File:Line, source → sink path, impact, smallest fix) · Guards checked and holding · Pre-existing · Not checked |
 | Documentation Report | doc-writer | caller | Files written (Diátaxis type) · Diagrams · Claims checked (`file:line`) · Follow-ups |
 | Clarification needed | any agent | caller → user | ≤5 questions with options + forced assumption |
 
-Reviewers (architecture-reviewer, plan-verifier, security-reviewer, critic)
+Reviewers (architecture-reviewer, security-reviewer, critic)
 write the full artifact to `.agent-reports/<feature>/<agent>.md` and return
-only the verdict, one line per problem and the path, so an 80-row matrix does
-not pass through the caller's context. Open the file when the user asks for
+only the verdict, one line per problem and the path, so a long table does
+not pass through the caller's context. plan-verifier is read-only and
+returns its report as text, PASS rows one line each. Open the file when the user asks for
 the full tables. Reports live outside `.claude/`: Claude Code treats any
 write there as a sensitive file and asks for permission each time, even
 under an allowlist (checked 2026-12-20). Every reviewer collects the diff with

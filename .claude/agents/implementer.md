@@ -103,7 +103,7 @@ Run for every package you changed and keep the command and output tail:
 Status: done | partial | blocked
 
 ## Steps
-1. <step title> — done | skipped | blocked — files: `path`, `path`
+1. <step title> — Covers: AC-<n> — done | skipped | blocked — files: `path`, `path` — test: `<test file> › <test name>`
 
 ## Files changed
 <git diff --stat output>

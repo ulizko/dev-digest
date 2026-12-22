@@ -161,9 +161,9 @@ Mode: multi | single
 <multi:>
 - Steps <1–3> — `implementer` (one agent for dependent steps)
 - Steps <4> — `implementer` in parallel with <1–3> (own files)
-- Then: [`test-writer`] → `critic` (diff) [+ `security-reviewer`] → `plan-verifier` + `architecture-reviewer` → `doc-writer`
+- Then: [`test-writer`] → `critic` (diff) [+ `security-reviewer`] → `architecture-reviewer` → `doc-writer` → commit → `plan-verifier` (final)
 <single:>
-- Main session runs steps 1–n in order, then `critic` (diff) [+ `security-reviewer`] per root `AGENTS.md` → `plan-verifier` + `architecture-reviewer`.
+- Main session runs steps 1–n in order, then `critic` (diff) [+ `security-reviewer`] per root `AGENTS.md` → `architecture-reviewer` → commit → `plan-verifier` (final).
 
 ## Contracts and migrations
 - <vendor/shared change + copy step, or "none">
