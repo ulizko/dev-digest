@@ -29,7 +29,6 @@ Rounds: arch 0/2 · bugs 0/2 · verifier 0/2
 Snapshots: <phase> r<n> before <tree> after <tree>
 Reports: <agent> → <report path>
 Accepted: <finding> — <user's reason>
-Tokens: <agent> <subagent_tokens>
 ```
 
 A snapshot is `./scripts/tree-snapshot.sh` (tree hash of the working tree,
@@ -118,8 +117,9 @@ review before them would review code that no longer exists.
    - `GAPS` → an implementer with the gap rows (code and missing tests), a
      new commit after yes, plan-verifier again on the same `BASE`. Still
      gaps after round 2: ask the user.
-5. Report: commits, verdict, `Accepted` findings with reasons, and the
-   `Tokens` lines.
+5. Report: commits, verdict and `Accepted` findings with reasons.
+6. Follow `.claude/skills/workflow-retro/SKILL.md` for this slug: tokens,
+   agents in order, what went wrong or right, proposals for the user.
 
 ## Hand-off cheat sheet
 
