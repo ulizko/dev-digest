@@ -1,6 +1,6 @@
 # Spec: Project Context — document discovery and page
 Spec ID: SPEC-01
-Status: approved
+Status: implemented
 Supersedes: none
 
 ## Problem and user
