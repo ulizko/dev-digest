@@ -7,7 +7,9 @@ that commits.
 ```
 request ─▶ researcher (optional: facts from repo / web)
         ─▶ brainstorm (optional: rough request or open design choice) ─▶ user picks an option
-        ─▶ spec-creator (new feature) ─▶ blocking questions ─▶ user ─▶ draft spec ─▶ user approves
+        ─▶ spec-creator (new feature: what and why) ∥ researcher × N (one per question)
+             ─▶ blocking questions ─▶ user ─▶ draft spec, open points as [NEEDS CLARIFICATION]
+             ─▶ all closed ─▶ user approves
              saved as <pkg>/specs/SPEC-NN-<slug>.md, or specs/ at the root when several packages
         ─▶ implementation-planner ─▶ mode question (multi / single) + requirement questions ─▶ user
              ─▶ Implementation Plan (.agent-reports/<spec-slug>/implementation-plan.md) ─▶ critic (plan) ─▶ user approves
@@ -41,7 +43,7 @@ value is a second agent, one that did not write the code, covering the gaps.
 |---|---|---|---|---|---|---|
 | [researcher](researcher.md) | Answer one concrete question from the repo or external sources | `sonnet` | Read, Grep, Glob, Bash (read-only hook), WebSearch, WebFetch | no | question + scope (package, library, version) | Repository / External research report |
 | [brainstorm](brainstorm.md) | Turn a rough request into 2–3 approaches with trade-offs and the questions only the user can answer; no steps, no code | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | raw request, ticket text, prototype | Options Brief (text) |
-| [spec-creator](spec-creator.md) | Turn a request and the user's design sources into an SDD spec (what and why) with EARS acceptance criteria; blocking questions first, the rest in Open questions | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook), Write | spec file only (prompt rule, no hook) | request + design sources (text, Figma frames passed by the caller, screenshots, code) | Clarification needed, then a `draft` spec |
+| [spec-creator](spec-creator.md) | Turn a request and the user's design sources into an SDD spec (what and why) with EARS acceptance criteria; six clarification categories, blocking questions first, the rest as `[NEEDS CLARIFICATION]`; code and doc research delegated to parallel researchers | `opus`, `effort: medium`; preloads 6 skills | Read, Grep, Glob, Bash (read-only hook), Write, Edit, WebFetch, Agent (researcher only, prompt rule), devdigest MCP read tools (`list_agents`, `get_findings`, `get_conventions`, `get_blast_radius`) | spec file only (prompt rule, no hook) | request + design sources (text, Figma frames passed by the caller, screenshots, links, code) | Clarification needed, then a `draft` spec |
 | [implementation-planner](implementation-planner.md) | Check an approved spec or ticket against the code, ask about gaps, recommend improvements, settle multi- or single-agent mode, then plan what and where (not code); never writes specs | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | approved spec path or ticket with ACs, `mode: multi\|single` if known | Clarification needed, then Implementation Plan (text; main session saves it to `.agent-reports/`, never `specs/`) |
 | [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
@@ -51,8 +53,11 @@ value is a second agent, one that did not write the code, covering the gaps.
 | [critic](critic.md) | Independent second model: run Codex on a plan, a diff or a security pass, then verify each Codex finding against the code | `sonnet` (Codex does the review) | Read, Grep, Glob, Bash (codex hook), Write (reports hook) | report file only | mode `plan\|diff\|security` + spec path or diff scope | Critic Report |
 | [security-reviewer](security-reviewer.md) | Trace untrusted input to sinks in a diff with the DevDigest threat model | `opus`, `effort: high` | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref) | Security Review |
 
-All eleven: no `Agent` tool (no nested subagents), no `AskUserQuestion`
-(Claude Code removes it from subagents), no commits.
+All eleven: no `AskUserQuestion` (Claude Code removes it from subagents),
+no commits. Only spec-creator has the `Agent` tool, to fan out researchers;
+`Agent(researcher)` is ignored in a subagent's `tools` (it works only for
+`claude --agent`), so "researcher only" is a prompt rule. Nesting stops at
+three levels below the main session (docs, checked 2026-12-22).
 
 ## Guard hooks
 
@@ -79,7 +84,7 @@ implementer guard is a denylist and `verify-bash.sh` runs package scripts
 |---|---|---|---|
 | Research report | researcher | caller | Answer + confidence · Findings with evidence (`file:line` or quote + URL + date) · References / Sources · Not found |
 | Options Brief | brainstorm | user (picks an option), spec-creator | Problem · Constraints found (`path:line`) · Options (what changes, data, user sees, +/−, size) · Recommendation · Questions for the user · Out of scope |
-| Spec | spec-creator | user (approval), implementation-planner, critic (plan), plan-verifier | `Spec ID` · `Status` · `Supersedes` · Problem and user · Goals / Non-goals · User stories · Acceptance criteria (EARS, `AC-n`) · Edge cases · Non-functional requirements · Inputs and provenance · Untrusted inputs · Open questions (incl. `Proposal:`) |
+| Spec | spec-creator | user (approval), implementation-planner, critic (plan), plan-verifier | `Spec ID` · `Status` · `Supersedes` · Problem and user · Goals / Non-goals · User stories · Acceptance criteria (EARS, `AC-n`) · Edge cases · Non-functional requirements · Inputs and provenance · Untrusted inputs · Open questions (every inline `[NEEDS CLARIFICATION]`, then `Proposal:` lines) |
 | Implementation Plan | implementation-planner | user (approval), implementer or main session, plan-verifier | `Spec` · `Mode` · Requirements check (`AC-n` → steps, gaps) · Recommendations · Affected modules · Constraints with `path:line` · Skills for implementer · Steps (`Covers: AC-n`, files, change, skills, test, Verify command) · Agent routing (by mode) · Contracts/migrations · Test plan · Risks · For architecture/security review |
 | Implementation Report | implementer | caller, reviewers | Status `done\|partial\|blocked` · Steps · Files changed · Skills applied (quoted checklist item) · Verification (command + result) · Plan deviation · Not done · For architecture/security review |
 | Test Report | test-writer | caller, plan-verifier | Status · Tests added (covers, catches which regression) · Existing tests changed · Skills applied · Verification · Source defects / blockers · Not covered |
@@ -153,8 +158,14 @@ routing table; architecture-reviewer reads `next-best-practices` for
 only checks that the plan's skills appear in "Skills applied". doc-writer
 preloads `mermaid-diagram`. security-reviewer preloads `security` (OWASP,
 generic) and carries the DevDigest threat model in its own prompt. critic
-preloads none: the review is Codex's. spec-creator preloads none: a spec
-names no files, so no placement skill applies.
+preloads none: the review is Codex's. spec-creator preloads six skills as
+project knowledge, not coding guides: `onion-architecture` (module
+boundaries), `ui-architecture` (UI and UX; the course's
+`frontend-architecture`), `security` (untrusted input, security NFRs),
+`mermaid-diagram` (flow diagrams), `zod` (contract shapes) and
+`engineering-insights` (where module traps are written down). The spec's
+Untrusted inputs, Inputs and provenance and contract parts depend on
+`security`, `onion-architecture` and `zod`: keep them.
 
 ## Codex (critic)
 
