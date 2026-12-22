@@ -30,9 +30,9 @@ automatically).
 
 ## Agents
 Map of the set: `.claude/agents/README.md`. A fresh session runs an approved
-plan with `/execute-plan <spec path> <plan path>`
-(`.claude/skills/execute-plan/SKILL.md`: the order below, what to hand each
-agent, the commit and the final plan-verifier).
+plan with `/implement <spec path> <plan path>` (`/implement resume <slug>`
+continues it; `.claude/skills/implement/SKILL.md`: the order below, the fix
+loops, what to hand each agent, the commits and the final plan-verifier).
 Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
 `brainstorm` (read-only, options before a plan),
 `spec-creator` (writes SDD specs only), `implementation-planner`

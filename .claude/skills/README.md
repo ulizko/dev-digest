@@ -20,7 +20,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [ui-architecture](ui-architecture/SKILL.md) | Frontend | Where pages, components, hooks, strings and tests go in `client/` |
 | [onion-architecture](onion-architecture/SKILL.md) | Backend | Route → service → repository/ports layering in `server/`; adapters at the edge |
 | [spec-review](spec-review/SKILL.md) | Shared | Checklist and change rules for an SDD spec: spec-creator self-check, approval, implementation-planner gate, critic (plan) |
-| [execute-plan](execute-plan/SKILL.md) | Shared | Manual only (`/execute-plan <spec> <plan>`): runs an approved plan — implementer, test gaps, bug hunt, boundaries, docs, commit, plan-verifier |
+| [implement](implement/SKILL.md) | Shared | Manual only (`/implement <spec> <plan>`, `/implement resume <slug>`): runs an approved plan — code, architecture loop, bug hunt, docs, commit, plan-verifier |
 | [pr-self-review](pr-self-review/SKILL.md) | Shared | Manual only (`/pr-self-review`): routes the uncommitted diff to the skills above, read-only report |
 
 ## What Are Skills?

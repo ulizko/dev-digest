@@ -89,11 +89,7 @@ if [ $RULES_ONLY -eq 1 ]; then
   exit
 fi
 
-tmp_index=$(mktemp)
-cp "$(git rev-parse --git-path index)" "$tmp_index"
-GIT_INDEX_FILE=$tmp_index git add -A
-tree=$(GIT_INDEX_FILE=$tmp_index git write-tree)
-rm -f "$tmp_index"
+tree=$("$ROOT/scripts/tree-snapshot.sh")
 key="$tree-$(printf '%s ' "${PKGS[@]}" "it=$IT" | shasum | cut -c1-12)"
 cache="$LOGDIR/$key.txt"
 
