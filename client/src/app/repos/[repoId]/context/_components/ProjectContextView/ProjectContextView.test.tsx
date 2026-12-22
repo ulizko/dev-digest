@@ -15,9 +15,9 @@ const LIST: ProjectDocumentList = {
   cloned: true,
   last_synced_at: new Date(Date.now() - 3 * 3_600_000).toISOString(),
   documents: [
-    { path: "docs/Architecture.md", type: "docs", state: "usable", tokens: 1200 },
-    { path: "e2e/docs/specs/login.md", type: "specs", state: "usable", tokens: 34 },
-    { path: "insights/huge.md", type: "insights", state: "too_large" },
+    { path: "docs/Architecture.md", type: "docs", state: "usable", tokens: 1200, agent_count: 0 },
+    { path: "e2e/docs/specs/login.md", type: "specs", state: "usable", tokens: 34, agent_count: 0 },
+    { path: "insights/huge.md", type: "insights", state: "too_large", agent_count: 0 },
   ],
 };
 
@@ -131,6 +131,8 @@ describe("ProjectContextView", () => {
   });
 
   const docRoute = `${listRoute}/document?path=docs/Architecture.md`;
+  const usedBy = (agent_count: number) => () =>
+    json({ ...LIST, documents: [{ ...LIST.documents[0]!, agent_count }] });
   const textAnswer = (text: string) => () =>
     json({ path: "docs/Architecture.md", state: "usable", text, tokens: Math.ceil(text.length / 4) });
   const open = async (name: string) => {
@@ -138,6 +140,40 @@ describe("ProjectContextView", () => {
     fireEvent.click(row(name));
   };
   const preview = () => screen.getByRole("region", { name: "docs/Architecture.md" });
+
+  it.each([
+    [0, "Used by 0 agents"],
+    [1, "Used by 1 agent"],
+    [2, "Used by 2 agents"],
+  ])("says how many agents use the selected document: %i", async (count, text) => {
+    routes[listRoute] = usedBy(count);
+    routes[docRoute] = textAnswer("");
+    renderView();
+    await open("Architecture.md");
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it("shows a changed agent count when the page is reopened within 30 s", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const page = () => (
+      <QueryClientProvider client={qc}>
+        <IntlProvider>
+          <ProjectContextView repoId="r1" />
+        </IntlProvider>
+      </QueryClientProvider>
+    );
+    routes[listRoute] = usedBy(1);
+    routes[docRoute] = textAnswer("");
+    const first = render(page());
+    await open("Architecture.md");
+    expect(screen.getByText("Used by 1 agent")).toBeTruthy();
+    first.unmount();
+
+    routes[listRoute] = usedBy(2);
+    render(page());
+    await open("Architecture.md");
+    expect(await screen.findByText("Used by 2 agents")).toBeTruthy();
+  });
 
   it("renders the Markdown without scripts, event handlers or images", async () => {
     routes[docRoute] = textAnswer(

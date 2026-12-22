@@ -7,7 +7,7 @@ import type { ProjectDocumentList } from "@devdigest/shared";
 import { AppShell } from "@/components/app-shell";
 import { useProjectDocuments } from "@/lib/hooks/project-context";
 import { DocumentList } from "./_components/DocumentList";
-import { DocumentPreview } from "./_components/DocumentPreview";
+import { DocumentPreview } from "@/components/document-preview";
 import { useRefresh } from "./hooks";
 import { s } from "./styles";
 
@@ -54,9 +54,12 @@ export function ProjectContextView({ repoId }: { repoId: string }) {
             {selected === null ? (
               <p style={{ ...s.preview, ...s.muted }}>{t("preview.none")}</p>
             ) : (
-              <section aria-label={selected} tabIndex={0} style={s.preview}>
-                <DocumentPreview repoId={repoId} path={selected} />
-              </section>
+              <div style={s.detail}>
+                <UsedBy agents={data.documents.find((d) => d.path === selected)?.agent_count} />
+                <section aria-label={selected} tabIndex={0} style={s.preview}>
+                  <DocumentPreview repoId={repoId} path={selected} />
+                </section>
+              </div>
             )}
           </div>
         )}
@@ -88,6 +91,11 @@ export function ProjectContextView({ repoId }: { repoId: string }) {
       </div>
     </AppShell>
   );
+}
+
+function UsedBy({ agents }: { agents: number | undefined }) {
+  const t = useTranslations("context");
+  return agents === undefined ? null : <p style={s.muted}>{t("usedBy", { count: agents })}</p>;
 }
 
 function Footer({ list }: { list: ProjectDocumentList }) {

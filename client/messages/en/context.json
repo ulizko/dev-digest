@@ -21,6 +21,30 @@
   "noMatch": "No matching documents",
   "tokens": "≈ {count, plural, one {# token} other {# tokens}}",
   "tooLarge": "Too large (over {limit, number} characters)",
+  "usedBy": "Used by {count, plural, one {# agent} other {# agents}}",
+  "reason": {
+    "not_found": "Not found",
+    "too_large": "Too large (over {limit, number} characters)",
+    "outside_folders": "Outside the search folders",
+    "link_or_outside": "A link, or leads outside the repository",
+    "not_cloned": "Repository is not cloned"
+  },
+  "attach": {
+    "title": "Project context",
+    "count": "{attached} of {total} attached",
+    "total": "≈ {count, plural, one {# token} other {# tokens}} per prompt",
+    "warning": "Over {limit, number} tokens per prompt: every review costs noticeably more.",
+    "hint": "Attached documents are added to every review prompt of this agent, as untrusted data.",
+    "orderHint": "Drag rows or use the arrows to reorder — earlier documents appear earlier in the prompt.",
+    "orderHintFiltered": "Clear the filter to reorder.",
+    "limit": "Limit reached: at most {limit} documents can be attached.",
+    "attach": "Attach {path}",
+    "preview": "Preview",
+    "previewOf": "Preview {path}",
+    "dragHandle": "Drag {path} to reorder",
+    "moveUp": "Move {path} up",
+    "moveDown": "Move {path} down"
+  },
   "preview": {
     "none": "Select a document to preview it.",
     "notFound": "Document not found",

@@ -16,6 +16,7 @@ export {
   assemblePrompt,
   wrapUntrusted,
   type PromptParts,
+  type PromptDocument,
   type PromptIntent,
   type AssembledPrompt,
   type PromptSectionName,

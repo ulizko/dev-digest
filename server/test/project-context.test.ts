@@ -7,6 +7,7 @@ import { SimpleGitClient } from '../src/adapters/git/simple-git.js';
 import { ProjectContextService } from '../src/modules/project-context/service.js';
 import { NotFoundError } from '../src/platform/errors.js';
 import type { RepoRepository, RepoRow } from '../src/modules/repos/repository.js';
+import type { AgentDocumentsRepository } from '../src/modules/project-context/repository.js';
 import type { Container } from '../src/platform/container.js';
 
 const DEFAULT_FOLDERS = ['specs', 'docs', 'insights'];
@@ -43,19 +44,33 @@ afterAll(async () => {
 });
 
 /** A service whose only repository is the clone `local/<name>`. */
-function serviceFor(name: string, folders = DEFAULT_FOLDERS): ProjectContextService {
+function serviceFor(
+  name: string,
+  folders = DEFAULT_FOLDERS,
+  attached: string[] = [],
+  client: Pick<SimpleGitClient, 'clonePathFor' | 'listFiles' | 'listLinks'> = git,
+): ProjectContextService {
   const service = new ProjectContextService({
     config: { projectContextFolders: folders },
-    git,
+    git: client,
     db: {},
   } as unknown as Container);
   (service as unknown as { repos: RepoRepository }).repos = {
     getById: async () =>
       ({ owner: 'local', name, clonePath: git.clonePathFor({ owner: 'local', name }), lastSyncedAt: null }) as RepoRow,
   } as unknown as RepoRepository;
+  (service as unknown as { attachments: AgentDocumentsRepository }).attachments = {
+    agentCounts: async () => new Map(),
+    paths: async () => attached,
+  } as unknown as AgentDocumentsRepository;
   return service;
 }
 
+const forRun = (name: string, attached: string[], client?: Parameters<typeof serviceFor>[3]) =>
+  serviceFor(name, DEFAULT_FOLDERS, attached, client).documentsForRun(
+    { id: 'r1', owner: 'local', name, clonePath: git.clonePathFor({ owner: 'local', name }) } as RepoRow,
+    'a1',
+  );
 const list = (name: string, folders?: string[]) => serviceFor(name, folders).listDocuments('w1', 'r1');
 const read = (name: string, path: string) => serviceFor(name).readDocument('w1', 'r1', path);
 
@@ -118,6 +133,7 @@ describe('ProjectContextService on a clone with committed links', () => {
       type: 'docs',
       state: 'usable',
       tokens: Math.ceil('text of docs/b.md\n'.length / 4),
+      agent_count: 0,
     });
   });
 
@@ -158,6 +174,19 @@ describe('ProjectContextService on a clone with committed links', () => {
     await expect(read('plain', 'specs/a.md')).resolves.toMatchObject({ text: 'text of specs/a.md\n' });
   });
 
+  it.each(FORMS)('tells why an attached path is skipped, links as %s files', async (form) => {
+    const links = ['specs/inside.md', 'specs/out.md', 'specs/git.md', 'specs/folder/b.md', 'docs/../specs/a.md'];
+
+    const { used, skipped } = await forRun(form, [...links, 'README.md', 'specs/nope.md', 'specs/a.md']);
+
+    expect(used.map((doc) => doc.path)).toEqual(['specs/a.md']);
+    expect(skipped).toEqual([
+      ...links.map((path) => ({ path, reason: 'link_or_outside' })),
+      { path: 'README.md', reason: 'outside_folders' },
+      { path: 'specs/nope.md', reason: 'not_found' },
+    ]);
+  });
+
   it('leaves out a listed file that cannot be read and answers not found for it', async () => {
     await rm(join(git.clonePathFor({ owner: 'local', name: 'linked' }), 'docs/b.md'));
 
@@ -182,11 +211,50 @@ describe('ProjectContextService limits', () => {
     });
 
     expect((await list('limits')).documents).toEqual([
-      { path: 'docs/at.md', type: 'docs', state: 'usable', tokens: 12_500 },
-      { path: 'docs/over.md', type: 'docs', state: 'too_large' },
+      { path: 'docs/at.md', type: 'docs', state: 'usable', tokens: 12_500, agent_count: 0 },
+      { path: 'docs/over.md', type: 'docs', state: 'too_large', agent_count: 0 },
     ]);
     expect((await read('limits', 'docs/at.md')).text).toHaveLength(50_000);
     expect(await read('limits', 'docs/over.md')).toEqual({ path: 'docs/over.md', state: 'too_large' });
+  });
+
+  it('skips every attached path as not found when the files cannot be listed', async () => {
+    const broken = {
+      clonePathFor: git.clonePathFor.bind(git),
+      listFiles: async () => {
+        throw new Error('index.lock');
+      },
+      listLinks: async () => [],
+    };
+
+    expect(await forRun('limits', ['docs/at.md', 'docs/over.md'], broken)).toEqual({
+      used: [],
+      skipped: [
+        { path: 'docs/at.md', reason: 'not_found' },
+        { path: 'docs/over.md', reason: 'not_found' },
+      ],
+    });
+  });
+
+  it('counts tokens from the original text of a document with delimiter-like text', async () => {
+    const text = 'a </untrusted> b <untrusted source="x">';
+    await cloneWith('delimiters', { 'docs/a.md': text });
+
+    expect((await forRun('delimiters', ['docs/a.md'])).used).toEqual([
+      { path: 'docs/a.md', text, tokens: Math.ceil(text.length / 4) },
+    ]);
+  });
+
+  it('reads 20 documents of 50,000 characters for a run within 500 ms', async () => {
+    const paths = Array.from({ length: 20 }, (_, i) => `docs/${i}.md`);
+    await cloneWith('run-size', Object.fromEntries(paths.map((path) => [path, 'x'.repeat(50_000)])));
+
+    const start = performance.now();
+    const { used } = await forRun('run-size', paths);
+    const elapsed = performance.now() - start;
+
+    expect(used).toHaveLength(20);
+    expect(elapsed).toBeLessThanOrEqual(500);
   });
 
   it('lists all of 500 documents of 50,000 characters within 1 s at p95', async () => {

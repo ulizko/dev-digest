@@ -234,6 +234,8 @@ export interface GitClient {
   sync(repo: RepoRef): Promise<{ head: string }>;
   /** Regular committed files (never links), or null when there is no clone. */
   listFiles(repo: RepoRef): Promise<string[] | null>;
+  /** Committed links, whichever form the checkout gave them; empty when there is no clone. */
+  listLinks(repo: RepoRef): Promise<string[]>;
   currentHead(repo: RepoRef): Promise<string>;
   diff(repo: RepoRef, base: string, head: string): Promise<UnifiedDiff>;
   /**

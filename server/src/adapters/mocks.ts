@@ -294,6 +294,9 @@ export class MockGitClient implements GitClient {
   async listFiles(): Promise<string[] | null> {
     return Object.keys(this.opts.files ?? {});
   }
+  async listLinks(): Promise<string[]> {
+    return [];
+  }
   async sync(repo: RepoRef): Promise<{ head: string }> {
     this.syncs.push({ repo });
     // After a sync, HEAD advances to syncedHead (or stays at head if unset).

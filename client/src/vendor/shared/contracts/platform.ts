@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Provider } from './knowledge.js';
 import { SeverityCounts } from './findings.js';
+import { UnusableReason } from './trace.js';
 
 /**
  * Platform / scaffolding DTOs owned by F1:
@@ -256,6 +257,7 @@ export const ProjectDocument = z.object({
   type: z.string(),
   state: ProjectDocumentState,
   tokens: z.number().int().nonnegative().optional(),
+  agent_count: z.number().int().nonnegative(),
 });
 export type ProjectDocument = z.infer<typeof ProjectDocument>;
 
@@ -274,6 +276,19 @@ export const ProjectDocumentText = z.object({
   tokens: z.number().int().nonnegative().optional(),
 });
 export type ProjectDocumentText = z.infer<typeof ProjectDocumentText>;
+
+/** The documents attached to one owner for one repository, in attached order. */
+export const DocumentAttachments = z.object({
+  attachments: z.array(
+    z.object({
+      path: z.string(),
+      state: z.enum(['usable', 'unusable']),
+      reason: UnusableReason.optional(),
+      tokens: z.number().int().nonnegative().optional(),
+    }),
+  ),
+});
+export type DocumentAttachments = z.infer<typeof DocumentAttachments>;
 
 export const RefreshStatus = z.object({
   id: z.string().optional(),

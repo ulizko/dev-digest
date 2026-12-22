@@ -246,12 +246,20 @@ export class SimpleGitClient implements GitClient {
   }
 
   async listFiles(repo: RepoRef): Promise<string[] | null> {
+    return this.indexPaths(repo, ['100644', '100755']);
+  }
+
+  async listLinks(repo: RepoRef): Promise<string[]> {
+    return (await this.indexPaths(repo, ['120000'])) ?? [];
+  }
+
+  private async indexPaths(repo: RepoRef, modes: string[]): Promise<string[] | null> {
     if (!(await this.exists(join(this.clonePathFor(repo), '.git')))) return null;
     const raw = await this.git(repo).raw(['ls-files', '-s', '-z']);
     // `<mode> <sha> <stage>\t<path>`; a committed link is mode 120000 in both checkout forms.
     return raw
       .split('\0')
-      .filter((entry) => entry.startsWith('100644 ') || entry.startsWith('100755 '))
+      .filter((entry) => modes.includes(entry.slice(0, entry.indexOf(' '))))
       .map((entry) => entry.slice(entry.indexOf('\t') + 1));
   }
 

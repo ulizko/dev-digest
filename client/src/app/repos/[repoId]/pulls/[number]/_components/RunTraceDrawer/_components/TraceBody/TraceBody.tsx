@@ -9,6 +9,7 @@ import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
 import { formatSeconds, formatTokens } from "../../helpers";
 import { formatCost } from "@/lib/format-cost";
+import { MAX_DOCUMENT_CHARS } from "@/lib/project-context";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
@@ -18,6 +19,7 @@ import { Row, Stat } from "../atoms";
 
 export function TraceBody({ trace, findings }: { trace: RunTrace; findings: FindingRecord[] }) {
   const t = useTranslations("runs");
+  const tc = useTranslations("context");
   const stats = trace.stats;
   return (
     <>
@@ -38,15 +40,23 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           </Row>
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
-              {trace.specs_read.length === 0 ? (
+              {!trace.documents?.length ? (
                 <span style={s.specsNone}>{t("trace.config.none")}</span>
               ) : (
-                trace.specs_read.map((sp, i) => (
-                  <span key={i} className="mono" style={s.spec}>
-                    {sp}
+                trace.documents.map((d) => (
+                  <span key={d.path} style={s.spec}>
+                    <span className="mono">{d.path}</span>
+                    <span style={s.specsNone}>{t("trace.prompt.tokens", { count: d.tokens })}</span>
                   </span>
                 ))
               )}
+              {trace.skipped_documents?.map((d) => (
+                <span key={d.path} style={s.spec}>
+                  <span style={s.skipped}>{t("trace.config.skipped")}</span>
+                  <span className="mono">{d.path}</span>
+                  <span style={s.specsNone}>{tc(`reason.${d.reason}`, { limit: MAX_DOCUMENT_CHARS })}</span>
+                </span>
+              ))}
             </div>
           </Row>
         </div>

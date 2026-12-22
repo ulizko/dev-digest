@@ -219,11 +219,18 @@ sequenceDiagram
    символів, repo skeleton, rank note («N файлів у top-5% за кількістю залежностей»).
    Помилки тут лише пишуться в лог.
 3. `taskLine(pull)` формує інструкцію задачі. Головне правило в ній: не приховувати security/correctness-проблеми.
-4. Виклик рушія **`reviewPullRequest`** (розділ 6).
+4. Прикріплені до агента документи цього репо читаються з клону один раз, до першого
+   LLM-виклику (`ProjectContextService.documentsForRun`). Непридатні пропускаються, кожен із
+   рядком `warning: skipped attached document <path> — <reason>` у лозі run; якщо падає сама
+   перевірка, пропускаються всі як не знайдені. Run у будь-якому разі триває. Далі
+   викликається рушій **`reviewPullRequest`** (розділ 6).
 5. Запис результату: `insertReview` (verdict, summary, score, model) → `insertFindings` →
    `markReviewed(pull.id, headSha)` → `completeAgentRun` (`done`, токени, тривалість,
    grounding, `blockers = countBlockers(findings, agent.ciFailOn)`) → `saveRunTrace`
-   (один JSON-документ з повним промптом, raw output і логом) → `runBus.complete(runId)`.
+   (один JSON-документ з повним промптом, raw output і логом; `documents` зі шляхом та оцінкою
+   токенів, ті самі шляхи, що й у `specs_read`, та `skipped_documents` зі шляхом і причиною;
+   trace невдалого чи скасованого run не називає документів поза своїм логом) →
+   `runBus.complete(runId)`.
 6. Помилка або cancel одного агента записує `failed`/`cancelled` з текстом помилки і
    trace. Інші агенти продовжують роботу.
 
@@ -235,7 +242,8 @@ sequenceDiagram
    (`server/src/modules/reviews/constants.ts`). `map-reduce` робить окремий виклик на
    кожен файл, якщо так налаштовано агента.
 2. **`assemblePrompt`** (`reviewer-core/src/prompt.ts`):
-   - system = промпт агента + `INJECTION_GUARD`;
+   - system = промпт агента + `INJECTION_GUARD`, плюс правило про документи проєкту, якщо є
+     `specs` (`reviewer-core/README.md`, "Pipeline");
    - user = task, `## PR intent`, PR description (обрізаний до 4000 символів), skills,
      memory, repo skeleton, specs, callers, diff.
    - `## PR intent` необов'язковий (`ReviewInput.intent`): category, summary, scope і
@@ -244,7 +252,12 @@ sequenceDiagram
      для `low` додається примітка про низьку впевненість). Без intent секції немає.
      Відрендерена секція зберігається як `trace.prompt_assembly.intent`.
 
-   Усе зовнішнє обгорнуте в `<untrusted source="…">`, а спроби закрити тег екрануються.
+   - `specs` — прикріплені документи (`{path, text}`), по блоку на кожен під
+     `## Project context`, шлях — у рядку `path:` всередині блоку. Кожен map-reduce виклик
+     отримує той самий набір. Секція зберігається як `trace.prompt_assembly.specs`.
+
+   Усе зовнішнє обгорнуте в `<untrusted source="…">`, а спроби закрити цей тег чи відкрити
+   підроблений екрануються.
    Кожен зібраний промпт логується однією подією `prompt <i>/<n>: …`: джерело, розмір і
    приблизні токени кожної секції, модель і run id, без тексту секцій (M8,
    `reviewer-core/README.md` "Prompt-assembly log"; `PROMPT_LOG_VERBOSE` локально додає
@@ -287,7 +300,8 @@ sequenceDiagram
   (поріг `< 0.65`), навігація `j/k`, гарячі клавіші `a`/`d`.
 - `FindingCard` → `POST /findings/:id/accept|dismiss` проставляє `accepted_at` або
   `dismissed_at` (взаємовиключно) → інвалідація `reviews`.
-- `RunTraceDrawer` (`?trace=<runId>`) → `GET /runs/:id/trace`: повний промпт, raw output і лог.
+- `RunTraceDrawer` (`?trace=<runId>`) → `GET /runs/:id/trace`: повний промпт, raw output, лог,
+  а в розділі Configuration — прочитані ("Specs read") та пропущені документи.
 
 ---
 

@@ -182,6 +182,13 @@ describe('AI contracts parse fixtures', () => {
       log: [{ t: '00.00', kind: 'info', msg: 'started' }],
     });
     expect(trace.tool_calls).toHaveLength(1);
+    expect(trace.documents).toBeUndefined();
+
+    const skipped_documents = [{ path: 'docs/gone.md', reason: 'not_found' }];
+    const withDocuments = { ...trace, documents: [{ path: 'specs/a.md', tokens: 0 }], skipped_documents };
+    expect(RunTrace.parse(withDocuments)).toEqual(withDocuments);
+    const unknown = [{ path: 'docs/gone.md', reason: 'unreadable' }];
+    expect(RunTrace.safeParse({ ...trace, skipped_documents: unknown }).success).toBe(false);
   });
 });
 

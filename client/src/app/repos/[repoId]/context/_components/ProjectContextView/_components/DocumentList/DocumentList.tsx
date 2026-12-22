@@ -3,7 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import type { ProjectDocument } from "@devdigest/shared";
-import { MAX_DOCUMENT_CHARS } from "../../constants";
+import { MAX_DOCUMENT_CHARS } from "@/lib/project-context";
 import { s } from "./styles";
 
 export function DocumentList({

@@ -31,7 +31,7 @@ const parts = {
   },
   skills: [`### Secure coding\n${C('SKILL')}`, C('SKILL_NO_HEADING')],
   memory: [C('MEMORY')],
-  specs: [C('SPEC')],
+  specs: [{ path: 'specs/a.md', text: C('SPEC') }],
   repoMap: C('REPO_MAP'),
   callers: C('CALLERS'),
 };

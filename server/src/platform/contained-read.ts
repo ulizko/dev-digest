@@ -29,6 +29,7 @@ export async function readContainedFile(
 /**
  * Like `readContainedFile`, but never follows a link, not even one that stays
  * inside the clone, and tells a text over `maxChars` apart from a refusal.
+ * NUL becomes U+FFFD, as in CommonMark: Postgres cannot store it.
  */
 export async function readContainedText(
   cloneRoot: string,
@@ -38,7 +39,8 @@ export async function readContainedText(
   // A UTF-16 unit takes at most 3 UTF-8 bytes.
   const file = await readChecked(cloneRoot, rel, maxChars * 3, { followLinks: false });
   if (!file || file === 'too_large') return file;
-  return file.text.length > maxChars ? 'too_large' : file;
+  if (file.text.length > maxChars) return 'too_large';
+  return { text: file.text.replaceAll('\0', '\uFFFD') };
 }
 
 /**

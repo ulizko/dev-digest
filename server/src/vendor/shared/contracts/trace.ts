@@ -6,6 +6,15 @@ import { z } from 'zod';
  * during the run; the full log is written once on completion.
  */
 
+export const UnusableReason = z.enum([
+  'not_found',
+  'too_large',
+  'outside_folders',
+  'link_or_outside',
+  'not_cloned',
+]);
+export type UnusableReason = z.infer<typeof UnusableReason>;
+
 export const RunEventKind = z.enum(['info', 'tool', 'result', 'error']);
 export type RunEventKind = z.infer<typeof RunEventKind>;
 
@@ -87,6 +96,9 @@ export const RunTrace = z.object({
   raw_output: z.string(),
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
+  // Both absent on traces persisted before attached documents, and on failed runs.
+  documents: z.array(z.object({ path: z.string(), tokens: z.number().int().nonnegative() })).optional(),
+  skipped_documents: z.array(z.object({ path: z.string(), reason: UnusableReason })).optional(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;

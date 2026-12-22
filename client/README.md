@@ -29,13 +29,14 @@ flowchart TD
   CONV["/repos/:repoId/conventions<br/>extracted conventions · accept / edit / reject"]
   CTX["/repos/:repoId/context<br/>Project Context · document list, preview, Refresh"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
   SKILLS["/skills<br/>skill cards · create / import drawer"] --> SKILL["/skills/:id<br/>config · preview · versioning (diff · restore)"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
+  AGENT -->|"Context tab: GET · PUT /agents/:id/documents<br/>GET /repos/:id/context · /context/document"| API
   SKILLS -->|"/skills · /skills/import(/preview)"| API
   SKILL -->|"/skills/:id · /skills/:id/versions · …/versions/:version/restore"| API
   CONV -->|"GET /repos/:id/conventions · POST …/extract<br/>PATCH · DELETE …/conventions/:conventionId"| API
@@ -47,7 +48,15 @@ On Project Context, Refresh starts a
 [resync](../server/README.md#api-map-starter), polls it every 2 s and reloads the
 documents once it is `updated`; after 120 s it reports the result as not confirmed.
 If the list fails to load, also after a successful Refresh, the page shows an error
-with Retry.
+with Retry. The selected document shows "Used by N agents".
+
+The agent editor's Context tab (`?tab=context`) attaches and orders
+[documents](../server/README.md#api-map-starter) for the repository selected in the
+sidebar; every change saves at once, and attachment controls are disabled while a save or
+a reload is in flight. A load error replaces the whole tab, even with cached data, so that stale
+data can't overwrite the stored set. `AttachmentEditor` inside the tab does no loading
+or saving of its own. The preview is shared with the Project Context page
+(`src/components/document-preview`).
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

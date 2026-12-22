@@ -13,7 +13,9 @@ export const s = {
     flex: 1,
     minHeight: 360,
   } satisfies CSSProperties,
+  detail: { display: "flex", flexDirection: "column", gap: 8, minHeight: 0 } satisfies CSSProperties,
   preview: {
+    flex: 1,
     overflow: "auto",
     border: "1px solid var(--border)",
     borderRadius: 8,

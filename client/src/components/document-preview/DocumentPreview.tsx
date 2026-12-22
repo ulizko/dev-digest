@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { ErrorState, Markdown, Skeleton } from "@devdigest/ui";
 import { ApiError } from "@/lib/api";
 import { useProjectDocument } from "@/lib/hooks/project-context";
-import { MAX_DOCUMENT_CHARS } from "../../constants";
+import { MAX_DOCUMENT_CHARS } from "@/lib/project-context";
 import { s } from "./styles";
 
 export function DocumentPreview({ repoId, path }: { repoId: string; path: string }) {

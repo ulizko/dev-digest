@@ -1,28 +1,56 @@
 import type {
+  DocumentAttachments,
   ProjectDocument,
   ProjectDocumentList,
   ProjectDocumentText,
   RepoRef,
+  UnusableReason,
 } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { readContainedText } from '../../platform/contained-read.js';
-import { NotFoundError } from '../../platform/errors.js';
+import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import { RepoRepository, type RepoRow } from '../repos/repository.js';
-import { MAX_DOCUMENT_CHARS } from './constants.js';
-import { documentType, estimateTokens } from './helpers.js';
+import { MAX_DOCUMENT_CHARS, REASON_TEXT } from './constants.js';
+import { documentType, estimateTokens, isDocumentPath } from './helpers.js';
+import { AgentDocumentsRepository } from './repository.js';
 
-/** The `.md` documents of a repository's local clone. Read-only, no LLM. */
+export interface UsableDocument {
+  path: string;
+  text: string;
+  tokens: number;
+}
+
+export interface SkippedDocument {
+  path: string;
+  reason: UnusableReason;
+}
+
+type InspectedDocument = UsableDocument | SkippedDocument;
+
+const toAttachments = (documents: InspectedDocument[]): DocumentAttachments => ({
+  attachments: documents.map((doc) =>
+    'reason' in doc
+      ? { path: doc.path, state: 'unusable', reason: doc.reason }
+      : { path: doc.path, state: 'usable', tokens: doc.tokens },
+  ),
+});
+
+/** The `.md` documents of a repository's local clone and their attachment to agents. No LLM. */
 export class ProjectContextService {
   private repos: RepoRepository;
+  private attachments: AgentDocumentsRepository;
 
   constructor(private container: Container) {
     this.repos = new RepoRepository(container.db);
+    this.attachments = new AgentDocumentsRepository(container.db);
   }
 
   async listDocuments(workspaceId: string, repoId: string): Promise<ProjectDocumentList> {
     const repo = await this.getRepo(workspaceId, repoId);
     const folders = this.container.config.projectContextFolders;
     const files = await this.committedFiles(repo);
+
+    const agentCounts = await this.attachments.agentCounts(repo.id);
 
     const documents: ProjectDocument[] = [];
     // One at a time: a repository can hold hundreds of documents.
@@ -31,10 +59,11 @@ export class ProjectContextService {
       if (type === null) continue;
       const content = await this.read(repo, path);
       if (content === null) continue;
+      const agent_count = agentCounts.get(path) ?? 0;
       documents.push(
         content === 'too_large'
-          ? { path, type, state: 'too_large' }
-          : { path, type, state: 'usable', tokens: estimateTokens(content.text) },
+          ? { path, type, state: 'too_large', agent_count }
+          : { path, type, state: 'usable', tokens: estimateTokens(content.text), agent_count },
       );
     }
 
@@ -56,6 +85,94 @@ export class ProjectContextService {
     if (content === null) throw new NotFoundError('Document not found');
     if (content === 'too_large') return { path, state: 'too_large' };
     return { path, state: 'usable', text: content.text, tokens: estimateTokens(content.text) };
+  }
+
+  async getAttachments(workspaceId: string, agentId: string, repoId: string): Promise<DocumentAttachments> {
+    const repo = await this.getAgentRepo(workspaceId, agentId, repoId);
+    return toAttachments(await this.inspect(repo, await this.attachments.paths(agentId, repo.id)));
+  }
+
+  async saveAttachments(
+    workspaceId: string,
+    agentId: string,
+    repoId: string,
+    paths: string[],
+  ): Promise<DocumentAttachments> {
+    const repo = await this.getAgentRepo(workspaceId, agentId, repoId);
+    const documents = await this.inspect(repo, paths);
+    const unusable = documents.filter((doc): doc is SkippedDocument => 'reason' in doc);
+    const refused = await this.attachments.replace(
+      agentId,
+      repo.id,
+      paths,
+      unusable.map((doc) => doc.path),
+    );
+    if (refused !== null) {
+      const { reason } = unusable.find((doc) => doc.path === refused)!;
+      throw new ValidationError(`Cannot attach ${refused}: ${REASON_TEXT[reason]}`, { path: refused, reason });
+    }
+    return toAttachments(documents);
+  }
+
+  /** What a review run of the agent reads now, in attached order. */
+  async documentsForRun(
+    repo: RepoRow,
+    agentId: string,
+  ): Promise<{ used: UsableDocument[]; skipped: SkippedDocument[] }> {
+    const paths = await this.attachments.paths(agentId, repo.id);
+    let documents: InspectedDocument[];
+    try {
+      documents = await this.inspect(repo, paths);
+    } catch {
+      // A resync can leave the index unreadable for a moment; the review goes on.
+      documents = paths.map((path) => ({ path, reason: 'not_found' }));
+    }
+    return {
+      used: documents.filter((doc): doc is UsableDocument => 'text' in doc),
+      skipped: documents.filter((doc): doc is SkippedDocument => 'reason' in doc),
+    };
+  }
+
+  private async inspect(repo: RepoRow, paths: string[]): Promise<InspectedDocument[]> {
+    if (paths.length === 0) return [];
+    const files = await this.committedFiles(repo);
+    if (files === null) return paths.map((path) => ({ path, reason: 'not_cloned' }));
+
+    const committed = new Set(files);
+    const links = new Set(
+      paths.every((path) => committed.has(path)) ? [] : await this.container.git.listLinks(this.ref(repo)),
+    );
+    const throughLink = (path: string) =>
+      path.split('/').some((_, i, segments) => links.has(segments.slice(0, i + 1).join('/')));
+
+    const documents: InspectedDocument[] = [];
+    for (const path of paths) {
+      documents.push(await this.inspectOne(repo, path, committed, throughLink(path)));
+    }
+    return documents;
+  }
+
+  private async inspectOne(
+    repo: RepoRow,
+    path: string,
+    committed: Set<string>,
+    linked: boolean,
+  ): Promise<InspectedDocument> {
+    if (!isDocumentPath(path) || linked) return { path, reason: 'link_or_outside' };
+    if (documentType(path, this.container.config.projectContextFolders) === null) {
+      return { path, reason: 'outside_folders' };
+    }
+    const content = committed.has(path) ? await this.read(repo, path) : null;
+    if (content === null) return { path, reason: 'not_found' };
+    if (content === 'too_large') return { path, reason: 'too_large' };
+    return { path, text: content.text, tokens: estimateTokens(content.text) };
+  }
+
+  private async getAgentRepo(workspaceId: string, agentId: string, repoId: string): Promise<RepoRow> {
+    if (!(await this.container.agentsRepo.getById(workspaceId, agentId))) {
+      throw new NotFoundError('Agent not found');
+    }
+    return this.getRepo(workspaceId, repoId);
   }
 
   private async getRepo(workspaceId: string, repoId: string): Promise<RepoRow> {

@@ -177,10 +177,15 @@ export async function completeAgentRun(
 
 /** Persist the WHOLE run log as ONE document. PK = runId → agent_runs. */
 export async function saveRunTrace(db: Db, runId: string, trace: RunTrace): Promise<void> {
-  await db
-    .insert(t.runTraces)
-    .values({ runId, trace })
-    .onConflictDoUpdate({ target: t.runTraces.runId, set: { trace } });
+  try {
+    await db
+      .insert(t.runTraces)
+      .values({ runId, trace })
+      .onConflictDoUpdate({ target: t.runTraces.runId, set: { trace } });
+  } catch (err) {
+    // Drizzle's message quotes the query parameters, here the whole prompt, and callers log it.
+    throw (err as Error).cause ?? new Error('Saving the run trace failed');
+  }
 }
 
 export async function getRunTrace(db: Db, runId: string): Promise<RunTrace | undefined> {

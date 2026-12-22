@@ -87,6 +87,12 @@ describe('SimpleGitClient.listFiles', () => {
 
     for (const ref of [plain.ref, real]) {
       expect((await plain.client.listFiles(ref))?.sort()).toEqual(['docs/first.md', 'specs/real.md']);
+      expect((await plain.client.listLinks(ref)).sort()).toEqual([
+        'specs/file-link.md',
+        'specs/folder-link',
+        'specs/git-link.md',
+        'specs/out-link.md',
+      ]);
     }
   });
 
@@ -95,6 +101,7 @@ describe('SimpleGitClient.listFiles', () => {
     const client = new SimpleGitClient(join(parent, 'clones'));
     const ref = { owner: 'acme', name: 'missing' };
     expect(await client.listFiles(ref)).toBeNull();
+    expect(await client.listLinks(ref)).toEqual([]);
     await mkdir(client.clonePathFor(ref), { recursive: true });
     expect(await client.listFiles(ref)).toBeNull();
   });
