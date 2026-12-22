@@ -1,6 +1,6 @@
 # Spec: Project Context — skill documents inherited by agents
 Spec ID: SPEC-03
-Status: approved
+Status: implemented
 Supersedes: none
 
 ## Problem and user

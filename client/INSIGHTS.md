@@ -48,6 +48,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-20 — `@devdigest/ui` `Button`'s `active` prop only changes the `tertiary` kind; on `secondary` both halves of a segmented toggle look the same. Build toggles from `kind="tertiary"` buttons inside a bordered wrapper (`src/vendor/ui/primitives/Button.tsx:52`)
 
+- 2026-12-22 — `invalidateQueries` does not restart a query whose first load is still running (no `data` yet): TanStack keeps that request, so its answer can predate the mutation and stays on screen as fresh. When a mutation can finish during another view's first load, `await qc.cancelQueries(...)` before invalidating (`src/lib/hooks/project-context.ts:42`)
+
 ## Recurring Errors & Fixes
 
 - 2026-11-22 — `Module not found: Can't resolve './contracts/findings.js'` (from `src/vendor/shared/index.ts`) in the Next dev build means a component imports a runtime VALUE from `@devdigest/shared` (e.g. `Severity.options`); tsc and vitest still pass because vite resolves `.js`→`.ts`, webpack does not. Use only `import type` from `@devdigest/shared` and mirror values locally, then check the page in the running app (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts:4`, precedent `src/lib/feature-models.ts:5`)
@@ -86,6 +88,9 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-12-22
 - SPEC-02 Context tab: no optimistic state, the last stored set is always shown; opening the tab with 500 documents took 319 ms p95 on the dev server (`src/app/agents/[id]/_components/AgentEditor/_components/ContextTab/ContextTab.tsx:16`)
+
+### 2026-12-22 (SPEC-03)
+- The Context tab is shared by the agent and skill editors and moved to `src/components/context-tab`; older entries here cite its former path under `AgentEditor/_components/ContextTab` (`src/components/context-tab/ContextTab.tsx:17`)
 
 ## Open Questions
 - 2026-12-22 — Controls disabled during a save drop keyboard focus to `<body>`; Chrome's next Tab continues from the same place, which after a move is a neighbouring row, so moving one document several places means finding it again each time. jsdom does not show it. Consider `aria-disabled` with a guard, or restoring focus after the save (`src/app/agents/[id]/_components/AgentEditor/_components/ContextTab/_components/AttachmentEditor/_components/DocumentRow/DocumentRow.tsx:84`)

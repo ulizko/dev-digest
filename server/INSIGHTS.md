@@ -43,6 +43,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-20 — Smart Diff picks "the latest review per agent" twice — in SQL on the server and in JS on the client from `GET /pulls/:id/reviews` — and both rely on the order `createdAt desc, id desc`. `reviewsForPull` gained the `id` tie-break for this; keep every query that feeds a latest-per-agent pick on the same order, or the counters and the server's `finding_lines` disagree on equal timestamps (`src/modules/reviews/repository/review.repo.ts:66`, `src/modules/smart-diff/repository.ts:40`)
 
+- 2026-12-22 — Do every fallible read a save's response needs before the write: the agent attachments `PUT` re-read the clone after its commit, so a failing `git ls-files` answered 500 for a stored save. Accepted cost: a failing read now blocks the save, even one that clears the set (`src/modules/project-context/service.ts:128`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — Don't use `fflate.unzipSync` on untrusted zips: it allocates the entry's declared size, keeps inflating past it (excess silently dropped) and never checks CRC, so a forged small-size bomb burns CPU and passes a size check. Read the central directory yourself and inflate one entry with `zlib.inflateRawSync(data, { maxOutputLength })` (throws `RangeError` at the cap) plus `zlib.crc32` (`src/modules/skills/zip.ts:99`)
@@ -114,6 +116,9 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-22 (SPEC-02)
 - Agent documents in the prompt and trace: `agent_documents`, `documentsForRun` read once per run, skipped documents as `warning:` info lines; a live check with claude-sonnet-5.5 cited the document in 3 of 3 runs (`src/modules/project-context/service.ts:118`)
 
+### 2026-12-22 (SPEC-03)
+- Agents inherit the documents of their active skills; `effective` is the only place that merges own and inherited ones, for the tab and the run alike (`src/modules/project-context/service.ts:152`)
+
 ## Open Questions
 
 - 2026-12-03 — `/runs/:id/events`, cancel and `/runs/:id/trace` never check the run's workspace; since M3.3 a trace carries full skill bodies. Fine for a single-user local tool — needs its own ticket before multi-tenant use (`src/modules/reviews/routes.ts:48`)
@@ -128,3 +133,4 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-22 — Supersedes 2026-12-04 "TOCTOU in `readContainedFile`": fixed — both contained reads open the file once, then check and read that descriptor. `O_NOFOLLOW` alone is not enough: it guards only the last path segment, so a folder swapped for a link still escaped until the opened inode was compared with the re-resolved path (`src/platform/contained-read.ts:68`, `test/contained-read-race.test.ts:51`)
 - 2026-12-22 — The PR description is cut at 4,000 UTF-16 units, which can split an emoji and leave a lone surrogate that `jsonb` rejects, so the run would fail while saving its trace (found by review, not reproduced). Cut on a code point; own ticket (`../reviewer-core/src/prompt.ts:218`)
 - 2026-12-22 — `insertReview` and `insertFindings` still throw Drizzle's message with its parameters, and the executor logs it: model text, not the prompt. Use the error's `cause` in the executor's catch; own ticket (`src/modules/reviews/repository/review.repo.ts:25`)
+- 2026-12-22 — A run reads skill bodies and inherited documents with two queries, so a skill toggled between them gives one run its text without its documents, or the reverse. Accepted for SPEC-03 (the next run is correct); a fix needs one snapshot across the agents and project-context modules (`src/modules/reviews/run-executor.ts:205`)
