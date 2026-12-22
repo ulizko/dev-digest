@@ -40,8 +40,9 @@ if [ $IN_FILES -eq 1 ] && { [ ${#PKGS[@]} -ne 1 ] || [ ${#FILES[@]} -eq 0 ]; }; 
   echo "$usage" >&2
   exit 2
 fi
-for f in "${FILES[@]}"; do
+for f in ${FILES[@]+"${FILES[@]}"}; do
   case $f in -*|*..*|/*) echo "--files takes test paths inside the package: $f" >&2; exit 2 ;; esac
+  [ -f "$ROOT/${PKGS[0]}/$f" ] || { echo "--files: no such file ${PKGS[0]}/$f" >&2; exit 2; }
 done
 
 LOGDIR="$ROOT/.agent-reports/verify"
@@ -96,7 +97,7 @@ rm -f "$tmp_index"
 key="$tree-$(printf '%s ' "${PKGS[@]}" "it=$IT" | shasum | cut -c1-12)"
 cache="$LOGDIR/$key.txt"
 
-if [ -f "$cache" ]; then
+if [ ${#FILES[@]} -eq 0 ] && [ -f "$cache" ]; then
   echo "cached: same tree $tree and arguments, not re-run"
   cat "$cache"
   exit 0

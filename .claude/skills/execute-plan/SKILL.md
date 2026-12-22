@@ -13,7 +13,11 @@ the spec path and the plan path (`.agent-reports/<spec-slug>/implementation-plan
 
 1. Read the spec and the plan. Stop and tell the user if the spec is not
    `Status: approved` or the plan has no `Mode:`.
-2. `git status` must be clean. Record the base: `git rev-parse HEAD` →
+2. The plan file carries no approval mark (the planner writes `Mode:` while
+   drafting). Unless the user's `/execute-plan` message says the plan is
+   approved, ask them before any edit, naming the plan path and whether
+   `critic` (plan) ran on it.
+3. `git status` must be clean. Record the base: `git rev-parse HEAD` →
    `BASE`; plan-verifier needs it for the commit column.
 
 ## 1. Implement

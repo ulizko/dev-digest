@@ -131,8 +131,9 @@ every run.
 
 `./scripts/verify.sh <one package> --files <test files>` is the per-step
 check: typecheck plus only the named test files, same one-line output. It
-is not cached (a full run is the proof) but reuses a cached full run of the
-same tree. Plans use it as each step's `Verify:`, so the implementer never
+always runs, neither reads nor writes the cache (a cached unit run excludes
+`*.it.test.ts`, so it cannot stand for them), and refuses a path that does
+not exist (vitest would treat it as a filter that matches nothing). Plans use it as each step's `Verify:`, so the implementer never
 reads raw vitest output. A bare `cd server && pnpm test` also runs the
 `*.it.test.ts` files; when `docker info` answers through a colima context
 but testcontainers has no `DOCKER_HOST`, they fail instead of skipping
