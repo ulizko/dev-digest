@@ -14,6 +14,7 @@ description: >-
   questions — answer via SendMessage to the same agent.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+effort: low
 hooks:
   PreToolUse:
     - matcher: Bash

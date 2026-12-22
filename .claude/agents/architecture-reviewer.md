@@ -11,7 +11,7 @@ description: >-
   — answer via SendMessage to the same agent.
 tools: Read, Grep, Glob, Bash, Write
 model: sonnet
-effort: high
+effort: medium
 hooks:
   PreToolUse:
     - matcher: Bash
