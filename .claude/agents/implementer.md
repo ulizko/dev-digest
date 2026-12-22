@@ -71,7 +71,12 @@ The caller asks the user (or implementation-planner) and sends answers back.
 
 ## While coding
 
-- After each step run that step's Verify command. Fix failures caused by
+- After each step run that step's Verify command, normally
+  `./scripts/verify.sh <pkg> --files <the step's test files>`: one line per
+  check, the full log in a file. Open the log only when a check fails, and
+  only its failing part. Never run a bare `cd server && pnpm test`: it also
+  runs the `*.it.test.ts` files, which fail without Docker (13 files,
+  ~280 lines of output) and look like your bug. Fix failures caused by
   your change before moving on.
 - If the plan conflicts with the code or a skill rule, or a step cannot be
   done as written, do not improvise around it. Stop and return the report
@@ -112,8 +117,8 @@ Status: done | partial | blocked
 - `<skill>` — checked "<checklist item quoted from its SKILL.md>"
 
 ## Verification
-- `cd server && pnpm typecheck` — pass
-- `cd server && pnpm test` — pass (N files, M tests) | fail: <test name>
+- `./scripts/verify.sh server --files <step tests>` — PASS (per step)
+- `./scripts/verify.sh server` — PASS server unit (N tests) | FAIL: <test name>
   <last lines of output on failure>
 
 ## Plan deviation

@@ -165,7 +165,9 @@ hermetic:
 - **integration** — `pnpm exec vitest run .it.test` — the `*.it.test.ts` files.
   Each starts a real Postgres via testcontainers (`test/helpers/pg.ts`), builds
   the app, migrates + seeds, and exercises routes end-to-end. They self-skip when
-  Docker is absent.
+  `docker info` fails; on colima without `DOCKER_HOST` set, `docker info` passes
+  but testcontainers finds no runtime, so they fail instead (prefix from
+  `server/INSIGHTS.md`).
 - `pnpm test` runs both.
 
 A DB-backed test (one that imports `test/helpers/pg.ts`) **must** use the

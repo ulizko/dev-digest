@@ -128,6 +128,15 @@ legacy modules still break (`drizzle` outside `repository.ts`,
 `.parse(req.body)` in handlers) are not in it: they would flag old code on
 every run.
 
+`./scripts/verify.sh <one package> --files <test files>` is the per-step
+check: typecheck plus only the named test files, same one-line output. It
+is not cached (a full run is the proof) but reuses a cached full run of the
+same tree. Plans use it as each step's `Verify:`, so the implementer never
+reads raw vitest output. A bare `cd server && pnpm test` also runs the
+`*.it.test.ts` files; when `docker info` answers through a colima context
+but testcontainers has no `DOCKER_HOST`, they fail instead of skipping
+(13 files, ~280 lines, measured 2026-12-22).
+
 ## One implementer for sequential work
 
 Give the whole plan to one implementer when its parts depend on each other

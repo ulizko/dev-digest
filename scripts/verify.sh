@@ -17,20 +17,32 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 PKGS=()
+FILES=()
 IT=0
 RULES_ONLY=0
+IN_FILES=0
 for arg in "$@"; do
+  if [ $IN_FILES -eq 1 ]; then FILES+=("$arg"); continue; fi
   case $arg in
     server|client|reviewer-core|mcp) PKGS+=("$arg") ;;
     --it) IT=1 ;;
     --rules) RULES_ONLY=1 ;;
-    *) echo "unknown argument: $arg (packages: server client reviewer-core mcp; flags: --it --rules)" >&2; exit 2 ;;
+    --files) IN_FILES=1 ;;
+    *) echo "unknown argument: $arg (packages: server client reviewer-core mcp; flags: --it --rules --files <test files>)" >&2; exit 2 ;;
   esac
 done
+usage="usage: $0 <server|client|reviewer-core|mcp>... [--it] | <one package> --files <test files relative to it> | --rules"
 if [ ${#PKGS[@]} -eq 0 ] && [ $RULES_ONLY -eq 0 ]; then
-  echo "usage: $0 <server|client|reviewer-core|mcp>... [--it] | --rules" >&2
+  echo "$usage" >&2
   exit 2
 fi
+if [ $IN_FILES -eq 1 ] && { [ ${#PKGS[@]} -ne 1 ] || [ ${#FILES[@]} -eq 0 ]; }; then
+  echo "$usage" >&2
+  exit 2
+fi
+for f in "${FILES[@]}"; do
+  case $f in -*|*..*|/*) echo "--files takes test paths inside the package: $f" >&2; exit 2 ;; esac
+done
 
 LOGDIR="$ROOT/.agent-reports/verify"
 FAILS=0
@@ -108,9 +120,22 @@ check() {
   else
     FAILS=$((FAILS + 1))
     line "FAIL $name ($((SECONDS - t0))s) · log: ${log#"$ROOT"/}"
-    line "$(grep -E 'error TS|FAIL|✗|×|AssertionError|Error:' "$log" | head -15 | sed 's/^/  /')"
+    line "$(grep -E 'error TS|FAIL|✗|×|AssertionError|Error:|No test files found' "$log" | head -15 | sed 's/^/  /')"
   fi
 }
+
+if [ ${#FILES[@]} -gt 0 ]; then
+  pkg=${PKGS[0]}
+  case $pkg in
+    server|client) check "$pkg typecheck" "$pkg" pnpm typecheck
+                   check "$pkg tests: ${FILES[*]}" "$pkg" pnpm exec vitest run "${FILES[@]}" ;;
+    *) check "$pkg typecheck" "$pkg" npm run typecheck
+       check "$pkg tests: ${FILES[*]}" "$pkg" npx vitest run "${FILES[@]}" ;;
+  esac
+  line "tree $tree · $FAILS failed · $SKIPS skipped · files only, run the full check last"
+  [ $FAILS -eq 0 ]
+  exit
+fi
 
 for pkg in "${PKGS[@]}"; do
   case $pkg in

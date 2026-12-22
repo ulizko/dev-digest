@@ -151,7 +151,7 @@ Mode: multi | single
 - Change: <what and where, concrete enough to execute>
 - Skills: `<skill>`, `<skill>`
 - Test: <test file + case that proves the covered AC>
-- Verify: `cd server && pnpm typecheck && pnpm test <file>`
+- Verify: `./scripts/verify.sh server --files test/<file>.test.ts` (typecheck + only this step's tests, one line per check)
 
 ### 2. ...
 
@@ -168,8 +168,7 @@ Mode: multi | single
 - <schema change + `pnpm db:generate`, or "none">
 
 ## Test plan
-- `server/`: `pnpm typecheck`, `pnpm test` (+ `*.it.test.ts` if data-backed; needs Docker)
-- `client/`: `pnpm typecheck`, `pnpm test`
+- `./scripts/verify.sh <packages>` (+ `--it` if data-backed; needs Docker) — never a bare `cd server && pnpm test`: it also runs the `*.it.test.ts` files, which fail without Docker
 
 ## Risks
 - <risk> — <mitigation or test that catches it>
