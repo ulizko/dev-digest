@@ -100,6 +100,9 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-20
 - M9 Smart Diff (`specs/M9-smart-diff.md`): `GET /pulls/:id/smart-diff` over a pure regex `classifyFile` (first match wins, HTTP-free for L08), response enforced by the `SmartDiff` contract, no LLM or GitHub call (`src/modules/smart-diff/helpers.ts:5`)
 
+### 2026-12-22
+- Agents verify per step with `./scripts/verify.sh server --files <tests>`, never a bare `pnpm test`, because the `.it` gate below does not skip on colima (`test/helpers/pg.ts:27`)
+
 ## Open Questions
 
 - 2026-12-03 — `/runs/:id/events`, cancel and `/runs/:id/trace` never check the run's workspace; since M3.3 a trace carries full skill bodies. Fine for a single-user local tool — needs its own ticket before multi-tenant use (`src/modules/reviews/routes.ts:48`)
@@ -110,3 +113,4 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-16 — `POST /runs/:id/cancel` likely never stops a live run: `cancelRun` calls `runBus.cancel()` and then `complete()`, which deletes the id from `cancelled`, so the executor's `isCancelled` check no longer sees it and the run can finish as `done` over the `cancelled` row. Needs its own ticket; the MCP server deliberately does not cancel on client abort until then (`src/platform/sse.ts:79`, `src/modules/reviews/service.ts:85`)
 - 2026-12-17 — Supersedes 2026-12-04 and 2026-12-13 "`reviews.it.test.ts` skills test flakes in a full parallel run": root cause found and fixed — the executor marked the run `done` before saving its trace, so a test that saw `done` could read a missing trace (`trace.prompt_assembly` undefined). It also hit "leaves the skills block out…" in CI on 2026-12-17. Full `.it.test` ran 3/3 green after the fix (`src/modules/reviews/run-executor.ts:284`)
 - 2026-12-20 — `withTimeout` only stops waiting: the intent classifier call (20 s) and every other LLM call keep running and billing after the timeout, because LLM ports take no `AbortSignal`. Threading a signal through reviewer-core providers is a cross-package change — own ticket (`src/platform/resilience.ts:20`, `src/modules/intent/service.ts:138`)
+- 2026-12-22 — The `.it` skip gate `dockerAvailable()` runs `docker info`, which passes on colima through the docker CLI context, while testcontainers looks for `/var/run/docker.sock` and finds no runtime — so without `DOCKER_HOST` the 13 `*.it.test.ts` files FAIL instead of skipping, despite the "skip cleanly" comment. Fix the gate to use testcontainers detection (or check `DOCKER_HOST`); no ticket filed yet (`test/helpers/pg.ts:27`)
