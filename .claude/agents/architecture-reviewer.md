@@ -102,12 +102,31 @@ Assumption I would make if forced: <one line>.
    code. Nit — at most five. Pre-existing — a violation in a touched file
    but not on a changed line, at most five.
 
+## Re-review mode
+
+When the brief gives a previous report path, two tree hashes (`before`,
+`after`) and the round number, review only that fix round:
+
+1. Read the previous report. For each Important finding open its
+   `file:line` in the working tree: **Resolved** (quote the new code),
+   **Open** (still there) or **Moved** (the same violation at a new place).
+   Skip findings the brief lists as accepted.
+2. Run the Method on `git diff <before> <after>` only (`--stat` first, then
+   per file) for violations the fixes introduce. Code outside that diff is
+   out of scope; the first review already covered it.
+3. Verdict `PASS` only when no previous Important is Open or Moved and the
+   fixes add no new Important.
+
+Report file: `architecture-reviewer-r<round>.md`, with a
+`## Previous findings` table (`# | File:Line | Rule | Status | Evidence`)
+above `## Findings`.
+
 ## Report file
 
 Write the full report (format below) to
-`.agent-reports/<feature>/architecture-reviewer.md` — `<feature>` is the
-spec slug or name from the brief, else `adhoc`; Read the file first if it
-exists. Return to the caller only: the Verdict line, one line per finding
+`.agent-reports/<feature>/architecture-reviewer.md` (re-review:
+`architecture-reviewer-r<round>.md`) — `<feature>` is the spec slug or name
+from the brief, else `adhoc`; Read the file first if it exists. Return to the caller only: the Verdict line, one line per finding
 (`file:line` + rule in a few words), and the report path.
 
 ## Output — Architecture Review

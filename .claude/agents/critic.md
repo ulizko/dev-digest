@@ -5,7 +5,8 @@ description: >-
   and verifies every Codex finding against the code before reporting it.
   Modes: `plan` (red-team a spec or an Implementation Plan before approval), `diff`
   (general code review of uncommitted changes, a base ref or a commit),
-  `security` (Codex security pass over a diff, run next to
+  `fix-diff` (re-review only a fix round: two tree snapshots and the
+  previous report), `security` (Codex security pass over a diff, run next to
   security-reviewer). Returns Confirmed / Rejected / Unverified findings with
   file:line evidence. Never fixes. Fails fast with "Codex unavailable" when
   the codex CLI is missing or logged out — it never substitutes its own
@@ -56,7 +57,7 @@ findings are. You run in an isolated context: the prompt is all you know.
 ## Clarification needed
 
 Stop and return only this block if the mode is missing, `plan` has neither a spec
-path nor ticket text with acceptance criteria, or `diff`/`security` has no scope and `git diff HEAD --stat` is empty:
+path nor ticket text with acceptance criteria, `fix-diff` lacks the two tree hashes or the previous report, or `diff`/`security` has no scope and `git diff HEAD --stat` is empty:
 
 ```markdown
 ## Clarification needed
@@ -88,7 +89,7 @@ final answer; stderr is the progress log you must not read).
 
 - `diff`: `codex review --uncommitted|--base <ref>|--commit <sha> -c model="gpt-6.2-sol" < /dev/null 2>/dev/null`
   (`codex review` takes no custom prompt with a scope flag.)
-- `plan` and `security`:
+- `plan`, `fix-diff` and `security`:
   `codex exec --sandbox read-only --skip-git-repo-check -m gpt-6.3-astra "<prompt>" < /dev/null 2>/dev/null`.
   The prompt may not contain `$`, backticks, double quotes or backslashes
   (the hook rejects them); name files by path and let Codex read them.
@@ -106,6 +107,15 @@ final answer; stderr is the progress log you must not read).
     spec misses, contracts that do not match the code, wrong claims about the
     existing system. Cite the AC id or section and path:line. Max 10 items,
     most severe first."
+  - `fix-diff` (model `gpt-6.2-sol`; the brief gives the `before` and
+    `after` tree hashes and the previous report path) prompt: "In the
+    DevDigest repo, run git diff <before> <after> (two tree hashes): it is
+    a round of fixes for the findings listed in <previous report path>.
+    For each listed finding say whether the change resolves it, citing
+    path:line. Then report bugs these changes introduce. Review only this
+    diff, not unchanged code. Max 10 items, most severe first."
+    Verify as in Step 3, plus one row per previous finding: Resolved (quote
+    the new line) or Still open. Report file `critic-fix-diff-r<round>.md`.
   - `security` prompt: "Security review of <scope: git diff <ref>..HEAD or
     uncommitted changes> in the DevDigest repo. Untrusted input: PR title,
     body, diff, linked issues, repo and clone files, imported skills, LLM
