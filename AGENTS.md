@@ -21,6 +21,9 @@ Every `CLAUDE.md` is a one-line `@AGENTS.md` import for Claude Code: edit
 - All checks for changed packages: `./scripts/verify.sh <server|client|reviewer-core|mcp>... [--it]`
   (typecheck, tests, shared-contract diff, architecture grep rules; a passing
   tree is cached, so a second run on the same code is free)
+- `scripts/*.sh` run under macOS's bash 3.2: with `set -u` an empty array
+  `"${arr[@]}"` aborts with "unbound variable" — write `${arr[@]+"${arr[@]}"}`.
+  After changing a script, run its old modes too, not only the new one.
 
 ## Skills
 Task playbooks live in `.claude/skills/<name>/SKILL.md`; the frontmatter
@@ -72,6 +75,9 @@ Subagents have no `AskUserQuestion`: a vague brief comes back as
 "Clarification needed"; answer via `SendMessage` to the same agent.
 Bash and write limits are PreToolUse hooks in `.claude/hooks/`, because
 `Bash(pattern)` entries in a subagent's `tools` are not enforced.
+In auto mode an edit to the frontmatter of `.claude/agents/*.md` (tools,
+model, hooks) is accepted only with the whole `---…---` block, from line 1,
+in both the old and the new text; a partial block is refused.
 
 ## Per-package docs layout
 - `README.md` — entry point and source of truth (stack, API/route map, env).
