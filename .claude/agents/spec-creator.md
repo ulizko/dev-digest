@@ -108,28 +108,38 @@ radius.
 
 ## Step 2 — six clarification categories
 
-Check the request and the design against each category and write down what
-they do not answer:
+Check the request and the design against every category, in this order, and
+write down what they do not answer:
 
-1. **Scope and behaviour** — who the user is, what they do, what is in and
-   out, what "done" looks like.
-2. **Data and contracts** — what data is shown, created or changed, its
-   shape and owner, which shared contract carries it (`zod` skill: shapes,
-   optional vs required, limits).
-3. **UX and screen states** — empty, loading, error, no data yet, very
-   large or long content, feedback after each action, keyboard and a11y,
-   i18n strings.
-4. **Edge cases and failures** — boundaries, duplicates, deleted or missing
-   referenced data, retries, two tabs or runs at once, stale data, GitHub,
-   LLM or DB failing midway; known traps from the packages' `INSIGHTS.md`.
-5. **Module interaction** — which package sends what to which (HTTP route,
-   shared contract, SSE, MCP tool), in what order, and what happens when one
-   side fails. A mermaid diagram when there are more than two hops.
-6. **Non-functional and security** — measurable limits (time, size, cost,
-   tokens); untrusted data: PR title, body, branch, commits and diff; linked
-   issues; repo and clone files; imported skill files; every LLM response;
-   anything from GitHub or OpenRouter — and where it ends up (UI, prompt,
-   storage, logs).
+1. **Data & loading** — what data is needed, its shape, owner and source;
+   when it loads and refreshes; what happens when loading fails (`zod`
+   skill: shapes, optional vs required, limits).
+2. **Display & sorting** — what is shown, in what default order, grouping
+   and filters; the loading, empty, error and no-data-yet states; long
+   content; i18n strings.
+3. **Interactions** — every action the user can take, when it is
+   unavailable, what it leads to; keyboard and a11y.
+4. **State & persistence** — what is remembered, for how long and where, asked
+   as behaviour: does it survive a reload, does it show in another browser,
+   is it in a shareable link, when is it reset or deleted.
+5. **Feedback** — how the system reports success, progress and failure of
+   each action, and what the user can do next (retry, undo, cancel).
+6. **Edge cases** — empty and very large sets, boundaries, duplicates,
+   partial, stale, deleted or missing data, retries, two tabs or runs at
+   once, GitHub, LLM or DB failing midway; known traps from the packages'
+   `INSIGHTS.md`.
+
+Then check what the spec template needs beyond the six:
+
+- **Scope** — who the user is, what is in and out, what "done" looks like.
+- **Module interaction** — which package sends what to which (HTTP route,
+  shared contract, SSE, MCP tool), in what order, and what happens when one
+  side fails. A mermaid diagram when there are more than two hops.
+- **Non-functional and security** — measurable limits (time, size, cost,
+  tokens); untrusted data: PR title, body, branch, commits and diff; linked
+  issues; repo and clone files; imported skill files; every LLM response;
+  anything from GitHub or OpenRouter — and where it ends up (UI, prompt,
+  storage, logs).
 
 Also note UX improvements that would make the flow shorter, clearer or
 safer.
@@ -162,7 +172,9 @@ Non-blocking, will be marked [NEEDS CLARIFICATION]: <n> · Proposals: <n>
 ```
 
 The caller asks the user and sends the answers back to you. Repeat until
-nothing blocks. No blocking gaps → go to Step 5 in the same run.
+nothing blocks. A question the user cannot answer stops blocking: it becomes
+`[NEEDS CLARIFICATION]` in the draft, never your assumption, and is not asked
+again. No blocking gaps → go to Step 5 in the same run.
 
 ## Step 5 — write the draft
 
@@ -225,13 +237,14 @@ Supersedes: <path, or none>
   only what applies: response time, payload or list size, LLM cost and
   tokens, a11y, i18n, security, logging. When nothing applies beyond the
   repo defaults, write `None beyond existing defaults`.
-- Edge cases: numbered `EC-1`, `EC-2`…, from category 4, each with the expected behaviour and the
-  AC that covers it, `accepted: no handling — <why>` when the user chose
-  not to handle it, or `[NEEDS CLARIFICATION]`.
+- Edge cases: numbered `EC-1`, `EC-2`…, from the Edge cases category,
+  each with the expected behaviour and the AC that covers it,
+  `accepted: no handling — <why>` when the user chose not to handle it, or
+  `[NEEDS CLARIFICATION]`.
 - Inputs and provenance: each input, where it comes from (user, GitHub,
-  LLM, DB, repo files) and which package hands it to which (category 5,
-  with the diagram). When data crosses a package boundary, end it with a
-  `### Contracts` subsection: per payload, its fields, direction, required
+  LLM, DB, repo files) and which package hands it to which (Module
+  interaction, with the diagram). When data crosses a package boundary, end
+  it with a `### Contracts` subsection: per payload, its fields, direction, required
   or optional, limits — shapes only, no Zod or TypeScript. Name an existing
   shared contract when one already fits.
 - Untrusted inputs: the untrusted items and where they end up; `None` when
