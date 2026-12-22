@@ -118,6 +118,7 @@ d('project-context routes', () => {
       'docs/grows.md',
       'docs/guide.md',
     ]);
+    expect(listed.documents[0]).toEqual({ path: 'docs/empty.md', type: 'docs', state: 'usable', tokens: 0 });
 
     const text = `# Guide\n${PLANTED}\n`;
     expect((await read('docs/guide.md')).json()).toEqual({

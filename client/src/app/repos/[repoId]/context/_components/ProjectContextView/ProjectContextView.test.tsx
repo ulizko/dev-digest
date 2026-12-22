@@ -181,10 +181,12 @@ describe("ProjectContextView", () => {
     ).toBeTruthy();
   });
 
-  it("shows an empty preview for an empty document", async () => {
+  it("lists an empty document with 0 tokens and shows an empty preview", async () => {
+    routes[listRoute] = () => json({ ...LIST, documents: [{ ...LIST.documents[0]!, tokens: 0 }] });
     routes[docRoute] = textAnswer("");
     renderView();
     await open("Architecture.md");
+    expect(row("Architecture.md").textContent).toContain("≈ 0 tokens");
     await vi.waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
     expect(preview().textContent).toBe("");
   });
