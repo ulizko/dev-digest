@@ -71,6 +71,8 @@ in full; read only what your steps need:
    `rg -n '<file or module you touch>' <pkg>/INSIGHTS.md` for traps about
    exactly those paths. Treat what you find as high-confidence.
 3. The `SKILL.md` of the skills the plan lists for your steps — no others.
+   Open each one before you edit; the item quoted in the plan does not
+   replace it.
    Choosing skills is the planner's job and checking them is the
    reviewers'; if a path clearly needs a skill the plan missed, note it
    under "For architecture and security review" instead of reading it.
@@ -122,7 +124,8 @@ Status: done | partial | blocked
 <git diff --stat output>
 
 ## Skills applied
-- `<skill>` — checked "<checklist item quoted from its SKILL.md>"
+- `<skill>` — checked "<checklist item quoted from its SKILL.md>" (or `<skill>` — NOT READ: <why>)
+Always present, one line per skill the plan lists for your steps; `none` if it lists none.
 
 ## Verification
 - `./scripts/verify.sh server --files <step tests>` — PASS (per step)

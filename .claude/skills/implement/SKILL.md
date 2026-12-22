@@ -104,6 +104,11 @@ review before them would review code that no longer exists.
    `git diff <before> <after>` only if it had a finding.
 4. Still a Confirmed or HIGH/MEDIUM finding after round 2: ask the user, as
    in the architecture loop.
+5. `critic` (security) says Codex declined the review: the gate has NOT
+   passed, whatever else its report says. Do not send the same prompt again.
+   Tell the user and offer a `codex-security` scan of the working tree, or
+   accepting the gap with a reason. Record which one it was in `Reports` or
+   `Accepted`.
 
 ## 4. Finish
 

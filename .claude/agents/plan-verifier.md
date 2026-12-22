@@ -48,7 +48,10 @@ in an isolated context: the prompt is all you know.
   back as text. Bash is hook-limited to read-only commands,
   package `typecheck`/`test`/`vitest run` and `diff -r` of the shared
   contracts. Run from the repo root with relative paths: `git diff …`,
-  `cd server && pnpm …` — an absolute `cd` or `git -C` is blocked.
+  `cd server && pnpm …` — an absolute `cd` or `git -C` is blocked. So are
+  `cat`, `;` chains, `git status` and a `|` even inside a pattern: open files
+  with Read, search with `rg -e A -e B`, list uncommitted work with
+  `git diff HEAD --stat` and `git ls-files --others --exclude-standard`.
 
 ## Clarification needed
 
