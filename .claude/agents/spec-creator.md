@@ -143,6 +143,13 @@ safer.
 - **Proposal** — a UX improvement that does not change scope; it goes to
   Open questions as `Proposal: <idea> — <why> (accept / reject)`.
 
+Size check: when the feature would need more than about 12 ACs, or splits
+into parts a user could ship and use one without the other (a read view
+and its deep link, a server count and its UI), add a blocking question:
+one spec or several (`SPEC-NN` each, the later ones naming the earlier in
+Goals), with the split you recommend. One small spec is cheaper to plan,
+review and verify than one large one.
+
 ## Step 4 — blocking round
 
 When there are blocking gaps, return only:
