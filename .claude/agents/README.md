@@ -16,10 +16,11 @@ request ─▶ researcher (optional: facts from repo / web)
              ─▶ Implementation Plan (.agent-reports/<spec-slug>/implementation-plan.md) ─▶ critic (plan) ─▶ user approves
         ─▶ implementer, or the main session in single mode
              ─▶ code + tests + Implementation Report
-        ─▶ test-writer (optional: plan items with no test, or code the user names) ─▶ Test Report
-        ─▶ critic (diff) ∥ security-reviewer [∥ critic (security)]
+        ─▶ test-writer (only the gaps in the Implementation Report: steps or ACs with no test,
+             edge cases no test exercises; skipped when there are none) ─▶ Test Report
+        ─▶ critic (diff) ∥ security-reviewer [∥ critic (security)]   ← the bug hunt
              confirmed findings → main session fixes or sends back to implementer
-        ─▶ architecture-reviewer   (once, after the fixes above)
+        ─▶ architecture-reviewer   (once, after the fixes above; boundaries only, not bugs)
         ─▶ doc-writer ─▶ docs + Documentation Report
         ─▶ main session commits after user approval
         ─▶ plan-verifier (final, read-only) ─▶ matrix AC → task → test → commit

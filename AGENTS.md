@@ -47,8 +47,9 @@ the spec — a failing one returns as "Spec gap" to spec-creator — then asks
 multi- or single-agent mode; every step `Covers: AC-n`) → critic (plan) → user approves the plan (never saved
 under `specs/`; critic and plan-verifier read it from
 `.agent-reports/<spec-slug>/implementation-plan.md`, gitignored) → implementer, or the main session in single mode →
-[test-writer] → critic (diff) + security-reviewer [+ critic (security)] →
-fixes → architecture-reviewer → doc-writer → main session commits →
+[test-writer, only for the gaps in the Implementation Report] → critic
+(diff) + security-reviewer [+ critic (security)] (these find bugs) →
+fixes → architecture-reviewer (boundaries only, not bugs) → doc-writer → main session commits →
 plan-verifier (final, on the commits; gaps are fixed in a new commit and it
 runs again).
 Independent review is a repo rule, not a personal one: before a multi-file or
