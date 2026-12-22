@@ -1,6 +1,6 @@
 # Spec: Project Context — agent documents in the prompt and trace
 Spec ID: SPEC-02
-Status: approved
+Status: implemented
 Supersedes: none
 
 ## Problem and user

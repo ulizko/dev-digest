@@ -6,6 +6,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-20 — To assert what a review run sends to pino in an `*.it.test.ts`, call `new ReviewService(app.container).runReview(workspaceId, prId, [agentRow], captureLog)` instead of `POST /pulls/:id/review`: the route logs through `req.log`, which a test cannot intercept (`test/reviews.it.test.ts:281`)
 
+- 2026-12-22 — To check a prompt rule with a real model when no PR breaks it, make a throwaway repo in the dev DB: a git clone under `server/clones/<owner>/<name>` with `main` and a feature branch, rows in `repos`, `pull_requests` (real `head_sha`) and `pr_files`, then `POST /pulls/:id/review`; `loadDiff` takes the local `git diff`, so nothing goes to GitHub. Check that the diff is not empty before paying for a run. `DELETE /repos/:id` leaves the `agent_runs` rows with `pr_id` null: delete them by id (`src/modules/reviews/diff-loader.ts:12`)
+
 ## What Doesn't Work
 
 - 2026-11-20 — Don't run `npx prettier --write` on server files: there is no prettier config, so it rewrites every quote to double and reindents the file; edit by hand in the existing single-quote style (`src/db/schema/runs.ts`)
@@ -64,11 +66,15 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-20 — Octokit `repos.getContent` with `mediaType: { format: 'raw' }` downloads the whole file (up to 100 MB) before any cap applies; the default JSON format inlines base64 `content` only for files ≤ 1 MB and returns it empty above that, so use JSON when reading untrusted paths and cap afterwards (`src/adapters/github/octokit.ts:381`)
 
+- 2026-12-22 — `DrizzleQueryError.message` holds the SQL and all parameters, so logging `err.message` of a failed insert prints the row; for `run_traces` that was the whole prompt, in pino, SSE and `agent_runs.error`. Rethrow `err.cause` from a query that carries prompt or repo text (`src/modules/reviews/repository/run.repo.ts:187`)
+
 ## Recurring Errors & Fixes
 
 - 2026-12-22 — Every repo route answers 500 (failed query selecting the new column) right after a Drizzle schema edit → a running `pnpm dev` (`tsx watch`) reloads the new schema before the dev database has it; run `pnpm db:migrate` as soon as the migration is generated (`src/db/schema/repos.ts:19`)
 
 - 2026-11-20 — `*.it.test.ts` fail with "Could not find a working container runtime strategy" on colima (no `/var/run/docker.sock`) → run with `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (`test/helpers/pg.ts:36`)
+
+- 2026-12-22 — A run ends `failed` with "unsupported Unicode escape sequence" after its review is already saved → `jsonb` rejects `\u0000` (and a lone surrogate) in the trace; clean the text where it is read, not at the insert, so prompt, trace and preview stay equal (`src/platform/contained-read.ts:43`)
 
 ## Session Notes
 
@@ -105,6 +111,9 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-22
 - Agents verify per step with `./scripts/verify.sh server --files <tests>`, never a bare `pnpm test`, because the `.it` gate below does not skip on colima (`test/helpers/pg.ts:27`)
 
+### 2026-12-22 (SPEC-02)
+- Agent documents in the prompt and trace: `agent_documents`, `documentsForRun` read once per run, skipped documents as `warning:` info lines; a live check with claude-sonnet-5.5 cited the document in 3 of 3 runs (`src/modules/project-context/service.ts:118`)
+
 ## Open Questions
 
 - 2026-12-03 — `/runs/:id/events`, cancel and `/runs/:id/trace` never check the run's workspace; since M3.3 a trace carries full skill bodies. Fine for a single-user local tool — needs its own ticket before multi-tenant use (`src/modules/reviews/routes.ts:48`)
@@ -117,3 +126,5 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-20 — `withTimeout` only stops waiting: the intent classifier call (20 s) and every other LLM call keep running and billing after the timeout, because LLM ports take no `AbortSignal`. Threading a signal through reviewer-core providers is a cross-package change — own ticket (`src/platform/resilience.ts:20`, `src/modules/intent/service.ts:138`)
 - 2026-12-22 — The `.it` skip gate `dockerAvailable()` runs `docker info`, which passes on colima through the docker CLI context, while testcontainers looks for `/var/run/docker.sock` and finds no runtime — so without `DOCKER_HOST` the 13 `*.it.test.ts` files FAIL instead of skipping, despite the "skip cleanly" comment. Fix the gate to use testcontainers detection (or check `DOCKER_HOST`); no ticket filed yet (`test/helpers/pg.ts:27`)
 - 2026-12-22 — Supersedes 2026-12-04 "TOCTOU in `readContainedFile`": fixed — both contained reads open the file once, then check and read that descriptor. `O_NOFOLLOW` alone is not enough: it guards only the last path segment, so a folder swapped for a link still escaped until the opened inode was compared with the re-resolved path (`src/platform/contained-read.ts:68`, `test/contained-read-race.test.ts:51`)
+- 2026-12-22 — The PR description is cut at 4,000 UTF-16 units, which can split an emoji and leave a lone surrogate that `jsonb` rejects, so the run would fail while saving its trace (found by review, not reproduced). Cut on a code point; own ticket (`../reviewer-core/src/prompt.ts:218`)
+- 2026-12-22 — `insertReview` and `insertFindings` still throw Drizzle's message with its parameters, and the executor logs it: model text, not the prompt. Use the error's `cause` in the executor's catch; own ticket (`src/modules/reviews/repository/review.repo.ts:25`)

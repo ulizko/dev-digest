@@ -84,4 +84,8 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-20
 - M9 Smart Diff on Files changed (`../server/specs/M9-smart-diff.md`): role groups, findings inline via the `renderFinding` render-prop, reviews refetched when a run ends on any tab; the live check caught the hidden sticky header, a toggle with no active state and `● 0` (`src/lib/hooks/reviews.ts:39`)
 
+### 2026-12-22
+- SPEC-02 Context tab: no optimistic state, the last stored set is always shown; opening the tab with 500 documents took 319 ms p95 on the dev server (`src/app/agents/[id]/_components/AgentEditor/_components/ContextTab/ContextTab.tsx:16`)
+
 ## Open Questions
+- 2026-12-22 — Controls disabled during a save drop keyboard focus to `<body>`; Chrome's next Tab continues from the same place, which after a move is a neighbouring row, so moving one document several places means finding it again each time. jsdom does not show it. Consider `aria-disabled` with a guard, or restoring focus after the save (`src/app/agents/[id]/_components/AgentEditor/_components/ContextTab/_components/AttachmentEditor/_components/DocumentRow/DocumentRow.tsx:84`)
