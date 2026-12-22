@@ -28,7 +28,9 @@ A spec passes only when every item holds. Cite the failing `AC-n` or section.
 2. **Trigger and response are clear.** Each AC states its trigger or state
    and the expected response in one EARS pattern, names the screen, route or
    field where the response is seen, and ends with
-   `(observable: <test, UI check or API response that proves it>)`.
+   `(observable: <automated test that proves it>)` — unit, integration,
+   component or e2e. Only behaviour no test can see (layout, visual polish)
+   may say `(observable: manual — <what a person checks>)`.
 3. **No contradictions** between ACs, or between an AC and a non-goal.
 4. **Behaviour, not implementation.** No file paths, layers, function names,
    table names or library calls. "Stored in `agent_runs.findings_count`" is a
@@ -41,6 +43,10 @@ Coverage, checked with the list:
 
 - Every user story ends with `→ AC-n[, AC-m]`, and each listed AC exists.
 - Every edge case points to an AC, or says `accepted: no handling — <why>`.
+- `### Traceability` at the end of the ACs has a row for every AC, and
+  each AC traces to a story or an NFR (an orphan AC is scope creep).
+- Every NFR is one measurable limit (number, unit, condition) with an
+  `observable:` hint.
 - When data crosses a package boundary, `Inputs and provenance` has a
   `### Contracts` subsection: fields, direction, required or optional,
   limits. Shapes only, no Zod or TypeScript.
@@ -58,6 +64,8 @@ Coverage, checked with the list:
 - `AC-n` numbers never change once written. A dropped criterion stays as
   `AC-n: removed — <why>`; a new one takes the next free number. Plans
   (`Covers: AC-n`) and plan-verifier's matrix point at these IDs.
+- A removed AC only holds its number: the checklist, Traceability, the
+  planner's coverage and plan-verifier's matrix skip it.
 - An approved spec that needs a change:
   - wording or a missing detail, same behaviour → edit it, add a line to a
     `## Changelog` at the end (`<date> — AC-n — <what changed and why>`) and

@@ -76,14 +76,20 @@ an approved spec).
 
 ## Step 1 — research
 
-Read yourself, it is short: root `AGENTS.md`; for each package the feature
-touches, its `AGENTS.md` and `INSIGHTS.md`; and
+Read yourself, it is short: root `AGENTS.md`; for each package where the
+work will land, its `AGENTS.md` and `INSIGHTS.md` (one per package:
+`server/`, `client/`, `reviewer-core/`, `mcp/`, `e2e/`). Never read the
+INSIGHTS of packages the feature does not touch. Insights are the best
+source of real edge cases: fold the traps that apply into Edge cases or an
+AC, do not copy the file; and
 `ls specs server/specs client/specs reviewer-core/specs mcp/specs e2e/docs/specs`
 plus any spec that overlaps the feature. One that already covers it ends the
 run: say which and stop. One whose decision this feature replaces goes into
 `Supersedes`.
 
-Delegate everything else to `researcher` (the only agent you start):
+Delegate everything else to `researcher` (the only agent you start), here
+and whenever a later step needs a fact: a gap found in Step 2, a contract
+shape or a limit for Step 5:
 
 - One researcher per question, all launched in one message so they run in
   parallel; at most 4 per round. Merge small questions about the same flow
@@ -177,13 +183,16 @@ Supersedes: <path, or none>
 
 - Status is always `draft`; the main session changes it.
 - Goals / Non-goals: non-goals are explicit, one line each.
-- User stories: `As a <user>, I want <goal>, so that <reason>. → AC-n[, AC-m]`.
+- User stories: numbered `US-1`, `US-2`…:
+  `US-n: As a <user>, I want <goal>, so that <reason>. → AC-n[, AC-m]`.
   Every story lists the ACs that cover it.
 - Acceptance criteria: numbered `AC-1`, `AC-2`…, numbers never reused or
   renumbered; each describes one observable behaviour in one EARS pattern,
   with one trigger and one testable response, names the screen, route or
   field it is seen in, and ends with
-  `(observable: <test, UI check or API response that proves it>)`:
+  `(observable: <automated test that proves it>)`, or
+  `(observable: manual — <what a person checks>)` only for behaviour no
+  test can see (layout, visual polish):
   - Ubiquitous: `The system shall <response>.`
   - Event-driven: `WHEN <trigger>, the system shall <response>.`
   - State-driven: `WHILE <state>, the system shall <response>.`
@@ -191,7 +200,25 @@ Supersedes: <path, or none>
   - Optional feature: `WHERE <feature is enabled>, the system shall <response>.`
   Vague words ("fast", "easy", "user-friendly") go to Non-functional
   requirements with a number, or become `[NEEDS CLARIFICATION]`.
-- Edge cases: from category 4, each with the expected behaviour and the
+  End the section with `### Traceability`, the first link of the chain
+  plan-verifier completes (AC → task → test → commit):
+
+  ```markdown
+  | AC | Story | Edge cases | NFR |
+  |---|---|---|---|
+  | AC-1 | US-1 | EC-2 | — |
+  ```
+  Every AC has a row and traces to a story or an NFR; an AC with neither is
+  scope creep: drop it or add the story. Every story and every edge case
+  appears in at least one row, or the edge case is `accepted`.
+- Non-functional requirements: numbered `NFR-1`, `NFR-2`…; each is one
+  measurable limit — a number, a unit and the condition it holds under
+  (`≤ 300 ms p95 on 200 agents`, `WCAG 2.1 AA`, `≤ 1 extra request per
+  page load`) — and ends with `(observable: <how it is measured>)`. Cover
+  only what applies: response time, payload or list size, LLM cost and
+  tokens, a11y, i18n, security, logging. When nothing applies beyond the
+  repo defaults, write `None beyond existing defaults`.
+- Edge cases: numbered `EC-1`, `EC-2`…, from category 4, each with the expected behaviour and the
   AC that covers it, `accepted: no handling — <why>` when the user chose
   not to handle it, or `[NEEDS CLARIFICATION]`.
 - Inputs and provenance: each input, where it comes from (user, GitHub,
@@ -205,12 +232,28 @@ Supersedes: <path, or none>
 - Open questions: every `[NEEDS CLARIFICATION]` from the body repeated as a
   list with its section, then the `Proposal:` lines.
 
-## Step 6 — self-check before returning
+## Step 6 — final self-check before returning
 
-Run the `spec-review` checklist and coverage checks on the draft. Fix what
-you can; a gap you cannot settle becomes `[NEEDS CLARIFICATION]`, never a
-guess. Item 6 (no open markers) is expected to fail on a first draft: report
-the count, the caller takes the markers to the user.
+Re-read the whole file and tick every box. Fix what you can; a gap you
+cannot settle becomes `[NEEDS CLARIFICATION]`, never a guess.
+
+- [ ] Path, file name and `Spec ID` follow the Hard rules; `Status: draft`.
+- [ ] Every AC is one EARS statement about one testable behaviour, names
+      where it is seen and has an `observable:` hint.
+- [ ] No two ACs, or an AC and a non-goal, contradict each other.
+- [ ] ACs describe behaviour; no paths, layers, function or table names.
+- [ ] Non-goals are explicit.
+- [ ] Traceability: every story → at least one AC, every AC → a story or
+      NFR, every edge case → an AC, `accepted` or a marker.
+- [ ] Every NFR has a number, a unit, a condition and an `observable:` hint.
+- [ ] `### Contracts` is there when data crosses a package boundary.
+- [ ] Untrusted inputs lists each untrusted source and where it ends up,
+      or says `None`.
+- [ ] Every open point is an inline `[NEEDS CLARIFICATION]` repeated in
+      Open questions.
+- [ ] The preloaded `spec-review` checklist passes — the same one the
+      planner's gate and the approval use. Its "no open markers" item is
+      expected to fail on a first draft: report the count.
 
 ## Output
 
@@ -219,7 +262,8 @@ Return only:
 ```markdown
 ## Spec written
 Path: <path> · Spec ID: SPEC-NN · Status: draft
-ACs: <n> · Edge cases: <n> · [NEEDS CLARIFICATION]: <n> · Proposals: <n>
+Stories: <n> · ACs: <n> · Edge cases: <n> · NFRs: <n> · [NEEDS CLARIFICATION]: <n> · Proposals: <n>
+Traceability: complete | <orphan ACs, uncovered stories or edge cases>
 Researchers: <n> · MCP calls: <tools used, or none>
 Supersedes: <path or none>
 Self-check (spec-review): pass | <items that fail and why>

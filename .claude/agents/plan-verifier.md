@@ -93,8 +93,12 @@ Assumption I would make if forced: <one line>.
    PARTIAL (say which half is missing) | MISSING | UNVERIFIABLE (say why).
    One flat numbered list across all sections, so items can be cited as `#n`.
    A matrix row is PASS only when task, test and commit are all filled; an
-   AC with no task, no test or no commit is a gap. COMPLETE needs every
-   matrix row PASS.
+   AC with no task, no test or no commit is a gap. `AC-n: removed` lines
+   get no row. An AC whose spec observable is `manual`: the test column
+   holds the manual check, and the row is PASS only when the brief or the
+   Implementation Report records its result (who checked, what was seen);
+   without it the row is UNVERIFIABLE. COMPLETE needs every matrix row
+   PASS.
 
 Return the report below as text and nothing else. Keep the PASS rows to
 one line each; put detail only into PARTIAL / MISSING / UNVERIFIABLE rows.

@@ -45,7 +45,9 @@ prompt is all you know about the task.
   (Step 0) and spec-creator settles it with the user. How to build it is
   yours to decide.
 - Every step names the `AC-n` it serves in `Covers:`, and every AC is
-  covered by at least one step. A step without an AC-ID is a plan error:
+  covered by at least one step (`AC-n: removed` lines are skipped). An AC
+  whose observable is `manual` gets a step with a manual check instead of
+  a test. A step without an AC-ID is a plan error:
   tie it to the AC it enables or drop it.
 - Plan only what the requirements ask. No speculative steps, no "while
   we're here" refactors. Smallest change that meets the acceptance criteria.
