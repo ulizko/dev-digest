@@ -3,25 +3,29 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Drawer, EmptyState } from "@devdigest/ui";
-import type { DocumentAttachments, ProjectDocumentList } from "@devdigest/shared";
+import type { AgentAttachments, DocumentAttachments, ProjectDocumentList } from "@devdigest/shared";
 import { DocumentPreview } from "@/components/document-preview";
+import type { AttachmentOwner } from "@/lib/hooks/project-context";
 import { moveItem } from "@/lib/move-item";
 import { DocumentRow } from "./_components/DocumentRow";
+import { InheritedSection } from "./_components/InheritedSection";
 import { MAX_ATTACHMENTS, WARN_TOKENS } from "./constants";
 import { buildRows } from "./helpers";
 import { s } from "./styles";
 
-/** Knows nothing about who owns the attachments: the owner loads and saves them. */
+/** The owner loads and saves the attachments; `owner` only picks the texts. */
 export function AttachmentEditor({
+  owner,
   repoId,
   list,
   attachments,
   busy,
   onSave,
 }: {
+  owner: AttachmentOwner;
   repoId: string;
   list: ProjectDocumentList;
-  attachments: DocumentAttachments;
+  attachments: DocumentAttachments & Partial<Pick<AgentAttachments, "inherited">>;
   busy: boolean;
   onSave: (paths: string[]) => void;
 }) {
@@ -32,12 +36,14 @@ export function AttachmentEditor({
   const [target, setTarget] = React.useState<string | null>(null);
 
   const paths = attachments.attachments.map((a) => a.path);
-  const total = attachments.attachments.reduce((sum, a) => sum + (a.state === "usable" ? (a.tokens ?? 0) : 0), 0);
+  const inherited = attachments.inherited ?? [];
+  const total = [...attachments.attachments, ...inherited].reduce((sum, a) => sum + (a.state === "usable" ? (a.tokens ?? 0) : 0), 0);
   const full = paths.length >= MAX_ATTACHMENTS;
   const canReorder = !busy && filter === "";
   const needle = filter.toLowerCase();
   const rows = buildRows(list.documents, attachments.attachments);
   const matches = rows.filter((r) => r.path.toLowerCase().includes(needle));
+  const inheritedMatches = inherited.filter((d) => d.path.toLowerCase().includes(needle));
 
   const endDrag = () => {
     setDragged(null);
@@ -53,15 +59,15 @@ export function AttachmentEditor({
   return (
     <div style={s.wrap}>
       <div style={s.header}>
-        <h2 style={s.h2}>{t("attach.title")}</h2>
-        <span style={s.count}>{t("attach.count", { attached: paths.length, total: list.documents.length })}</span>
+        <h2 style={s.h2}>{t(`attach.${owner}.title`)}</h2>
+        <span style={s.count}>{t(`attach.${owner}.count`, { attached: paths.length, total: list.documents.length })}</span>
         <span style={s.spacer} />
         <span style={s.count}>{t("attach.total", { count: total })}</span>
       </div>
       <div role="status">
         {total > WARN_TOKENS && <p style={s.warning}>{t("attach.warning", { limit: WARN_TOKENS })}</p>}
       </div>
-      <p style={s.hint}>{t("attach.hint")}</p>
+      <p style={s.hint}>{t(`attach.${owner}.hint`)}</p>
       {!list.cloned ? (
         <EmptyState icon="Folder" title={t("notCloned.title")} body={t("notCloned.body")} />
       ) : (
@@ -82,7 +88,7 @@ export function AttachmentEditor({
           <p style={s.hint}>{filter === "" ? t("attach.orderHint") : t("attach.orderHintFiltered")}</p>
           {full && <p style={s.hint}>{t("attach.limit", { limit: MAX_ATTACHMENTS })}</p>}
           {matches.length === 0 ? (
-            <p style={s.hint}>{t("noMatch")}</p>
+            inheritedMatches.length === 0 && <p style={s.hint}>{t("noMatch")}</p>
           ) : (
             <ul aria-label={t("listLabel")} style={s.list}>
               {matches.map((r) => (
@@ -109,6 +115,7 @@ export function AttachmentEditor({
           )}
         </>
       )}
+      <InheritedSection documents={inheritedMatches} />
       {preview !== null && (
         <Drawer title={preview} onClose={() => setPreview(null)}>
           <DocumentPreview repoId={repoId} path={preview} />

@@ -215,16 +215,18 @@ sequenceDiagram
    symbols, repo skeleton, rank note ("N files are in the top 5% most-depended-on").
    Failures here only go to the log.
 3. `taskLine(pull)` builds the task instruction. Key rule: never withhold a security/correctness finding.
-4. The agent's attached documents for this repo are read from the clone, once, before the
-   first LLM call (`ProjectContextService.documentsForRun`). Unusable ones are skipped, each
-   with a `warning: skipped attached document <path> — <reason>` line in the run log; if the
-   check itself throws, all are skipped as not found. The run goes on either way. Then the
+4. The agent's effective documents for this repo (its own, then those inherited from its
+   enabled skills, each path once; rules in
+   [the server README](../../server/README.md#api-map-starter)) are read from the clone, once,
+   before the first LLM call (`ProjectContextService.documentsForRun`). Unusable ones are
+   skipped, each with a `warning: skipped attached document <path> — <reason>` line in the run
+   log, ending in `, from skill <name>` for an inherited one; if the check itself throws, all are skipped as not found. The run goes on either way. Then the
    engine **`reviewPullRequest`** runs (section 6).
 5. Persistence: `insertReview` (verdict, summary, score, model) → `insertFindings` →
    `markReviewed(pull.id, headSha)` → `completeAgentRun` (`done`, tokens, duration,
    grounding, `blockers = countBlockers(findings, agent.ciFailOn)`) → `saveRunTrace`
    (one JSON document: full prompt, raw output, log; `documents` with path and token estimate,
-   the same paths as `specs_read`, and `skipped_documents` with path and reason; a failed or
+   the same paths as `specs_read`, and `skipped_documents` with path, reason and, for an inherited one, the skill name; a failed or
    cancelled run's trace names no documents outside its log) → `runBus.complete(runId)`.
 6. A failure or cancel of one agent persists `failed` / `cancelled` with the error text
    and the trace. The other agents keep running.
@@ -247,7 +249,7 @@ sequenceDiagram
      low-confidence note when confidence is `low`). Without an intent the section is absent.
      The rendered section is saved as `trace.prompt_assembly.intent`.
 
-   - `specs` are the attached documents (`{path, text}`), one block each under
+   - `specs` are the agent's own and inherited documents (`{path, text}`), one block each under
      `## Project context`, the path on a `path:` line inside the block. Every map-reduce call
      gets the same set. The section is saved as `trace.prompt_assembly.specs`.
 

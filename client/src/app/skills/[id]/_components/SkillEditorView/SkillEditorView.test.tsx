@@ -105,6 +105,12 @@ describe("SkillEditorView", () => {
     });
   });
 
+  it("?tab=context shows the Context tab instead of the Config form", () => {
+    renderPage("context");
+    expect(screen.getByText("Select a repository in the sidebar to attach its documents.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Skill body (Markdown)" })).not.toBeInTheDocument();
+  });
+
   it("Preview shows the block as injected and its token estimate", () => {
     renderPage("preview");
     const block = `### edge-cases\n${SKILL.body}`;

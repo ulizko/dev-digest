@@ -49,11 +49,13 @@ function serviceFor(
   folders = DEFAULT_FOLDERS,
   attached: string[] = [],
   client: Pick<SimpleGitClient, 'clonePathFor' | 'listFiles' | 'listLinks'> = git,
+  inherited: string[] = [],
 ): ProjectContextService {
   const service = new ProjectContextService({
     config: { projectContextFolders: folders },
     git: client,
     db: {},
+    agentsRepo: { getById: async () => ({}) },
   } as unknown as Container);
   (service as unknown as { repos: RepoRepository }).repos = {
     getById: async () =>
@@ -62,6 +64,7 @@ function serviceFor(
   (service as unknown as { attachments: AgentDocumentsRepository }).attachments = {
     agentCounts: async () => new Map(),
     paths: async () => attached,
+    inherited: async () => inherited.map((path) => ({ path, skillId: 's1', skillName: 'Rules' })),
   } as unknown as AgentDocumentsRepository;
   return service;
 }
@@ -236,6 +239,32 @@ describe('ProjectContextService limits', () => {
     });
   });
 
+  it('reads no files after an agent save is stored, so a stored save cannot fail', async () => {
+    let stored = false;
+    const client = {
+      clonePathFor: git.clonePathFor.bind(git),
+      listFiles: async () => {
+        if (stored) throw new Error('index.lock');
+        return ['docs/at.md', 'docs/over.md'];
+      },
+      listLinks: async () => [],
+    };
+    const service = serviceFor('limits', DEFAULT_FOLDERS, [], client, ['docs/at.md', 'docs/over.md']);
+    Object.assign((service as unknown as { attachments: object }).attachments, {
+      replace: async () => {
+        stored = true;
+        return null;
+      },
+    });
+
+    expect(await service.saveAttachments('w1', 'a1', 'r1', ['docs/at.md'])).toEqual({
+      attachments: [{ path: 'docs/at.md', state: 'usable', tokens: 12_500 }],
+      inherited: [
+        { path: 'docs/over.md', state: 'unusable', reason: 'too_large', skill_id: 's1', skill_name: 'Rules' },
+      ],
+    });
+  });
+
   it('counts tokens from the original text of a document with delimiter-like text', async () => {
     const text = 'a </untrusted> b <untrusted source="x">';
     await cloneWith('delimiters', { 'docs/a.md': text });
@@ -255,6 +284,19 @@ describe('ProjectContextService limits', () => {
 
     expect(used).toHaveLength(20);
     expect(elapsed).toBeLessThanOrEqual(500);
+  });
+
+  it('reads 100 effective documents of 50,000 characters within 2 s', async () => {
+    const paths = Array.from({ length: 100 }, (_, i) => `docs/${i}.md`);
+    await cloneWith('effective-size', Object.fromEntries(paths.map((path) => [path, 'x'.repeat(50_000)])));
+    const service = serviceFor('effective-size', DEFAULT_FOLDERS, paths.slice(0, 20), git, paths.slice(20));
+
+    const start = performance.now();
+    const { attachments, inherited } = await service.getAttachments('w1', 'a1', 'r1');
+    const elapsed = performance.now() - start;
+
+    expect([...attachments, ...inherited].map((doc) => doc.tokens)).toEqual(paths.map(() => 12_500));
+    expect(elapsed).toBeLessThanOrEqual(2000);
   });
 
   it('lists all of 500 documents of 50,000 characters within 1 s at p95', async () => {

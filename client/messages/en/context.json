@@ -30,11 +30,20 @@
     "not_cloned": "Repository is not cloned"
   },
   "attach": {
-    "title": "Project context",
-    "count": "{attached} of {total} attached",
+    "noRepo": "Select a repository in the sidebar to attach its documents.",
+    "loadError": "Could not load the documents of this repository or the attachments.",
+    "agent": {
+      "title": "Project context",
+      "count": "{attached} of {total} attached",
+      "hint": "Attached documents are added to every review prompt of this agent, as untrusted data."
+    },
+    "skill": {
+      "title": "Project context to use",
+      "count": "{attached} attached",
+      "hint": "Agents that use this skill inherit these documents: they are added to their review prompts, as untrusted data."
+    },
     "total": "≈ {count, plural, one {# token} other {# tokens}} per prompt",
     "warning": "Over {limit, number} tokens per prompt: every review costs noticeably more.",
-    "hint": "Attached documents are added to every review prompt of this agent, as untrusted data.",
     "orderHint": "Drag rows or use the arrows to reorder — earlier documents appear earlier in the prompt.",
     "orderHintFiltered": "Clear the filter to reorder.",
     "limit": "Limit reached: at most {limit} documents can be attached.",
@@ -43,7 +52,12 @@
     "previewOf": "Preview {path}",
     "dragHandle": "Drag {path} to reorder",
     "moveUp": "Move {path} up",
-    "moveDown": "Move {path} down"
+    "moveDown": "Move {path} down",
+    "inherited": {
+      "title": "Inherited from skills",
+      "listLabel": "Inherited documents",
+      "openSkill": "Open skill {skill} to manage {path}"
+    }
   },
   "preview": {
     "none": "Select a document to preview it.",

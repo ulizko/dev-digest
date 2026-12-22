@@ -4,6 +4,7 @@ import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Review, RunTrace, StructuredRequest } from '@devdigest/shared';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
@@ -14,7 +15,7 @@ import { seed } from '../src/db/seed.js';
 import * as t from '../src/db/schema.js';
 import { SimpleGitClient } from '../src/adapters/git/simple-git.js';
 import { MockEmbedder, MockGitHubClient, MockLLMProvider, MockSecretsProvider } from '../src/adapters/mocks.js';
-import { AgentDocumentsRepository } from '../src/modules/project-context/repository.js';
+import { AgentDocumentsRepository, SkillDocumentsRepository } from '../src/modules/project-context/repository.js';
 import { ReviewRepository } from '../src/modules/reviews/repository.js';
 import { ReviewService } from '../src/modules/reviews/service.js';
 
@@ -23,6 +24,7 @@ const d = hasDocker ? describe : describe.skip;
 
 const PLANTED = 'PLANTED-41d7aa-USED-TEXT';
 const PLANTED_BIG = 'PLANTED-77e0c2-TOO-LARGE-TEXT';
+const PLANTED_SKILL = 'PLANTED-93bd10-INHERITED-TEXT';
 
 const REVIEW: Review = { verdict: 'approve', summary: 'ok', score: 100, findings: [] };
 
@@ -114,6 +116,18 @@ d('project documents in a review run', () => {
 
   const insertRows = (agentId: string, repoId: string, paths: string[]) =>
     pg.handle.db.insert(t.agentDocuments).values(paths.map((path, order) => ({ agentId, repoId, path, order })));
+
+  async function insertSkill(name: string, repoId: string, paths: string[], body = `body of ${name}`) {
+    const [row] = await pg.handle.db
+      .insert(t.skills)
+      .values({ workspaceId, name, description: 'd', type: 'custom', source: 'manual', body })
+      .returning();
+    await new SkillDocumentsRepository(pg.handle.db).replace(row!.id, repoId, paths, []);
+    return row!.id;
+  }
+
+  const link = (agentId: string, skillId: string, order = 0, enabled = true) =>
+    pg.handle.db.insert(t.agentSkills).values({ agentId, skillId, order, enabled });
 
   async function review(prId: string, agent: typeof t.agents.$inferSelect) {
     const logs: unknown[] = [];
@@ -348,6 +362,157 @@ d('project documents in a review run', () => {
         expect(sink).not.toContain(PLANTED);
         expect(sink).not.toContain(PLANTED_BIG);
       }
+    }
+  });
+
+  const INHERITABLE = { 'docs/a.md': 'aaaa', 'docs/b.md': 'bbbbbbbb', 'docs/c.md': 'c', 'docs/d.md': 'dd' };
+  const reviewNewPr = async (repoId: string, agent: typeof t.agents.$inferSelect) =>
+    review(await insertPr(repoId), agent);
+
+  it('sends own and inherited documents once each, in effective order', async () => {
+    const repo = await insertRepo(INHERITABLE);
+    const agent = await insertAgent();
+    await attachments.replace(agent.id, repo.id, ['docs/b.md'], []);
+    await link(agent.id, await insertSkill('later', repo.id, ['docs/a.md', 'docs/d.md']), 1);
+    await link(agent.id, await insertSkill('earlier', repo.id, ['docs/d.md', 'docs/b.md', 'docs/c.md']), 0);
+
+    const { trace, reviewCalls } = await reviewNewPr(repo.id, agent);
+
+    const documents = [
+      { path: 'docs/b.md', tokens: 2 },
+      { path: 'docs/d.md', tokens: 1 },
+      { path: 'docs/c.md', tokens: 1 },
+      { path: 'docs/a.md', tokens: 1 },
+    ];
+    const paths = documents.map((doc) => doc.path);
+    expect(trace.documents).toEqual(documents);
+    expect(trace.specs_read).toEqual(paths);
+    expect(trace.prompt_assembly.specs!.match(/(?<=^path: ).+$/gm)).toEqual(paths);
+    expect(reviewCalls[0]![1]).toContain(`## Project context\n${trace.prompt_assembly.specs}`);
+  });
+
+  it('adds the block for inherited documents alone, and none without a usable one', async () => {
+    const repo = await insertRepo(INHERITABLE);
+    const elsewhere = await insertRepo(INHERITABLE);
+    const only = await insertAgent();
+    await link(only.id, await insertSkill('only', repo.id, ['docs/a.md']));
+    const other = await insertAgent();
+    await link(other.id, await insertSkill('other-repo', elsewhere.id, ['docs/a.md']));
+    const stale = await insertAgent();
+    const staleSkill = await insertSkill('stale-only', repo.id, []);
+    await pg.handle.db.insert(t.skillDocuments).values({ skillId: staleSkill, repoId: repo.id, path: 'docs/gone.md', order: 0 });
+    await link(stale.id, staleSkill);
+
+    const inheritedOnly = await reviewNewPr(repo.id, only);
+    expect(inheritedOnly.reviewCalls[0]![1]).toContain('## Project context');
+    expect(inheritedOnly.trace.specs_read).toEqual(['docs/a.md']);
+
+    for (const [agent, skill] of [[other, 'other-repo'], [stale, 'stale-only']] as const) {
+      const [, user] = (await reviewNewPr(repo.id, agent)).reviewCalls[0]!;
+      expect(user).toContain(`body of ${skill}`);
+      expect(user).not.toContain('## Project context');
+    }
+  });
+
+  it('drops the documents of an inactive, unlinked or deleted skill, not those from elsewhere', async () => {
+    const repo = await insertRepo(INHERITABLE);
+    const agent = await insertAgent();
+    await attachments.replace(agent.id, repo.id, ['docs/a.md'], []);
+    const switched = await insertSkill('switched', repo.id, ['docs/a.md', 'docs/b.md', 'docs/c.md']);
+    await link(agent.id, switched, 0);
+    await link(agent.id, await insertSkill('active', repo.id, ['docs/c.md']), 1);
+    const specs = async () => (await reviewNewPr(repo.id, agent)).trace.specs_read;
+    const all = ['docs/a.md', 'docs/b.md', 'docs/c.md'];
+    const rest = ['docs/a.md', 'docs/c.md'];
+    const skill = eq(t.skills.id, switched);
+    const linked = eq(t.agentSkills.skillId, switched);
+
+    expect(await specs()).toEqual(all);
+    await pg.handle.db.update(t.skills).set({ enabled: false }).where(skill);
+    expect(await specs()).toEqual(rest);
+    await pg.handle.db.update(t.skills).set({ enabled: true }).where(skill);
+    await pg.handle.db.update(t.agentSkills).set({ enabled: false }).where(linked);
+    expect(await specs()).toEqual(rest);
+    await pg.handle.db.delete(t.agentSkills).where(linked);
+    expect(await specs()).toEqual(rest);
+    await link(agent.id, switched);
+    expect(await specs()).toEqual(all);
+    await pg.handle.db.delete(t.skills).where(skill);
+    expect(await specs()).toEqual(rest);
+  });
+
+  it('names the skill of a skipped inherited document in the trace and the log', async () => {
+    const repo = await insertRepo({ 'docs/a.md': 'still here' });
+    const agent = await insertAgent();
+    const first = await insertSkill('first-skill', repo.id, ['docs/a.md']);
+    const second = await insertSkill('second-skill', repo.id, []);
+    const gone = (skillId: string, paths: string[]) =>
+      pg.handle.db
+        .insert(t.skillDocuments)
+        .values(paths.map((path, i) => ({ skillId, repoId: repo.id, path, order: i + 1 })));
+    await gone(first, ['docs/shared.md', 'docs/own.md']);
+    await gone(second, ['docs/shared.md']);
+    await insertRows(agent.id, repo.id, ['docs/own.md']);
+    await link(agent.id, first, 0);
+    await link(agent.id, second, 1);
+
+    const { trace, status, reviewCalls } = await reviewNewPr(repo.id, agent);
+
+    expect(status).toBe('done');
+    expect(reviewCalls[0]![1]).toContain('path: docs/a.md\n\nstill here');
+    expect(reviewCalls[0]![1]).toContain('body of first-skill');
+    expect(trace.skipped_documents).toEqual([
+      { path: 'docs/own.md', reason: 'not_found' },
+      { path: 'docs/shared.md', reason: 'not_found', skill: 'first-skill' },
+    ]);
+    const expected = [
+      'warning: skipped attached document docs/own.md — not found in the repository',
+      'warning: skipped attached document docs/shared.md — not found in the repository, from skill first-skill',
+    ];
+    expect(warnings(trace)).toEqual(expected);
+  });
+
+  it('keeps the skill when there is no clone or the files cannot be listed', async () => {
+    const bare = await insertRepo(null);
+    const broken = await insertRepo({ 'docs/a.md': 'a' });
+    for (const [repo, reason] of [[bare, 'not_cloned'], [broken, 'not_found']] as const) {
+      const agent = await insertAgent();
+      await link(agent.id, await insertSkill(`skill-${reason}`, repo.id, ['docs/a.md']));
+      const spy = vi.spyOn(git, 'listFiles').mockRejectedValue(new Error('index.lock'));
+
+      const { trace, status } = await reviewNewPr(repo.id, agent);
+      spy.mockRestore();
+
+      expect(status).toBe('done');
+      expect(trace.skipped_documents).toEqual([{ path: 'docs/a.md', reason, skill: `skill-${reason}` }]);
+    }
+  });
+
+  it('makes no extra LLM call for inherited documents', async () => {
+    const repo = await insertRepo({ 'docs/a.md': 'a' });
+    const without = await insertAgent();
+    const inheriting = await insertAgent();
+    await link(inheriting.id, await insertSkill('calls', repo.id, ['docs/a.md']));
+
+    const plain = await reviewNewPr(repo.id, without);
+    const inherited = await reviewNewPr(repo.id, inheriting);
+
+    expect(inherited.trace.specs_read).toEqual(['docs/a.md']);
+    expect(plain.llmCalls).toBeGreaterThan(0);
+    expect(inherited.llmCalls).toBe(plain.llmCalls);
+  });
+
+  it('writes no inherited document text to the server log, the live events or the stored log', async () => {
+    const repo = await insertRepo({ 'docs/used.md': PLANTED_SKILL });
+    const agent = await insertAgent();
+    await link(agent.id, await insertSkill('quiet', repo.id, ['docs/used.md']));
+
+    const { trace, sinks } = await reviewNewPr(repo.id, agent);
+
+    expect(trace.prompt_assembly.specs).toContain(PLANTED_SKILL);
+    expect(sinks.server).not.toBe('');
+    for (const sink of [...Object.values(sinks), JSON.stringify(trace.log)]) {
+      expect(sink).not.toContain(PLANTED_SKILL);
     }
   });
 });

@@ -5,8 +5,8 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Tabs } from "@devdigest/ui";
 import type { Agent } from "@devdigest/shared";
+import { ContextTab } from "@/components/context-tab";
 import { ConfigTab } from "./_components/ConfigTab";
-import { ContextTab } from "./_components/ContextTab";
 import { SkillsTab } from "./_components/SkillsTab";
 import { TABS } from "./constants";
 import { s } from "./styles";
@@ -23,7 +23,7 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
         {tab === "skills" ? (
           <SkillsTab agentId={agent.id} />
         ) : tab === "context" ? (
-          <ContextTab agentId={agent.id} />
+          <ContextTab owner="agent" ownerId={agent.id} />
         ) : (
           <ConfigTab agent={agent} />
         )}

@@ -7,7 +7,7 @@ vi.mock("../api", () => ({
   api: { put: vi.fn(async () => ({})), del: vi.fn(async () => undefined), post: vi.fn(async () => ({})) },
 }));
 
-import { useDeleteSkill, useUpdateSkill } from "./skills";
+import { useDeleteSkill, useSetAgentSkills, useUpdateSkill } from "./skills";
 import { useDeleteAgent } from "./agents";
 
 function setup<T>(hook: () => T) {
@@ -23,7 +23,13 @@ describe("skill mutations refresh everything that shows skills", () => {
   it("toggling a skill refreshes skills, agent cards and agent skill tabs", async () => {
     const { result, keys } = setup(useUpdateSkill);
     await result.current.mutateAsync({ id: "s1", patch: { enabled: false } });
-    expect(keys()).toEqual(expect.arrayContaining([["skills"], ["agents"], ["agent-skills"]]));
+    expect(keys()).toEqual(expect.arrayContaining([["skills"], ["agents"], ["agent-skills"], ["agent-documents"]]));
+  });
+
+  it("changing an agent's skills refreshes the inherited documents of its Context tab", async () => {
+    const { result, keys } = setup(useSetAgentSkills);
+    await result.current.mutateAsync({ agentId: "a1", skills: [] });
+    expect(keys()).toEqual(expect.arrayContaining([["agent-skills"], ["agent-documents"]]));
   });
 
   it("deleting an agent refreshes skill agent counts", async () => {
@@ -35,6 +41,6 @@ describe("skill mutations refresh everything that shows skills", () => {
   it("deleting a skill refreshes the same queries", async () => {
     const { result, keys } = setup(useDeleteSkill);
     await result.current.mutateAsync("s1");
-    expect(keys()).toEqual(expect.arrayContaining([["skills"], ["agents"], ["agent-skills"]]));
+    expect(keys()).toEqual(expect.arrayContaining([["skills"], ["agents"], ["agent-skills"], ["agent-documents"]]));
   });
 });

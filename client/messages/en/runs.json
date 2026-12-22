@@ -35,7 +35,8 @@
       "specsRead": "Specs read",
       "items": "{count, plural, one {# item} other {# items}}",
       "none": "none",
-      "skipped": "skipped"
+      "skipped": "skipped",
+      "fromSkill": "from skill {skill}"
     },
     "stat": {
       "duration": "DURATION",

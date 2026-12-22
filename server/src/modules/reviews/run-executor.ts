@@ -205,8 +205,9 @@ export class ReviewRunExecutor {
       const documents = await this.projectContext.documentsForRun(repo, agent.id);
       const documentTokens = documents.used.reduce((sum, doc) => sum + doc.tokens, 0);
       runLog.info(`project context: ${documents.used.length} document(s) attached (~${documentTokens} tokens)`);
-      for (const { path, reason } of documents.skipped) {
-        runLog.info(`warning: skipped attached document ${path} — ${REASON_TEXT[reason]}`);
+      for (const { path, reason, skill } of documents.skipped) {
+        const from = skill ? `, from skill ${skill}` : '';
+        runLog.info(`warning: skipped attached document ${path} — ${REASON_TEXT[reason]}${from}`);
       }
 
       // ---- Engine: assemble → single-pass → grounding -----------------------

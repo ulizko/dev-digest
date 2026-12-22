@@ -3,6 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { refreshAgentDocuments } from "./project-context";
 import type { AgentSkillLink, Skill, SkillImportPreview, SkillListItem, SkillVersion } from "@devdigest/shared";
 
 export type SkillDraft = Pick<Skill, "name" | "description" | "type" | "body">;
@@ -38,13 +39,14 @@ export function useRestoreSkillVersion() {
   });
 }
 
-/** Skill changes move counts on skill and agent cards and the agents' Skills tabs. */
+/** Skill changes move counts on skill and agent cards and the agents' Skills and Context tabs. */
 export function useInvalidateSkills() {
   const qc = useQueryClient();
   return () =>
-    Promise.all(
-      [["skills"], ["agents"], ["agent-skills"]].map((queryKey) => qc.invalidateQueries({ queryKey })),
-    );
+    Promise.all([
+      ...[["skills"], ["agents"], ["agent-skills"]].map((queryKey) => qc.invalidateQueries({ queryKey })),
+      refreshAgentDocuments(qc),
+    ]);
 }
 
 export function useCreateSkill() {

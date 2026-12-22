@@ -55,6 +55,7 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
                   <span style={s.skipped}>{t("trace.config.skipped")}</span>
                   <span className="mono">{d.path}</span>
                   <span style={s.specsNone}>{tc(`reason.${d.reason}`, { limit: MAX_DOCUMENT_CHARS })}</span>
+                  {d.skill && <span style={s.specsNone}>{t("trace.config.fromSkill", { skill: d.skill })}</span>}
                 </span>
               ))}
             </div>

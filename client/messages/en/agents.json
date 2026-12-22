@@ -107,12 +107,6 @@
     "moveDown": "Move {name} down",
     "unlink": "Unlink {name}"
   },
-  "context": {
-    "noRepo": "Select a repository in the sidebar to attach its documents.",
-    "loadErrorTitle": "Couldn’t load documents",
-    "loadError": "Could not load the documents of this repository or this agent's attachments.",
-    "retry": "Retry"
-  },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
   }

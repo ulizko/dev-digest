@@ -3,13 +3,15 @@
  *
  *   GET /repos/:id/context                 → ProjectDocumentList
  *   GET /repos/:id/context/document?path=  → ProjectDocumentText
- *   GET /agents/:id/documents?repo_id=     → DocumentAttachments
- *   PUT /agents/:id/documents              → DocumentAttachments (replaces the set)
+ *   GET /agents/:id/documents?repo_id=     → AgentAttachments (own and inherited)
+ *   PUT /agents/:id/documents              → AgentAttachments (replaces the own set)
+ *   GET /skills/:id/documents?repo_id=     → DocumentAttachments
+ *   PUT /skills/:id/documents              → DocumentAttachments (replaces the set)
  */
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { DocumentAttachments, ProjectDocumentList, ProjectDocumentText } from '@devdigest/shared';
+import { AgentAttachments, DocumentAttachments, ProjectDocumentList, ProjectDocumentText } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { MAX_ATTACHMENTS } from './constants.js';
@@ -50,7 +52,7 @@ export default async function projectContextRoutes(appBase: FastifyInstance) {
 
   app.get(
     '/agents/:id/documents',
-    { schema: { params: IdParams, querystring: AttachmentsQuery, response: { 200: DocumentAttachments } } },
+    { schema: { params: IdParams, querystring: AttachmentsQuery, response: { 200: AgentAttachments } } },
     async (req) => {
       const { workspaceId } = await getContext(container, req);
       return service.getAttachments(workspaceId, req.params.id, req.query.repo_id);
@@ -59,10 +61,28 @@ export default async function projectContextRoutes(appBase: FastifyInstance) {
 
   app.put(
     '/agents/:id/documents',
-    { schema: { params: IdParams, body: AttachmentsBody, response: { 200: DocumentAttachments } } },
+    { schema: { params: IdParams, body: AttachmentsBody, response: { 200: AgentAttachments } } },
     async (req) => {
       const { workspaceId } = await getContext(container, req);
       return service.saveAttachments(workspaceId, req.params.id, req.body.repo_id, req.body.paths);
+    },
+  );
+
+  app.get(
+    '/skills/:id/documents',
+    { schema: { params: IdParams, querystring: AttachmentsQuery, response: { 200: DocumentAttachments } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.getSkillAttachments(workspaceId, req.params.id, req.query.repo_id);
+    },
+  );
+
+  app.put(
+    '/skills/:id/documents',
+    { schema: { params: IdParams, body: AttachmentsBody, response: { 200: DocumentAttachments } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.saveSkillAttachments(workspaceId, req.params.id, req.body.repo_id, req.body.paths);
     },
   );
 }

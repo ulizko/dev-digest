@@ -98,7 +98,9 @@ export const RunTrace = z.object({
   specs_read: z.array(z.string()),
   // Both absent on traces persisted before attached documents, and on failed runs.
   documents: z.array(z.object({ path: z.string(), tokens: z.number().int().nonnegative() })).optional(),
-  skipped_documents: z.array(z.object({ path: z.string(), reason: UnusableReason })).optional(),
+  skipped_documents: z
+    .array(z.object({ path: z.string(), reason: UnusableReason, skill: z.string().optional() }))
+    .optional(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;

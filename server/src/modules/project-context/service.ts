@@ -1,4 +1,5 @@
 import type {
+  AgentAttachments,
   DocumentAttachments,
   ProjectDocument,
   ProjectDocumentList,
@@ -10,9 +11,10 @@ import type { Container } from '../../platform/container.js';
 import { readContainedText } from '../../platform/contained-read.js';
 import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import { RepoRepository, type RepoRow } from '../repos/repository.js';
+import { SkillsRepository } from '../skills/repository.js';
 import { MAX_DOCUMENT_CHARS, REASON_TEXT } from './constants.js';
 import { documentType, estimateTokens, isDocumentPath } from './helpers.js';
-import { AgentDocumentsRepository } from './repository.js';
+import { AgentDocumentsRepository, SkillDocumentsRepository } from './repository.js';
 
 export interface UsableDocument {
   path: string;
@@ -23,26 +25,49 @@ export interface UsableDocument {
 export interface SkippedDocument {
   path: string;
   reason: UnusableReason;
+  /** Name of the skill an inherited document comes from. */
+  skill?: string;
 }
 
 type InspectedDocument = UsableDocument | SkippedDocument;
 
+/** A path an agent reviews with; `skill` is set when the agent inherits it. */
+interface EffectiveDocument {
+  path: string;
+  skill?: { id: string; name: string };
+}
+
+const toAttachment = (doc: InspectedDocument): DocumentAttachments['attachments'][number] =>
+  'reason' in doc
+    ? { path: doc.path, state: 'unusable', reason: doc.reason }
+    : { path: doc.path, state: 'usable', tokens: doc.tokens };
+
 const toAttachments = (documents: InspectedDocument[]): DocumentAttachments => ({
-  attachments: documents.map((doc) =>
-    'reason' in doc
-      ? { path: doc.path, state: 'unusable', reason: doc.reason }
-      : { path: doc.path, state: 'usable', tokens: doc.tokens },
-  ),
+  attachments: documents.map(toAttachment),
 });
 
-/** The `.md` documents of a repository's local clone and their attachment to agents. No LLM. */
+const toAgentAttachments = (effective: EffectiveDocument[], documents: InspectedDocument[]): AgentAttachments => {
+  const result: AgentAttachments = { attachments: [], inherited: [] };
+  documents.forEach((doc, i) => {
+    const { skill } = effective[i]!;
+    if (skill) result.inherited.push({ ...toAttachment(doc), skill_id: skill.id, skill_name: skill.name });
+    else result.attachments.push(toAttachment(doc));
+  });
+  return result;
+};
+
+/** The `.md` documents of a repository's local clone and their attachment to agents and skills. No LLM. */
 export class ProjectContextService {
   private repos: RepoRepository;
   private attachments: AgentDocumentsRepository;
+  private skills: SkillsRepository;
+  private skillAttachments: SkillDocumentsRepository;
 
   constructor(private container: Container) {
     this.repos = new RepoRepository(container.db);
     this.attachments = new AgentDocumentsRepository(container.db);
+    this.skills = new SkillsRepository(container.db);
+    this.skillAttachments = new SkillDocumentsRepository(container.db);
   }
 
   async listDocuments(workspaceId: string, repoId: string): Promise<ProjectDocumentList> {
@@ -87,9 +112,10 @@ export class ProjectContextService {
     return { path, state: 'usable', text: content.text, tokens: estimateTokens(content.text) };
   }
 
-  async getAttachments(workspaceId: string, agentId: string, repoId: string): Promise<DocumentAttachments> {
+  async getAttachments(workspaceId: string, agentId: string, repoId: string): Promise<AgentAttachments> {
     const repo = await this.getAgentRepo(workspaceId, agentId, repoId);
-    return toAttachments(await this.inspect(repo, await this.attachments.paths(agentId, repo.id)));
+    const effective = await this.effective(agentId, repo.id, await this.attachments.paths(agentId, repo.id));
+    return toAgentAttachments(effective, await this.inspect(repo, effective.map((doc) => doc.path)));
   }
 
   async saveAttachments(
@@ -97,21 +123,61 @@ export class ProjectContextService {
     agentId: string,
     repoId: string,
     paths: string[],
-  ): Promise<DocumentAttachments> {
+  ): Promise<AgentAttachments> {
     const repo = await this.getAgentRepo(workspaceId, agentId, repoId);
+    // The answer is ready before the write: a failed read must not report a stored save as failed.
+    const effective = await this.effective(agentId, repo.id, paths);
+    const documents = await this.inspect(repo, effective.map((doc) => doc.path));
+    await this.replaceSet(this.attachments, agentId, repo, documents.slice(0, paths.length));
+    return toAgentAttachments(effective, documents);
+  }
+
+  async getSkillAttachments(workspaceId: string, skillId: string, repoId: string): Promise<DocumentAttachments> {
+    const repo = await this.getSkillRepo(workspaceId, skillId, repoId);
+    return toAttachments(await this.inspect(repo, await this.skillAttachments.paths(skillId, repo.id)));
+  }
+
+  async saveSkillAttachments(
+    workspaceId: string,
+    skillId: string,
+    repoId: string,
+    paths: string[],
+  ): Promise<DocumentAttachments> {
+    const repo = await this.getSkillRepo(workspaceId, skillId, repoId);
     const documents = await this.inspect(repo, paths);
+    await this.replaceSet(this.skillAttachments, skillId, repo, documents);
+    return toAttachments(documents);
+  }
+
+  /** Own paths, then inherited ones, each path once at its first position. */
+  private async effective(agentId: string, repoId: string, own: string[]): Promise<EffectiveDocument[]> {
+    const documents: EffectiveDocument[] = own.map((path) => ({ path }));
+    const seen = new Set(own);
+    for (const { path, skillId, skillName } of await this.attachments.inherited(agentId, repoId)) {
+      if (seen.has(path)) continue;
+      seen.add(path);
+      documents.push({ path, skill: { id: skillId, name: skillName } });
+    }
+    return documents;
+  }
+
+  private async replaceSet(
+    repository: AgentDocumentsRepository | SkillDocumentsRepository,
+    ownerId: string,
+    repo: RepoRow,
+    documents: InspectedDocument[],
+  ): Promise<void> {
     const unusable = documents.filter((doc): doc is SkippedDocument => 'reason' in doc);
-    const refused = await this.attachments.replace(
-      agentId,
+    const refused = await repository.replace(
+      ownerId,
       repo.id,
-      paths,
+      documents.map((doc) => doc.path),
       unusable.map((doc) => doc.path),
     );
     if (refused !== null) {
       const { reason } = unusable.find((doc) => doc.path === refused)!;
       throw new ValidationError(`Cannot attach ${refused}: ${REASON_TEXT[reason]}`, { path: refused, reason });
     }
-    return toAttachments(documents);
   }
 
   /** What a review run of the agent reads now, in attached order. */
@@ -119,7 +185,8 @@ export class ProjectContextService {
     repo: RepoRow,
     agentId: string,
   ): Promise<{ used: UsableDocument[]; skipped: SkippedDocument[] }> {
-    const paths = await this.attachments.paths(agentId, repo.id);
+    const effective = await this.effective(agentId, repo.id, await this.attachments.paths(agentId, repo.id));
+    const paths = effective.map((doc) => doc.path);
     let documents: InspectedDocument[];
     try {
       documents = await this.inspect(repo, paths);
@@ -127,10 +194,14 @@ export class ProjectContextService {
       // A resync can leave the index unreadable for a moment; the review goes on.
       documents = paths.map((path) => ({ path, reason: 'not_found' }));
     }
-    return {
-      used: documents.filter((doc): doc is UsableDocument => 'text' in doc),
-      skipped: documents.filter((doc): doc is SkippedDocument => 'reason' in doc),
-    };
+    const used: UsableDocument[] = [];
+    const skipped: SkippedDocument[] = [];
+    documents.forEach((doc, i) => {
+      const { skill } = effective[i]!;
+      if ('text' in doc) used.push(doc);
+      else skipped.push(skill ? { ...doc, skill: skill.name } : doc);
+    });
+    return { used, skipped };
   }
 
   private async inspect(repo: RepoRow, paths: string[]): Promise<InspectedDocument[]> {
@@ -171,6 +242,13 @@ export class ProjectContextService {
   private async getAgentRepo(workspaceId: string, agentId: string, repoId: string): Promise<RepoRow> {
     if (!(await this.container.agentsRepo.getById(workspaceId, agentId))) {
       throw new NotFoundError('Agent not found');
+    }
+    return this.getRepo(workspaceId, repoId);
+  }
+
+  private async getSkillRepo(workspaceId: string, skillId: string, repoId: string): Promise<RepoRow> {
+    if (!(await this.skills.getById(workspaceId, skillId))) {
+      throw new NotFoundError('Skill not found');
     }
     return this.getRepo(workspaceId, repoId);
   }

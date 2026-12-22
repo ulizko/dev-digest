@@ -20,6 +20,7 @@ import {
   RunSummary,
   PrIntentResponse,
   ProjectDocumentText,
+  AgentAttachments,
 } from '@devdigest/shared';
 
 /**
@@ -189,6 +190,8 @@ describe('AI contracts parse fixtures', () => {
     expect(RunTrace.parse(withDocuments)).toEqual(withDocuments);
     const unknown = [{ path: 'docs/gone.md', reason: 'unreadable' }];
     expect(RunTrace.safeParse({ ...trace, skipped_documents: unknown }).success).toBe(false);
+    const inherited = { ...trace, skipped_documents: [{ path: 'docs/gone.md', reason: 'not_found', skill: 'API rules' }] };
+    expect(RunTrace.parse(inherited)).toEqual(inherited);
   });
 });
 
@@ -292,6 +295,18 @@ describe('platform DTOs', () => {
     const unreviewed = PrMeta.parse({ ...pr, severity_counts: null, review_ids: null });
     expect(unreviewed.severity_counts).toBeNull();
     expect(() => PrMeta.parse({ ...pr, severity_counts: { critical: 1 } })).toThrow();
+  });
+});
+
+describe('AgentAttachments', () => {
+  it('requires the inherited list and the skill of each inherited item', () => {
+    const item = { path: 'specs/a.md', state: 'usable', tokens: 1 };
+    const inherited = [{ ...item, skill_id: 's1', skill_name: 'API rules' }];
+    const full = { attachments: [item], inherited };
+    expect(AgentAttachments.parse(full)).toEqual(full);
+    expect(AgentAttachments.safeParse({ attachments: [item] }).success).toBe(false);
+    const nameless = { attachments: [], inherited: [{ ...item, skill_id: 's1' }] };
+    expect(AgentAttachments.safeParse(nameless).success).toBe(false);
   });
 });
 

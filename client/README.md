@@ -30,7 +30,7 @@ flowchart TD
   CTX["/repos/:repoId/context<br/>Project Context · document list, preview, Refresh"]
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
-  SKILLS["/skills<br/>skill cards · create / import drawer"] --> SKILL["/skills/:id<br/>config · preview · versioning (diff · restore)"]
+  SKILLS["/skills<br/>skill cards · create / import drawer"] --> SKILL["/skills/:id<br/>config · context · preview · versioning (diff · restore)"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
@@ -39,6 +39,7 @@ flowchart TD
   AGENT -->|"Context tab: GET · PUT /agents/:id/documents<br/>GET /repos/:id/context · /context/document"| API
   SKILLS -->|"/skills · /skills/import(/preview)"| API
   SKILL -->|"/skills/:id · /skills/:id/versions · …/versions/:version/restore"| API
+  SKILL -->|"Context tab: GET · PUT /skills/:id/documents<br/>GET /repos/:id/context · /context/document"| API
   CONV -->|"GET /repos/:id/conventions · POST …/extract<br/>PATCH · DELETE …/conventions/:conventionId"| API
   SETTINGS -->|"/settings · /providers"| API
   CTX -->|"GET /repos/:id/context · /context/document<br/>POST /repos/:id/resync · GET …/resync/:jobId"| API
@@ -50,12 +51,16 @@ documents once it is `updated`; after 120 s it reports the result as not confirm
 If the list fails to load, also after a successful Refresh, the page shows an error
 with Retry. The selected document shows "Used by N agents".
 
-The agent editor's Context tab (`?tab=context`) attaches and orders
+The Context tab (`?tab=context`) of the agent and skill editors
+(`src/components/context-tab`) attaches and orders
 [documents](../server/README.md#api-map-starter) for the repository selected in the
 sidebar; every change saves at once, and attachment controls are disabled while a save or
 a reload is in flight. A load error replaces the whole tab, even with cached data, so that stale
 data can't overwrite the stored set. `AttachmentEditor` inside the tab does no loading
-or saving of its own. The preview is shared with the Project Context page
+or saving of its own. The agent's tab also lists, read-only, the documents inherited from
+its skills, each linking to that skill's Context tab; the token total and its warning
+include them, the attached counter and the limit do not. A skill change refreshes the
+agents' lists. The preview is shared with the Project Context page
 (`src/components/document-preview`).
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,

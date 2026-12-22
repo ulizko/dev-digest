@@ -213,7 +213,7 @@ export class AgentsRepository {
         and(eq(t.agentSkills.skillId, t.skills.id), eq(t.skills.workspaceId, t.agents.workspaceId)),
       )
       .where(eq(t.agentSkills.agentId, agentId))
-      .orderBy(asc(t.agentSkills.order));
+      .orderBy(asc(t.agentSkills.order), asc(t.skills.id));
   }
 
   async skillIdsForAgent(agentId: string): Promise<string[]> {

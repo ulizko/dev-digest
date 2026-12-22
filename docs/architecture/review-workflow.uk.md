@@ -219,16 +219,18 @@ sequenceDiagram
    символів, repo skeleton, rank note («N файлів у top-5% за кількістю залежностей»).
    Помилки тут лише пишуться в лог.
 3. `taskLine(pull)` формує інструкцію задачі. Головне правило в ній: не приховувати security/correctness-проблеми.
-4. Прикріплені до агента документи цього репо читаються з клону один раз, до першого
-   LLM-виклику (`ProjectContextService.documentsForRun`). Непридатні пропускаються, кожен із
-   рядком `warning: skipped attached document <path> — <reason>` у лозі run; якщо падає сама
-   перевірка, пропускаються всі як не знайдені. Run у будь-якому разі триває. Далі
+4. Ефективні документи агента для цього репо (власні, далі успадковані від увімкнених
+   skills, кожен шлях один раз; правила — у
+   [README сервера](../../server/README.md#api-map-starter)) читаються з клону один раз, до
+   першого LLM-виклику (`ProjectContextService.documentsForRun`). Непридатні пропускаються,
+   кожен із рядком `warning: skipped attached document <path> — <reason>` у лозі run, який для
+   успадкованого закінчується на `, from skill <name>`; якщо падає сама перевірка, пропускаються всі як не знайдені. Run у будь-якому разі триває. Далі
    викликається рушій **`reviewPullRequest`** (розділ 6).
 5. Запис результату: `insertReview` (verdict, summary, score, model) → `insertFindings` →
    `markReviewed(pull.id, headSha)` → `completeAgentRun` (`done`, токени, тривалість,
    grounding, `blockers = countBlockers(findings, agent.ciFailOn)`) → `saveRunTrace`
    (один JSON-документ з повним промптом, raw output і логом; `documents` зі шляхом та оцінкою
-   токенів, ті самі шляхи, що й у `specs_read`, та `skipped_documents` зі шляхом і причиною;
+   токенів, ті самі шляхи, що й у `specs_read`, та `skipped_documents` зі шляхом, причиною та, для успадкованого, назвою skill;
    trace невдалого чи скасованого run не називає документів поза своїм логом) →
    `runBus.complete(runId)`.
 6. Помилка або cancel одного агента записує `failed`/`cancelled` з текстом помилки і
@@ -252,7 +254,7 @@ sequenceDiagram
      для `low` додається примітка про низьку впевненість). Без intent секції немає.
      Відрендерена секція зберігається як `trace.prompt_assembly.intent`.
 
-   - `specs` — прикріплені документи (`{path, text}`), по блоку на кожен під
+   - `specs` — власні та успадковані документи агента (`{path, text}`), по блоку на кожен під
      `## Project context`, шлях — у рядку `path:` всередині блоку. Кожен map-reduce виклик
      отримує той самий набір. Секція зберігається як `trace.prompt_assembly.specs`.
 

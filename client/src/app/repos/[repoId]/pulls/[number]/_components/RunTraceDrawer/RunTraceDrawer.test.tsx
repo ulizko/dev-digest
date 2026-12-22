@@ -114,6 +114,18 @@ describe("A5 Run Trace drawer (smoke)", () => {
     withTrace(patch, () => expect(specsRead()).toHaveTextContent(/^Specs readnone$/));
   });
 
+  it("names the skill only for a skipped document that was inherited", () => {
+    const skipped_documents = [
+      { path: "docs/gone.md", reason: "not_found" as const, skill: "api-rubric" },
+      { path: "docs/own.md", reason: "not_found" as const },
+    ];
+    withTrace({ documents: [], skipped_documents }, () =>
+      expect(specsRead()).toHaveTextContent(
+        /^Specs readnoneskippeddocs\/gone.mdNot foundfrom skill api-rubricskippeddocs\/own.mdNot found$/,
+      ),
+    );
+  });
+
   it('shows "none" plus every skipped document with its reason', () => {
     const skipped_documents = [
       { path: "docs/gone.md", reason: "not_found" as const },

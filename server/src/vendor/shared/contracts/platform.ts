@@ -290,6 +290,17 @@ export const DocumentAttachments = z.object({
 });
 export type DocumentAttachments = z.infer<typeof DocumentAttachments>;
 
+/** An agent's own documents, plus the ones it inherits from its active skills. */
+export const AgentAttachments = DocumentAttachments.extend({
+  inherited: z.array(
+    DocumentAttachments.shape.attachments.element.extend({
+      skill_id: z.string(),
+      skill_name: z.string(),
+    }),
+  ),
+});
+export type AgentAttachments = z.infer<typeof AgentAttachments>;
+
 export const RefreshStatus = z.object({
   id: z.string().optional(),
   state: z.enum(['running', 'updated', 'not_updated']),
