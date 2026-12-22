@@ -1,4 +1,5 @@
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open, realpath } from 'node:fs/promises';
 import { isAbsolute, resolve, sep } from 'node:path';
 
 /** Upper bound for a single file read off a checkout (sources, configs, docs). */
@@ -21,13 +22,8 @@ export async function readContainedFile(
   opts: { maxBytes?: number } = {},
 ): Promise<string | null> {
   const maxBytes = opts.maxBytes ?? MAX_CHECKOUT_FILE_BYTES;
-  try {
-    const file = await containedFile(cloneRoot, rel);
-    if (!file || file.size > maxBytes) return null;
-    return await readFile(file.real, 'utf8');
-  } catch {
-    return null;
-  }
+  const file = await readChecked(cloneRoot, rel, maxBytes);
+  return file && file !== 'too_large' ? file.text : null;
 }
 
 /**
@@ -39,26 +35,54 @@ export async function readContainedText(
   rel: string,
   maxChars: number,
 ): Promise<{ text: string } | 'too_large' | null> {
+  // A UTF-16 unit takes at most 3 UTF-8 bytes.
+  const file = await readChecked(cloneRoot, rel, maxChars * 3, { followLinks: false });
+  if (!file || file === 'too_large') return file;
+  return file.text.length > maxChars ? 'too_large' : file;
+}
+
+/**
+ * Opens the file once and checks and reads that same open file, so a resync
+ * that replaces the path in between cannot redirect the read.
+ */
+async function readChecked(
+  cloneRoot: string,
+  rel: string,
+  maxBytes: number,
+  { followLinks = true } = {},
+): Promise<{ text: string } | 'too_large' | null> {
+  if (!rel || isAbsolute(rel) || rel.includes('\0')) return null;
   try {
-    const file = await containedFile(cloneRoot, rel);
-    if (!file || file.real !== resolve(file.realRoot, rel)) return null;
-    // A UTF-16 unit takes at most 3 UTF-8 bytes.
-    if (file.size > maxChars * 3) return 'too_large';
-    const text = await readFile(file.real, 'utf8');
-    return text.length > maxChars ? 'too_large' : { text };
+    const realRoot = await realpath(cloneRoot);
+    const real = await realpath(resolve(realRoot, rel));
+    if (real === realRoot || !real.startsWith(realRoot.endsWith(sep) ? realRoot : realRoot + sep)) {
+      return null;
+    }
+    if (!followLinks && real !== resolve(realRoot, rel)) return null;
+
+    // O_NONBLOCK: opening a FIFO must not hang.
+    const file = await open(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const info = await file.stat();
+      if (!info.isFile()) return null;
+      // O_NOFOLLOW guards the last segment only: a folder may have become a link.
+      if ((await realpath(real)) !== real) return null;
+      const current = await lstat(real);
+      if (current.ino !== info.ino || current.dev !== info.dev) return null;
+      if (info.size > maxBytes) return 'too_large';
+
+      const buffer = Buffer.alloc(info.size);
+      let length = 0;
+      while (length < buffer.length) {
+        const { bytesRead } = await file.read(buffer, length, buffer.length - length);
+        if (bytesRead === 0) break;
+        length += bytesRead;
+      }
+      return { text: buffer.toString('utf8', 0, length) };
+    } finally {
+      await file.close();
+    }
   } catch {
     return null;
   }
-}
-
-/** A regular file that resolves inside the clone; throws when the path is missing. */
-async function containedFile(cloneRoot: string, rel: string) {
-  if (!rel || isAbsolute(rel) || rel.includes('\0')) return null;
-  const realRoot = await realpath(cloneRoot);
-  const real = await realpath(resolve(realRoot, rel));
-  if (real === realRoot || !real.startsWith(realRoot.endsWith(sep) ? realRoot : realRoot + sep)) {
-    return null;
-  }
-  const info = await stat(real);
-  return info.isFile() ? { realRoot, real, size: info.size } : null;
 }
