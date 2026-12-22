@@ -24,6 +24,7 @@ continues at `Phase`.
 # implement-run: <spec-slug>
 Spec: <path> · Plan: <path> · Mode: multi|single · BASE: <sha>
 Phase: code | arch | bugs | finish | done
+Steps: <n> done | blocked … (plan step numbers)
 Rounds: arch 0/2 · bugs 0/2 · verifier 0/2
 Snapshots: <phase> r<n> before <tree> after <tree>
 Reports: <agent> → <report path>
@@ -57,6 +58,10 @@ changed.
 - **single:** run the steps yourself under the implementer's rules: after
   each step `./scripts/verify.sh <pkg> --files <the step's tests>`, never a
   bare `cd server && pnpm test`.
+- Save each Implementation Report (yours in single mode) to
+  `.agent-reports/<spec-slug>/implementation-report.md`, appending one per
+  implementer, and mark its steps in `Steps`. doc-writer and plan-verifier
+  read that file; `resume` skips the steps already `done`.
 - `Plan deviation` or `blocked`: stop and show it to the user. The fix goes
   to implementation-planner (how) or spec-creator (what), by hand.
 - Then `./scripts/verify.sh <packages>`.
@@ -79,7 +84,7 @@ review before them would review code that no longer exists.
    - **Nit**: one list to the user, fix now or accept.
 3. `./scripts/verify.sh --rules` and `./scripts/verify.sh <pkg> --files
    <touched tests>`. Snapshot `after`. `architecture-reviewer` in re-review
-   mode: the previous report path and `git diff <before> <after>`.
+   mode: the previous report path, the round number and `git diff <before> <after>`.
 4. Still `FINDINGS` after round 2: ask the user — accept with a reason
    (goes to `Accepted`), replan by hand, or stop.
 
@@ -89,12 +94,17 @@ review before them would review code that no longer exists.
    `--uncommitted`) and, when the diff touches input, data access, secrets,
    prompts or external calls, `security-reviewer`. `critic` (security) only
    under the root `AGENTS.md` rule.
-2. Fix Confirmed findings (one or two lines yourself, else an
-   implementer), then `./scripts/verify.sh <packages>`.
-3. Snapshot `after`. Re-run `critic` in mode `fix-diff` with both trees and
-   its previous report; re-run `security-reviewer` on `git diff <before>
-   <after>` only if it had a finding.
-4. Still Confirmed after round 2: ask the user, as in the architecture loop.
+2. A security-reviewer finding also starts `critic` (security) under that
+   rule. Open each finding at its `file:line`: critic's Confirmed rows and
+   security-reviewer's HIGH/MEDIUM findings you can reproduce in the code
+   are fixed (one or two lines yourself, else an implementer); one you
+   reject goes to the user with your evidence. Then
+   `./scripts/verify.sh <packages>`.
+3. Snapshot `after`. Re-run `critic` in mode `fix-diff` with both trees, the
+   round number and its previous report; re-run `security-reviewer` on
+   `git diff <before> <after>` only if it had a finding.
+4. Still a Confirmed or HIGH/MEDIUM finding after round 2: ask the user, as
+   in the architecture loop.
 
 ## 4. Finish
 
@@ -116,9 +126,9 @@ review before them would review code that no longer exists.
 | Agent | Give it |
 |---|---|
 | implementer | full plan text, spec path, its steps (or findings / gap rows) |
-| architecture-reviewer | scope `--uncommitted`, plan path, slug; re-review: previous report path, `git diff <before> <after>` |
+| architecture-reviewer | scope `--uncommitted`, plan path, slug; re-review: previous report path, round number, `git diff <before> <after>` |
 | implementation-planner | plan path, the design findings, "amend only these steps" |
-| critic | mode `diff`, scope `--uncommitted`, slug; re-run: mode `fix-diff`, both trees, previous report path |
+| critic | mode `diff`, scope `--uncommitted`, slug; re-run: mode `fix-diff`, both trees, round number, previous report path |
 | security-reviewer | scope `--uncommitted` (re-run: `git diff <before> <after>`), slug |
-| doc-writer | plan, Implementation Report, feature name |
-| plan-verifier | spec path, plan path, Implementation Report, `BASE` |
+| doc-writer | plan, `implementation-report.md` path, feature name |
+| plan-verifier | spec path, plan path, `implementation-report.md` path, `BASE` |

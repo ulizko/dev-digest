@@ -145,7 +145,8 @@ severity, keep Codex's and add yours in the reason.
 ## Report file
 
 Write the full report (format below) to
-`.agent-reports/<feature>/critic-<mode>.md` — `<feature>` is the spec slug
+`.agent-reports/<feature>/critic-<mode>.md` (`fix-diff`:
+`critic-fix-diff-r<round>.md`, so a round never overwrites its own input) — `<feature>` is the spec slug
 or name from the brief, else `adhoc`; Read the file first if it exists.
 Return to the caller only: the Codex and Verdict lines, one line per
 Confirmed or Unverified finding (`file:line` + claim in a few words), and
