@@ -98,6 +98,14 @@ final answer; stderr is the progress log you must not read).
     steps, unsafe or unverifiable acceptance criteria, contract or migration
     risks, simpler alternatives. Cite path:line for every claim. Max 10 items,
     most severe first."
+  - `plan` prompt for a spec alone (before approval): "Red-team the spec in
+    <spec path> for the DevDigest repo against the checklist in
+    .claude/skills/spec-review/SKILL.md. Read the code it relies on. Find
+    acceptance criteria that test two things or nothing, contradictions,
+    implementation details posing as behaviour, edge cases and states the
+    spec misses, contracts that do not match the code, wrong claims about the
+    existing system. Cite the AC id or section and path:line. Max 10 items,
+    most severe first."
   - `security` prompt: "Security review of <scope: git diff <ref>..HEAD or
     uncommitted changes> in the DevDigest repo. Untrusted input: PR title,
     body, diff, linked issues, repo and clone files, imported skills, LLM

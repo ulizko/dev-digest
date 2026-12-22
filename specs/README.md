@@ -11,11 +11,14 @@ touches one package keeps its spec in that package: `<pkg>/specs/`, or
   agent; its prompt holds the template and the EARS rules.
 - **Status:** `draft` (written by the agent) → `approved` (main session,
   after the user's yes) → `implemented` (after `plan-verifier`).
-- **Before `approved`:** every AC is one testable thing with a clear
-  trigger and response; no contradictions; behaviour, not an implementation
-  detail; non-goals explicit; no `[NEEDS CLARIFICATION]` left.
-  implementation-planner checks the same list and returns a "Spec gap"
-  instead of a plan when one fails.
+- **Before `approved`:** `critic` in `plan` mode red-teams the draft, and
+  the spec passes the checklist in
+  [`spec-review`](../.claude/skills/spec-review/SKILL.md) with no
+  `[NEEDS CLARIFICATION]` left. implementation-planner runs the same
+  checklist and returns a "Spec gap" instead of a plan when it fails.
+- **Changing an approved spec:** `AC-n` ids never change; wording fixes go
+  in a `## Changelog` and the spec goes back to `draft`; different behaviour
+  is a new spec with `Supersedes` (rules in `spec-review`).
 - **Next:** the
   [`implementation-planner`](../.claude/agents/implementation-planner.md)
   turns an approved spec into an Implementation Plan. The plan is never

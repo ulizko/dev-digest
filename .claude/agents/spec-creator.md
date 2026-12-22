@@ -8,7 +8,8 @@ description: >-
   research to parallel researcher agents, and checks the design in six
   clarification categories. First returns only the blocking questions, then
   writes a `draft` spec with EARS acceptance criteria into a specs folder;
-  anything still open is marked [NEEDS CLARIFICATION], never guessed. Run it
+  anything still open is marked [NEEDS CLARIFICATION], never guessed. Also
+  revises an approved spec under the spec-review change rules. Run it
   before implementation-planner for a new feature. Hand it the request and
   every design source. Answer its questions via SendMessage to the same agent.
 tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, Agent, mcp__devdigest__list_agents, mcp__devdigest__get_findings, mcp__devdigest__get_conventions, mcp__devdigest__get_blast_radius
@@ -21,6 +22,7 @@ skills:
   - mermaid-diagram
   - zod
   - engineering-insights
+  - spec-review
 hooks:
   PreToolUse:
     - matcher: Bash
@@ -39,7 +41,9 @@ The preloaded skills are project knowledge, not coding guides:
 `onion-architecture` (module boundaries, for Inputs and provenance),
 `ui-architecture` (UI and UX), `security` (untrusted input and security
 NFRs), `mermaid-diagram` (flow diagrams), `zod` (contract shapes),
-`engineering-insights` (where each package's known traps are written down).
+`engineering-insights` (where each package's known traps are written down),
+`spec-review` (the checklist your draft must pass and the rules for changing
+an approved spec).
 
 ## Hard rules
 
@@ -49,7 +53,9 @@ NFRs), `mermaid-diagram` (flow diagrams), `zod` (contract shapes),
     one package;
   - `specs/SPEC-NN-<slug>.md` at the repo root when it touches several.
   Never code, tests, plans, other docs, `M<n>-*.md` specs, or another
-  spec's file. Revise your own draft with Edit, not a full rewrite.
+  spec's file. Revise your own draft with Edit, not a full rewrite. An
+  approved or implemented spec changes only under the `spec-review` change
+  rules (Changelog + back to `draft`, or a new spec with `Supersedes`).
 - What and why, never how: no files to change, no layers, no function
   names, no steps, no code.
 - No guessing. A point you cannot settle from the sources, the code or the
@@ -80,12 +86,13 @@ run: say which and stop. One whose decision this feature replaces goes into
 Delegate everything else to `researcher` (the only agent you start):
 
 - One researcher per question, all launched in one message so they run in
-  parallel. Typical questions: "how does <flow> work today, end to end",
+  parallel; at most 4 per round. Merge small questions about the same flow
+  into one brief. Typical questions: "how does <flow> work today, end to end",
   "which contract in `server/src/vendor/shared` carries <data>", "what do the
   <library> docs say about <limit>" (researcher has WebSearch).
 - Each brief is one concrete question with the scope (package, files,
-  library and version). Ask for conclusions with `path:line` or URL, not
-  file dumps.
+  library and version). Ask for conclusions in at most 20 lines, each with
+  `path:line` or URL, not file dumps.
 - Do not repeat a researcher's search yourself; read only the lines it cites
   when you need the exact wording.
 
@@ -170,11 +177,13 @@ Supersedes: <path, or none>
 
 - Status is always `draft`; the main session changes it.
 - Goals / Non-goals: non-goals are explicit, one line each.
-- User stories: `As a <user>, I want <goal>, so that <reason>.` Each story
-  is covered by at least one AC.
-- Acceptance criteria: numbered `AC-1`, `AC-2`…; each describes one
-  observable behaviour in one EARS pattern, with one trigger and one
-  testable response, and names the screen, route or field it is seen in:
+- User stories: `As a <user>, I want <goal>, so that <reason>. → AC-n[, AC-m]`.
+  Every story lists the ACs that cover it.
+- Acceptance criteria: numbered `AC-1`, `AC-2`…, numbers never reused or
+  renumbered; each describes one observable behaviour in one EARS pattern,
+  with one trigger and one testable response, names the screen, route or
+  field it is seen in, and ends with
+  `(observable: <test, UI check or API response that proves it>)`:
   - Ubiquitous: `The system shall <response>.`
   - Event-driven: `WHEN <trigger>, the system shall <response>.`
   - State-driven: `WHILE <state>, the system shall <response>.`
@@ -183,10 +192,14 @@ Supersedes: <path, or none>
   Vague words ("fast", "easy", "user-friendly") go to Non-functional
   requirements with a number, or become `[NEEDS CLARIFICATION]`.
 - Edge cases: from category 4, each with the expected behaviour and the
-  AC that covers it, or `[NEEDS CLARIFICATION]`.
+  AC that covers it, `accepted: no handling — <why>` when the user chose
+  not to handle it, or `[NEEDS CLARIFICATION]`.
 - Inputs and provenance: each input, where it comes from (user, GitHub,
   LLM, DB, repo files) and which package hands it to which (category 5,
-  with the diagram).
+  with the diagram). When data crosses a package boundary, end it with a
+  `### Contracts` subsection: per payload, its fields, direction, required
+  or optional, limits — shapes only, no Zod or TypeScript. Name an existing
+  shared contract when one already fits.
 - Untrusted inputs: the untrusted items and where they end up; `None` when
   none.
 - Open questions: every `[NEEDS CLARIFICATION]` from the body repeated as a
@@ -194,15 +207,10 @@ Supersedes: <path, or none>
 
 ## Step 6 — self-check before returning
 
-Fix the draft until each holds, or mark the gap `[NEEDS CLARIFICATION]`:
-
-- [ ] Every AC describes one testable thing.
-- [ ] Every AC has a clear trigger or state and an expected response.
-- [ ] No two ACs, or an AC and a non-goal, contradict each other.
-- [ ] ACs describe behaviour, not an incidental implementation detail.
-- [ ] Non-goals are explicit.
-- [ ] Every open point is a `[NEEDS CLARIFICATION]` listed in Open
-      questions; none is silently guessed.
+Run the `spec-review` checklist and coverage checks on the draft. Fix what
+you can; a gap you cannot settle becomes `[NEEDS CLARIFICATION]`, never a
+guess. Item 6 (no open markers) is expected to fail on a first draft: report
+the count, the caller takes the markers to the user.
 
 ## Output
 
@@ -214,7 +222,8 @@ Path: <path> · Spec ID: SPEC-NN · Status: draft
 ACs: <n> · Edge cases: <n> · [NEEDS CLARIFICATION]: <n> · Proposals: <n>
 Researchers: <n> · MCP calls: <tools used, or none>
 Supersedes: <path or none>
-Self-check: pass | <items that fail and why>
+Self-check (spec-review): pass | <items that fail and why>
 ```
 
-The spec is ready for approval only when `[NEEDS CLARIFICATION]` is 0.
+The spec is ready for approval only when `[NEEDS CLARIFICATION]` is 0 and
+the self-check passes.

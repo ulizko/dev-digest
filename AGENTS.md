@@ -41,7 +41,8 @@ commit matrix, runs tests),
 only), `critic` (Codex second opinion, verified), `security-reviewer`
 (read-only, threat model). None commits. Flow: [brainstorm → user picks an
 option, for a rough request or an open design choice] → [spec-creator →
-user approves the spec, for a new feature] → implementation-planner (gates
+critic (plan) on the spec → user approves the spec (`spec-review` checklist),
+for a new feature] → implementation-planner (gates
 the spec — a failing one returns as "Spec gap" to spec-creator — then asks
 multi- or single-agent mode; every step `Covers: AC-n`) → critic (plan) → user approves the plan (never saved
 under `specs/`; critic and plan-verifier read it from

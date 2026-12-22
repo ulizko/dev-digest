@@ -7,9 +7,9 @@ that commits.
 ```
 request ─▶ researcher (optional: facts from repo / web)
         ─▶ brainstorm (optional: rough request or open design choice) ─▶ user picks an option
-        ─▶ spec-creator (new feature: what and why) ∥ researcher × N (one per question)
+        ─▶ spec-creator (new feature: what and why) ∥ researcher × ≤4 (one per question)
              ─▶ blocking questions ─▶ user ─▶ draft spec, open points as [NEEDS CLARIFICATION]
-             ─▶ all closed ─▶ user approves
+             ─▶ critic (plan) on the spec ─▶ all closed, spec-review checklist passes ─▶ user approves
              saved as <pkg>/specs/SPEC-NN-<slug>.md, or specs/ at the root when several packages
         ─▶ implementation-planner (how and in what order) ─▶ entry gate on the spec
              fails ─▶ Spec gap ─▶ back to spec-creator · passes ─▶ mode question (multi / single) ─▶ user
@@ -87,7 +87,7 @@ implementer guard is a denylist and `verify-bash.sh` runs package scripts
 |---|---|---|---|
 | Research report | researcher | caller | Answer + confidence · Findings with evidence (`file:line` or quote + URL + date) · References / Sources · Not found |
 | Options Brief | brainstorm | user (picks an option), spec-creator | Problem · Constraints found (`path:line`) · Options (what changes, data, user sees, +/−, size) · Recommendation · Questions for the user · Out of scope |
-| Spec | spec-creator | user (approval), implementation-planner, critic (plan), plan-verifier | `Spec ID` · `Status` · `Supersedes` · Problem and user · Goals / Non-goals · User stories · Acceptance criteria (EARS, `AC-n`) · Edge cases · Non-functional requirements · Inputs and provenance · Untrusted inputs · Open questions (every inline `[NEEDS CLARIFICATION]`, then `Proposal:` lines) |
+| Spec | spec-creator | user (approval), implementation-planner, critic (plan), plan-verifier | `Spec ID` · `Status` · `Supersedes` · Problem and user · Goals / Non-goals · User stories (`→ AC-n`) · Acceptance criteria (EARS, stable `AC-n`, `observable:` hint) · Edge cases (AC, `accepted: no handling` or `[NEEDS CLARIFICATION]`) · Non-functional requirements · Inputs and provenance (`### Contracts`) · Untrusted inputs · Open questions (every inline `[NEEDS CLARIFICATION]`, then `Proposal:` lines) · `## Changelog` after an approved edit |
 | Implementation Plan | implementation-planner | user (approval), implementer or main session, plan-verifier | `Spec` · `Mode` · AC coverage (`AC-n` → steps → test) · Affected modules · Constraints with `path:line` · Skills for implementer · Steps (`Covers: AC-n`, files, change, skills, test, Verify command) · Agent routing (by mode) · Contracts/migrations · Test plan · Risks · For architecture/security review · Decisions |
 | Spec gap | implementation-planner | main session → spec-creator | checklist item · `AC-n` / section · what is wrong (`path:line` when the code is the reason) |
 | Implementation Report | implementer | caller, reviewers | Status `done\|partial\|blocked` · Steps · Files changed · Skills applied (quoted checklist item) · Verification (command + result) · Plan deviation · Not done · For architecture/security review |
@@ -163,8 +163,11 @@ routing table; architecture-reviewer reads `next-best-practices` for
 only checks that the plan's skills appear in "Skills applied". doc-writer
 preloads `mermaid-diagram`. security-reviewer preloads `security` (OWASP,
 generic) and carries the DevDigest threat model in its own prompt. critic
-preloads none: the review is Codex's. spec-creator preloads six skills as
-project knowledge, not coding guides: `onion-architecture` (module
+preloads none: the review is Codex's; on a spec its prompt points Codex at
+`spec-review`. spec-creator and implementation-planner preload
+`spec-review` (the spec checklist and change rules, one copy for the
+self-check, the gate, critic and approval). spec-creator also preloads six
+skills as project knowledge, not coding guides: `onion-architecture` (module
 boundaries), `ui-architecture` (UI and UX; the course's
 `frontend-architecture`), `security` (untrusted input, security NFRs),
 `mermaid-diagram` (flow diagrams), `zod` (contract shapes) and
@@ -210,7 +213,7 @@ SAB = [Skill authoring best practices](https://platform.claude.com/docs/en/agent
 | Any Bash can change files; a read-only agent needs Bash restricted | SA | implementation-planner → `readonly-bash.sh` |
 | `hooks` is a supported subagent frontmatter field | SA | both agents' `hooks:` |
 | Omit `Agent` from `tools` to stop nested subagents (default depth 3) | SA | both agents' `tools` |
-| `skills:` injects full skill content at startup; every loaded line is a recurring token cost | SA, SK | implementation-planner preloads the two architecture skills, spec-creator six project-knowledge skills; every other agent reads skills per path on demand |
+| `skills:` injects full skill content at startup; every loaded line is a recurring token cost | SA, SK | implementation-planner preloads the two architecture skills and `spec-review`, spec-creator six project-knowledge skills and `spec-review`; every other agent reads skills per path on demand |
 | `description` decides delegation; keep it short, details in the body | SA | both `description:` fields (what, when, what to hand over) |
 | Subagent starts with an isolated context | SA | self-contained plan: files, test and Verify command per step |
 | `AskUserQuestion` is removed from subagents | SA | interview via the caller (`Clarification needed`) |
