@@ -66,6 +66,8 @@ Append-only — written via the engineering-insights skill.
 
 ## Recurring Errors & Fixes
 
+- 2026-12-22 — Every repo route answers 500 (failed query selecting the new column) right after a Drizzle schema edit → a running `pnpm dev` (`tsx watch`) reloads the new schema before the dev database has it; run `pnpm db:migrate` as soon as the migration is generated (`src/db/schema/repos.ts:19`)
+
 - 2026-11-20 — `*.it.test.ts` fail with "Could not find a working container runtime strategy" on colima (no `/var/run/docker.sock`) → run with `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (`test/helpers/pg.ts:36`)
 
 ## Session Notes

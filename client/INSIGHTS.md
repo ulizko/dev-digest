@@ -37,6 +37,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-21 — Supersedes 2026-12-20 "an RTL test that renders diff-viewer must pass the whole shell.json": wrap every test tree in `IntlProvider` from `@/test/intl`, which loads every namespace through the app's own `loadMessages`, so no test picks namespaces or imports `messages/en/*.json` (`src/test/intl.tsx:5`)
 
+- 2026-12-22 — `if (!data)` is not an error check for a list that gets invalidated: when the refetch fails, TanStack keeps the old `data` and sets `isError`, so the page showed the old list next to a success message with no Retry. Check `isError || !data` when stale data would mislead; Codex caught it (`src/app/repos/[repoId]/context/_components/ProjectContextView/ProjectContextView.tsx:30`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)
