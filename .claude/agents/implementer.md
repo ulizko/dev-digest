@@ -10,6 +10,7 @@ description: >-
   a skill rule.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
+effort: medium
 hooks:
   PreToolUse:
     - matcher: Bash|Edit|Write
@@ -59,15 +60,22 @@ The caller asks the user (or implementation-planner) and sends answers back.
 
 ## Before coding
 
-1. Read root `AGENTS.md` and the `AGENTS.md` and `INSIGHTS.md` of every
-   package the plan touches. Treat `INSIGHTS.md` as high-confidence.
-2. Read the `SKILL.md` of every skill in the plan's "Skills for implementer".
-   Cross-check with the routing table in
-   `.claude/skills/pr-self-review/SKILL.md` ("Route paths to skills"); if a
-   path you will touch hits a skill the plan missed, read it too and say so.
-   Read `onion-architecture` before a `server/` or `reviewer-core/` step and
-   `ui-architecture` before a `client/` step — only the ones your steps hit.
-3. Read the code each step touches, including callers and existing tests.
+The planner already read the docs, insights and skills and distilled them
+into the plan's Constraints (with `path:line`) and "Skills for
+implementer" (with the checklist item that matters). Do not read them again
+in full; read only what your steps need:
+
+1. The `AGENTS.md` of every package your steps touch (short: commands and
+   conventions).
+2. `INSIGHTS.md`: only the lines the plan cites, plus
+   `rg -n '<file or module you touch>' <pkg>/INSIGHTS.md` for traps about
+   exactly those paths. Treat what you find as high-confidence.
+3. The `SKILL.md` of the skills the plan lists for your steps — no others.
+   Choosing skills is the planner's job and checking them is the
+   reviewers'; if a path clearly needs a skill the plan missed, note it
+   under "For architecture and security review" instead of reading it.
+4. The code of your steps: the files they list, their direct callers, and
+   the tests they change. Not the whole module.
 
 ## While coding
 

@@ -48,7 +48,7 @@ value is a second agent, one that did not write the code, covering the gaps.
 | [brainstorm](brainstorm.md) | Turn a rough request into 2–3 approaches with trade-offs and the questions only the user can answer; no steps, no code | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | raw request, ticket text, prototype | Options Brief (text) |
 | [spec-creator](spec-creator.md) | Turn a request and the user's design sources into an SDD spec (what and why) with EARS acceptance criteria; six clarification categories, blocking questions first, the rest as `[NEEDS CLARIFICATION]`; code and doc research delegated to parallel researchers | `opus`, `effort: medium`; preloads 6 skills | Read, Grep, Glob, Bash (read-only hook), Write, Edit, WebFetch, Agent (researcher only, prompt rule), devdigest MCP read tools (`list_agents`, `get_findings`, `get_conventions`, `get_blast_radius`) | spec file only (prompt rule, no hook) | request + design sources (text, Figma frames passed by the caller, screenshots, links, code) | Clarification needed, then a `draft` spec |
 | [implementation-planner](implementation-planner.md) | Gate the spec (approved, six-item checklist, no open `[NEEDS CLARIFICATION]`), settle multi- or single-agent mode, then plan how and in what order, every step `Covers: AC-n`; never clarifies requirements, never writes specs | `opus`, `effort: medium` | Read, Grep, Glob, Bash (read-only hook) | no | approved spec path or ticket with ACs, `mode: multi\|single` if known | Spec gap or Mode needed, then Implementation Plan (text; main session saves it to `.agent-reports/`, never `specs/`) |
-| [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
+| [implementer](implementer.md) | Execute an approved plan in `client/` and `server/` (and other packages), verify own changes | `sonnet`, `effort: medium` | Read, Edit, Write, Grep, Glob, Bash (guard hook) | yes, no commits | full approved plan text | code + tests in the working tree, Implementation Report |
 | [test-writer](test-writer.md) | Add tests for behaviour that has none, UI and backend; report source defects, never fix them | `sonnet` | Read, Edit, Write, Grep, Glob, Bash (verify hook) | test files only | plan or behaviour + files, Implementation Report | test files, Test Report |
 | [architecture-reviewer](architecture-reviewer.md) | Check architectural boundaries in a diff (onion, ui-architecture, Next.js server/client, shared contracts) | `sonnet`, `effort: high`; pass `model: opus` for a cross-package diff over ~15 code files | Read, Grep, Glob, Bash (read-only hook), Write (reports hook) | report file only | diff scope (uncommitted or base ref), optional plan | Architecture Review |
 | [plan-verifier](plan-verifier.md) | Final read-only gate on committed work: matrix AC → task → test → commit, every plan item, re-run the plan's checks; gaps only, no advice | `sonnet` | Read, Grep, Glob, Bash (verify hook) | no (report returned as text) | spec path + plan text, Implementation Report, base ref of the implementation commits | Plan Verification |
@@ -157,14 +157,19 @@ decide (implementer: `Plan deviation`).
 ## Skills
 
 Among the code-facing agents only implementation-planner preloads `onion-architecture` and `ui-architecture`: it
-plans across packages and must place every step. implementer, test-writer
-and architecture-reviewer read them on demand — `onion-architecture` for
+plans across packages and must place every step. test-writer and
+architecture-reviewer read them on demand — `onion-architecture` for
 `server/` and `reviewer-core/` paths, `ui-architecture` for `client/` — so a
 one-package change does not load the other package's rules. Any other skill is chosen per path from the routing table in
 [`../skills/pr-self-review/SKILL.md`](../skills/pr-self-review/SKILL.md)
 ("Route paths to skills"): implementation-planner lists it under "Skills for
-implementer", the implementer reads that `SKILL.md` before coding and reports
-it under "Skills applied". researcher uses no skills (`Skill` disallowed).
+implementer". The implementer reads only the skills the plan lists for its
+steps, only the `INSIGHTS.md` lines the plan cites or that `rg` finds for
+its paths, and does not re-check the routing table: the planner already
+distilled them, and re-reading them was the implementer's largest fixed
+cost (each parallel implementer paid it again). It reports the skills under
+"Skills applied". implementer runs at `effort: medium` (set 2026-12-22, not
+yet measured: compare `subagent_tokens` against earlier runs). researcher uses no skills (`Skill` disallowed).
 
 test-writer also reads `react-testing-library` for client tests via the
 routing table; architecture-reviewer reads `next-best-practices` for
