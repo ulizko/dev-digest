@@ -14,29 +14,37 @@ request ─▶ researcher (optional: facts from repo / web)
         ─▶ implementation-planner (how and in what order) ─▶ entry gate on the spec
              fails ─▶ Spec gap ─▶ back to spec-creator · passes ─▶ mode question (multi / single) ─▶ user
              ─▶ Implementation Plan (.agent-reports/<spec-slug>/implementation-plan.md) ─▶ critic (plan) ─▶ user approves
+        ═══ /implement <spec> <plan> (or resume <slug>) runs everything below ═══
         ─▶ implementer, or the main session in single mode
              ─▶ code + tests + Implementation Report
-        ─▶ test-writer (only the gaps in the Implementation Report: steps or ACs with no test,
-             edge cases no test exercises; skipped when there are none) ─▶ Test Report
-        ─▶ critic (diff) ∥ security-reviewer [∥ critic (security)]   ← the bug hunt
-             confirmed findings → main session fixes or sends back to implementer
-        ─▶ architecture-reviewer   (once, after the fixes above; boundaries only, not bugs)
+        ─▶ architecture-reviewer (boundaries only, not bugs)            ⟲ ≤ 2 fix rounds
+             local → main session / implementer · design → implementation-planner amends
+             those steps → user approves · re-review: previous report + git diff <before> <after>
+        ─▶ critic (diff) ∥ security-reviewer [∥ critic (security)]   ← the bug hunt  ⟲ ≤ 2 fix rounds
+             re-review: critic fix-diff on git diff <before> <after>
         ─▶ doc-writer ─▶ docs + Documentation Report
         ─▶ main session commits after user approval
-        ─▶ plan-verifier (final, read-only) ─▶ matrix AC → task → test → commit
-             gaps → implementer (code) / test-writer (tests) → new commit → fresh plan-verifier run
+        ─▶ plan-verifier (final, read-only) ─▶ matrix AC → task → test → commit   ⟲ ≤ 2 rounds
+             gaps → implementer (code and tests) → new commit → fresh plan-verifier run
+        still open after 2 rounds → the user decides: accept with a reason, replan, stop
 ```
 
-The cross-model and security pass runs before architecture-reviewer, so it
-checks the code that will be committed and runs once. plan-verifier runs
-last, on the committed work: its matrix needs the commit of every AC.
+architecture-reviewer runs before the bug hunt: its fixes move code between
+layers, so a bug review before them would review code that no longer
+exists. Bug fixes are local; the boundaries they could break are caught by
+`./scripts/verify.sh --rules`, which runs after every fix round. A fix
+round's re-review sees only `git diff <before> <after>` of two
+`scripts/tree-snapshot.sh` hashes, not the whole diff again. plan-verifier
+runs last, on the committed work: its matrix needs the commit of every AC.
+test-writer is not in the `/implement` run (the implementer writes each
+step's tests); run it by hand for code without tests.
 security-reviewer (Claude) and critic in `security` mode (Codex) review the
 same diff independently; neither sees the other's report. critic (security)
 runs only when the diff routes untrusted input into a prompt, secret,
 outbound call, file path, git, a process or raw SQL, or as a follow-up when
 security-reviewer reports a finding (rule in the root `AGENTS.md`).
 
-test-writer runs after the implementer, not before: the implementer already
+When run by hand, test-writer comes after the implementer, not before: the implementer already
 writes each step's tests, tests written first would break "every step leaves
 the package compiling", and test-writer cannot touch source to add stubs. Its
 value is a second agent, one that did not write the code, covering the gaps.

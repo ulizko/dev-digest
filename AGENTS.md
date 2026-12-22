@@ -49,12 +49,14 @@ for a new feature] → implementation-planner (gates
 the spec — a failing one returns as "Spec gap" to spec-creator — then asks
 multi- or single-agent mode; every step `Covers: AC-n`) → critic (plan) → user approves the plan (never saved
 under `specs/`; critic and plan-verifier read it from
-`.agent-reports/<spec-slug>/implementation-plan.md`, gitignored) → implementer, or the main session in single mode →
-[test-writer, only for the gaps in the Implementation Report] → critic
-(diff) + security-reviewer [+ critic (security)] (these find bugs) →
-fixes → architecture-reviewer (boundaries only, not bugs) → doc-writer → main session commits →
-plan-verifier (final, on the commits; gaps are fixed in a new commit and it
-runs again).
+`.agent-reports/<spec-slug>/implementation-plan.md`, gitignored). Everything
+after plan approval is `/implement`: implementer, or the main session in
+single mode → architecture-reviewer (boundaries only, not bugs; ≤ 2 fix
+rounds, re-reviewing only the fix diff) → critic (diff) + security-reviewer
+[+ critic (security)] (these find bugs; ≤ 2 fix rounds, critic `fix-diff`)
+→ doc-writer → main session commits → plan-verifier (final, on the commits;
+gaps are fixed in a new commit and it runs again, ≤ 2 rounds). Still open
+after 2 rounds → the user decides. test-writer runs only by hand.
 Independent review is a repo rule, not a personal one: before a multi-file or
 core-logic change is reported done, run `critic` (diff) and, when it touches
 input, data access, secrets, prompts or external calls, `security-reviewer`.
