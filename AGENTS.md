@@ -21,6 +21,9 @@ Every `CLAUDE.md` is a one-line `@AGENTS.md` import for Claude Code: edit
 - All checks for changed packages: `./scripts/verify.sh <server|client|reviewer-core|mcp>... [--it]`
   (typecheck, tests, shared-contract diff, architecture grep rules; a passing
   tree is cached, so a second run on the same code is free)
+- `scripts/*.sh` run under macOS's bash 3.2: with `set -u` an empty array
+  `"${arr[@]}"` aborts with "unbound variable" — write `${arr[@]+"${arr[@]}"}`.
+  After changing a script, run its old modes too, not only the new one.
 
 ## Skills
 Task playbooks live in `.claude/skills/<name>/SKILL.md`; the frontmatter
@@ -29,18 +32,35 @@ follow it before starting (agents with native skill support load them
 automatically).
 
 ## Agents
-Map of the set: `.claude/agents/README.md`.
+Map of the set: `.claude/agents/README.md`. A fresh session runs an approved
+plan with `/implement <spec path> <plan path>` (`/implement resume <slug>`
+continues it; `.claude/skills/implement/SKILL.md`: the order below, the fix
+loops, what to hand each agent, the commits, the final plan-verifier and a
+`/workflow-retro` on the run).
 Subagents in `.claude/agents/`: `researcher` (read-only, repo + web),
 `brainstorm` (read-only, options before a plan),
-`planner` (read-only plan), `implementer` (executes a plan), `test-writer`
-(test files only), `plan-verifier` (plan traceability, runs tests),
+`spec-creator` (writes SDD specs only), `implementation-planner`
+(read-only plan from an approved spec or ticket, never writes specs),
+`implementer` (executes a plan), `test-writer`
+(test files only), `plan-verifier` (read-only final gate: AC → task → test →
+commit matrix, runs tests),
 `architecture-reviewer` (read-only boundaries), `doc-writer` (docs paths
 only), `critic` (Codex second opinion, verified), `security-reviewer`
 (read-only, threat model). None commits. Flow: [brainstorm → user picks an
-option, for a rough request or an open design choice] → planner → critic (plan) →
-user approves → `<pkg>/specs/` → implementer → [test-writer] → critic (diff)
-+ security-reviewer [+ critic (security)] → fixes → plan-verifier +
-architecture-reviewer → doc-writer → main session commits.
+option, for a rough request or an open design choice] → [spec-creator →
+critic (plan) on the spec → user approves the spec (`spec-review` checklist),
+for a new feature] → implementation-planner (gates
+the spec — a failing one returns as "Spec gap" to spec-creator — then asks
+multi- or single-agent mode; every step `Covers: AC-n`) → critic (plan) → user approves the plan (never saved
+under `specs/`; critic and plan-verifier read it from
+`.agent-reports/<spec-slug>/implementation-plan.md`, gitignored). Everything
+after plan approval is `/implement`: implementer, or the main session in
+single mode → architecture-reviewer (boundaries only, not bugs; ≤ 2 fix
+rounds, re-reviewing only the fix diff) → critic (diff) + security-reviewer
+[+ critic (security)] (these find bugs; ≤ 2 fix rounds, critic `fix-diff`)
+→ doc-writer → main session commits → plan-verifier (final, on the commits;
+gaps are fixed in a new commit and it runs again, ≤ 2 rounds). Still open
+after 2 rounds → the user decides. test-writer runs only by hand.
 Independent review is a repo rule, not a personal one: before a multi-file or
 core-logic change is reported done, run `critic` (diff) and, when it touches
 input, data access, secrets, prompts or external calls, `security-reviewer`.
@@ -56,13 +76,19 @@ Subagents have no `AskUserQuestion`: a vague brief comes back as
 "Clarification needed"; answer via `SendMessage` to the same agent.
 Bash and write limits are PreToolUse hooks in `.claude/hooks/`, because
 `Bash(pattern)` entries in a subagent's `tools` are not enforced.
+In auto mode an edit to the frontmatter of `.claude/agents/*.md` (tools,
+model, hooks) is accepted only with the whole `---…---` block, from line 1,
+in both the old and the new text; a partial block is refused.
 
 ## Per-package docs layout
 - `README.md` — entry point and source of truth (stack, API/route map, env).
 - `docs/` — deep dives: architecture, data flows.
-- `specs/` — feature designs before implementation, `M<n>-<slug>.md` with a
-  `Status: draft | accepted | done` line. In e2e they live in `e2e/docs/specs/`
-  (`e2e/specs/` holds test flows).
+- `specs/` — feature designs before implementation. `SPEC-NN-<slug>.md`:
+  requirements from `spec-creator` (`Status: draft | approved | implemented`,
+  `NN` global across packages). Older `M<n>-<slug>.md` files are historic
+  plans; no new ones are written. In e2e they live in `e2e/docs/specs/`
+  (`e2e/specs/` holds test flows). Specs for a feature that touches several
+  packages live in the root `specs/` (see its README).
 - `INSIGHTS.md` — per-package learnings in 7 fixed sections; written via the
   `engineering-insights` skill (append-only). Add an entry whenever something
   cost a retry.
@@ -78,6 +104,7 @@ Bash and write limits are PreToolUse hooks in `.claude/hooks/`, because
 ## Read when
 - Changing the review flow across packages → read `docs/architecture/review-workflow.md`
 - Touching Smart Diff / Files changed grouping or findings in the diff → read `docs/architecture/smart-diff.md`
+- Touching the PR Brief → read `docs/architecture/pr-brief.md`
 - Editing built-in agent prompts → read `docs/agent-prompts/README.md`
 - Adding tests or touching CI workflows → read `TESTING.md`
 - Starting a milestone feature → check that package's specs first

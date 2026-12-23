@@ -15,6 +15,8 @@ export const repos = pgTable(
     defaultBranch: text('default_branch').notNull().default('main'),
     clonePath: text('clone_path'),
     lastPolledAt: timestamp('last_polled_at', { withTimezone: true }),
+    /** When the local clone was last cloned or resynced; a PR sync does not move it. */
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: now(),
   },

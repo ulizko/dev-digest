@@ -33,7 +33,7 @@ sequenceDiagram
 
   C->>S: GET /pulls/:id
   S->>GH: getPullRequest (files, commits)
-  S->>DB: replace pr_files + pr_commits
+  S->>DB: replace pr_files + pr_commits, set head_sha
   S-->>C: PrDetail
 ```
 
@@ -138,7 +138,10 @@ flowchart LR
 **`GET /pulls/:id`** → `server/src/modules/pulls/routes.ts`
 
 - `gh.getPullRequest` fully replaces `pr_files` (including each file's `patch`) and
-  `pr_commits`, and updates `body` and the diff stats.
+  `pr_commits`, and updates `body`, the diff stats, `head_sha` and `files_head_sha`,
+  all in one transaction. The [PR Brief](pr-brief.md) relies on this.
+- Without GitHub it serves the persisted detail. If the head keeps moving while the
+  files are read, it stores only the new `head_sha` and serves the stored files.
 - `pr_files.patch` is the fallback diff source for the review.
 
 ## 4. Triggering a review
@@ -215,11 +218,19 @@ sequenceDiagram
    symbols, repo skeleton, rank note ("N files are in the top 5% most-depended-on").
    Failures here only go to the log.
 3. `taskLine(pull)` builds the task instruction. Key rule: never withhold a security/correctness finding.
-4. The engine **`reviewPullRequest`** runs (section 6).
+4. The agent's effective documents for this repo (its own, then those inherited from its
+   enabled skills, each path once; rules in
+   [the server README](../../server/README.md#api-map-starter)) are read from the clone, once,
+   before the first LLM call (`ProjectContextService.documentsForRun`). Unusable ones are
+   skipped, each with a `warning: skipped attached document <path> — <reason>` line in the run
+   log, ending in `, from skill <name>` for an inherited one; if the check itself throws, all are skipped as not found. The run goes on either way. Then the
+   engine **`reviewPullRequest`** runs (section 6).
 5. Persistence: `insertReview` (verdict, summary, score, model) → `insertFindings` →
    `markReviewed(pull.id, headSha)` → `completeAgentRun` (`done`, tokens, duration,
    grounding, `blockers = countBlockers(findings, agent.ciFailOn)`) → `saveRunTrace`
-   (one JSON document: full prompt, raw output, log) → `runBus.complete(runId)`.
+   (one JSON document: full prompt, raw output, log; `documents` with path and token estimate,
+   the same paths as `specs_read`, and `skipped_documents` with path, reason and, for an inherited one, the skill name; a failed or
+   cancelled run's trace names no documents outside its log) → `runBus.complete(runId)`.
 6. A failure or cancel of one agent persists `failed` / `cancelled` with the error text
    and the trace. The other agents keep running.
 
@@ -231,7 +242,8 @@ sequenceDiagram
    (`server/src/modules/reviews/constants.ts`). `map-reduce` makes one call per file
    when configured on the agent.
 2. **`assemblePrompt`** (`reviewer-core/src/prompt.ts`):
-   - system = agent prompt + `INJECTION_GUARD`;
+   - system = agent prompt + `INJECTION_GUARD`, plus a project-documents rule when there are
+     `specs` (`reviewer-core/README.md`, "Pipeline");
    - user = task, `## PR intent`, PR description (capped at 4000 chars), skills, memory,
      repo skeleton, specs, callers, diff.
    - `## PR intent` is optional (`ReviewInput.intent`): category, summary, scope and the used
@@ -240,7 +252,12 @@ sequenceDiagram
      low-confidence note when confidence is `low`). Without an intent the section is absent.
      The rendered section is saved as `trace.prompt_assembly.intent`.
 
-   All external content is wrapped in `<untrusted source="…">`; attempts to close the tag are escaped.
+   - `specs` are the agent's own and inherited documents (`{path, text}`), one block each under
+     `## Project context`, the path on a `path:` line inside the block. Every map-reduce call
+     gets the same set. The section is saved as `trace.prompt_assembly.specs`.
+
+   All external content is wrapped in `<untrusted source="…">`; attempts to close that tag or
+   open a forged one are escaped.
    Each assembled prompt is logged as one `prompt <i>/<n>: …` event: per-section source, size
    and approximate tokens, the model and the run id, never section text (M8,
    `reviewer-core/README.md` "Prompt-assembly log"; `PROMPT_LOG_VERBOSE` adds per-item
@@ -282,7 +299,8 @@ subscriber first gets the whole buffer, then live events. The stream ends on `do
   `j/k` navigation, `a`/`d` shortcuts.
 - `FindingCard` → `POST /findings/:id/accept|dismiss` sets `accepted_at` or `dismissed_at`
   (mutually exclusive) → `reviews` query invalidated.
-- `RunTraceDrawer` (`?trace=<runId>`) → `GET /runs/:id/trace`: full prompt, raw output, log.
+- `RunTraceDrawer` (`?trace=<runId>`) → `GET /runs/:id/trace`: full prompt, raw output, log,
+  and under Configuration the documents read ("Specs read") and skipped.
 
 ---
 

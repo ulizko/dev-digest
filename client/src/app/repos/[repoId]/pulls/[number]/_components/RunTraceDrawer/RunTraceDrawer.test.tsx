@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import type { RunTrace } from "@devdigest/shared";
 import { IntlProvider } from "@/test/intl";
 
@@ -78,6 +78,78 @@ describe("A5 Run Trace drawer (smoke)", () => {
     } finally {
       TRACE.prompt_assembly = { ...TRACE.prompt_assembly, intent: null };
     }
+  });
+
+  const renderDrawer = () =>
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+  const specsRead = () => screen.getByText("Specs read").parentElement!;
+  const withTrace = (patch: Partial<RunTrace>, check: () => void) => {
+    const before = { ...TRACE };
+    Object.assign(TRACE, patch);
+    try {
+      renderDrawer();
+      check();
+    } finally {
+      delete TRACE.documents;
+      delete TRACE.skipped_documents;
+      Object.assign(TRACE, before);
+    }
+  };
+
+  it("lists the added documents in prompt order with their tokens", () => {
+    const documents = [
+      { path: "specs/z.md", tokens: 1200 },
+      { path: "docs/a.md", tokens: 1 },
+    ];
+    withTrace({ documents, specs_read: documents.map((d) => d.path) }, () => {
+      expect(specsRead()).toHaveTextContent("specs/z.md≈ 1,200 tokensdocs/a.md≈ 1 token");
+      expect(specsRead()).not.toHaveTextContent("skipped");
+    });
+  });
+
+  it.each([
+    ["a trace from before attached documents", {}],
+    ["a run without documents", { documents: [], skipped_documents: [] }],
+  ])('shows "none" for %s', (_, patch) => {
+    withTrace(patch, () => expect(specsRead()).toHaveTextContent(/^Specs readnone$/));
+  });
+
+  it("names the skill only for a skipped document that was inherited", () => {
+    const skipped_documents = [
+      { path: "docs/gone.md", reason: "not_found" as const, skill: "api-rubric" },
+      { path: "docs/own.md", reason: "not_found" as const },
+    ];
+    withTrace({ documents: [], skipped_documents }, () =>
+      expect(specsRead()).toHaveTextContent(
+        /^Specs readnoneskippeddocs\/gone.mdNot foundfrom skill api-rubricskippeddocs\/own.mdNot found$/,
+      ),
+    );
+  });
+
+  it('shows "none" plus every skipped document with its reason', () => {
+    const skipped_documents = [
+      { path: "docs/gone.md", reason: "not_found" as const },
+      { path: "docs/huge.md", reason: "too_large" as const },
+    ];
+    withTrace({ documents: [], skipped_documents }, () =>
+      expect(specsRead()).toHaveTextContent(
+        /^Specs readnoneskippeddocs\/gone.mdNot foundskippeddocs\/huge.mdToo large \(over 50,000 characters\)$/,
+      ),
+    );
+  });
+
+  it("labels, expands and copies the project context block as sent", () => {
+    const specs = '<untrusted source="spec-1">\npath: docs/a.md\n\nRule.\n</untrusted>';
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    withTrace({ prompt_assembly: { ...TRACE.prompt_assembly, specs } }, () => {
+      fireEvent.click(screen.getByText("Prompt assembly"));
+      const head = screen.getByText("Project context — attached specs (untrusted)").parentElement!;
+      fireEvent.click(head);
+      expect(head.nextElementSibling?.textContent).toBe(specs);
+      fireEvent.click(within(head).getByRole("button", { name: "Copy" }));
+      expect(writeText).toHaveBeenCalledWith(specs);
+    });
   });
 
   it("switches to the live log tab", () => {

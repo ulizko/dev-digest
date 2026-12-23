@@ -96,6 +96,8 @@ export class JobRunner {
         throw err;
       }
     }) as Promise<void>;
+    // Fire-and-forget callers never await `done`; unhandled, a failed job stops the process.
+    done.catch(() => {});
 
     return { id: jobId, done };
   }

@@ -9,6 +9,8 @@ import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 import { IntentService } from '../intent/service.js';
+import { ProjectContextService } from '../project-context/service.js';
+import { REASON_TEXT } from '../project-context/constants.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -43,6 +45,7 @@ export type RunOutcome = {
  */
 export class ReviewRunExecutor {
   private intent: IntentService;
+  private projectContext: ProjectContextService;
 
   constructor(
     private container: Container,
@@ -50,6 +53,7 @@ export class ReviewRunExecutor {
     private agents: Container['agentsRepo'],
   ) {
     this.intent = new IntentService(container);
+    this.projectContext = new ProjectContextService(container);
   }
 
   /**
@@ -197,6 +201,15 @@ export class ReviewRunExecutor {
         .map((l) => `### ${l.skill.name}\n${l.skill.body}`);
       runLog.info(`skills: ${skills.length} attached`);
 
+      // Read once, before the first review call, so every call gets the same texts.
+      const documents = await this.projectContext.documentsForRun(repo, agent.id);
+      const documentTokens = documents.used.reduce((sum, doc) => sum + doc.tokens, 0);
+      runLog.info(`project context: ${documents.used.length} document(s) attached (~${documentTokens} tokens)`);
+      for (const { path, reason, skill } of documents.skipped) {
+        const from = skill ? `, from skill ${skill}` : '';
+        runLog.info(`warning: skipped attached document ${path} — ${REASON_TEXT[reason]}${from}`);
+      }
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -215,6 +228,7 @@ export class ReviewRunExecutor {
         // T3 — repo skeleton, same omit-when-empty contract.
         ...(repoMap ? { repoMap } : {}),
         ...(skills.length > 0 ? { skills } : {}),
+        ...(documents.used.length > 0 ? { specs: documents.used } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -286,7 +300,9 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: documents.used.map((doc) => doc.path),
+        documents: documents.used.map(({ path, tokens }) => ({ path, tokens })),
+        skipped_documents: documents.skipped,
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),

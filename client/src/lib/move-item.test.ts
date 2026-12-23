@@ -1,10 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { moveLink } from "./helpers";
+import { moveItem } from "./move-item";
 
-const links = ["a", "b", "c"].map((skill_id) => ({ skill_id, enabled: true }));
-const order = (from: number, to: number) => moveLink(links, from, to).map((l) => l.skill_id);
+const order = (from: number, to: number) => moveItem(["a", "b", "c"], from, to);
 
-describe("moveLink", () => {
+describe("moveItem", () => {
   it("moves onto the next or previous neighbour", () => {
     expect(order(0, 1)).toEqual(["b", "a", "c"]);
     expect(order(1, 0)).toEqual(["b", "a", "c"]);

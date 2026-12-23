@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiffResponse } from "@devdigest/shared";
 import { IntlProvider } from "@/test/intl";
+import type { DiffTarget } from "@/components/diff-viewer";
 import { DiffTab } from "./DiffTab";
 
 const file = (path: string): PrFile => ({ path, additions: 2, deletions: 1, patch: null });
@@ -39,6 +40,8 @@ const SMART: SmartDiffResponse = {
 };
 
 let smartStatus = 200;
+let smartOverride: (() => Promise<Response>) | null = null;
+const scrolled = vi.fn();
 const fetchMock = vi.fn((url: string, init?: RequestInit) => {
   const path = new URL(url).pathname;
   const action = path.match(/^\/findings\/(\w+)\/(accept|dismiss)$/);
@@ -51,6 +54,7 @@ const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     }));
     return json({ finding: reviews[0]!.findings[0] });
   }
+  if (path === "/pulls/p1/smart-diff" && smartOverride) return smartOverride();
   if (path === "/pulls/p1/smart-diff") return json(smartStatus === 200 ? SMART : { error: "boom" }, smartStatus);
   if (path === "/pulls/p1/comments") return json([]);
   if (path === "/pulls/p1/reviews") return json(reviews);
@@ -73,6 +77,9 @@ function renderTab() {
 
 beforeEach(() => {
   smartStatus = 200;
+  smartOverride = null;
+  scrolled.mockReset();
+  Element.prototype.scrollIntoView = scrolled;
   reviews = [];
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
@@ -205,6 +212,114 @@ describe("DiffTab", () => {
       expect(await screen.findByText("● 1")).toBeTruthy();
       expect(screen.getByLabelText("Has findings")).toBeTruthy();
       expect(screen.queryByText(/No review has run on this PR yet/)).toBeNull();
+    });
+  });
+
+  describe("jump target", () => {
+    const big = { ...file("src/big.ts"), additions: 300, patch: "@@ -0,0 +1,2 @@\n+first\n+second" };
+    const docs = { ...file("README.md"), patch: "@@ -1,1 +1,2 @@\n title\n+read me" };
+    const gone = { ...file("src/gone.ts"), additions: 0, patch: "@@ -4,3 +3,1 @@\n stay\n-old five\n-old six" };
+    const all = [docs, big, gone];
+    const smart = (coreFiles: PrFile[], docFiles: PrFile[]): SmartDiffResponse => ({
+      ...SMART,
+      groups: [
+        { role: "core", files: coreFiles.map((f) => entry(f.path)) },
+        { role: "docs", files: docFiles.map((f) => entry(f.path)) },
+      ],
+    });
+    const answer = (s: SmartDiffResponse) => () => json(s);
+
+    function mount(target: DiffTarget, files: PrFile[] = all, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+      const tree = (list: PrFile[]) => (
+        <QueryClientProvider client={qc}>
+          <IntlProvider>
+            <DiffTab prId="p1" filesCount={list.length} files={list} target={target} />
+          </IntlProvider>
+        </QueryClientProvider>
+      );
+      const view = render(tree(files));
+      return { qc, update: (list: PrFile[]) => view.rerender(tree(list)) };
+    }
+    const scrollTarget = () => scrolled.mock.instances[0] as HTMLElement;
+    const current = () => [...document.querySelectorAll("[aria-current]")];
+    const original = () => fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+
+    beforeEach(() => {
+      smartOverride = answer(smart([big, gone], [docs]));
+    });
+
+    it("opens the collapsed group, marks only the target and scrolls to its line once, then keeps it on an order toggle", async () => {
+      mount({ path: "README.md", line: 2 });
+      const card = await screen.findByRole("group", { name: "README.md" });
+      expect(current()).toEqual([card]);
+      expect(document.activeElement).toBe(card);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrollTarget().textContent).toContain("read me");
+      expect(scrollTarget().textContent).not.toContain("title");
+
+      original();
+      expect(current()).toEqual([screen.getByRole("group", { name: "README.md" })]);
+      expect(screen.getByText("read me")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Smart order" }));
+      expect(screen.getByText("read me")).toBeTruthy();
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["smart", "original"])("opens a file over 200 lines and scrolls to its line in %s order", async (order) => {
+      // "original" first mounts in smart order, so the toggle must happen before the diff answers.
+      if (order === "original") smartOverride = () => new Promise<Response>(() => {});
+      mount({ path: "src/big.ts", line: 2 });
+      if (order === "original") original();
+      await screen.findByText("second");
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrollTarget().textContent).toContain("second");
+      expect(current()).toHaveLength(1);
+    });
+
+    it("finds the old number in a file that only deletes", async () => {
+      mount({ path: "src/gone.ts", line: 6 });
+      await screen.findByText("old six");
+      expect(scrollTarget().textContent).toContain("old six");
+    });
+
+    it.each([
+      ["no line", { path: "README.md" }],
+      ["a line that is not shown", { path: "README.md", line: 40 }],
+    ])("scrolls to the top of the file for %s", async (_name, target) => {
+      mount(target);
+      const card = await screen.findByRole("group", { name: "README.md" });
+      expect(scrollTarget()).toBe(card);
+    });
+
+    it("scrolls to the top of a file without diff text", async () => {
+      mount({ path: "src/a.bin", line: 1 }, [file("src/a.bin")]);
+      const card = await screen.findByRole("group", { name: "src/a.bin" });
+      expect(within(card).getByText(/No diff/i)).toBeTruthy();
+      expect(scrollTarget()).toBe(card);
+    });
+
+    it("waits for a refetch when the cached groups are old", async () => {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      qc.setQueryData(["smart-diff", "p1"], smart([big, gone, docs], []));
+      mount({ path: "README.md" }, all, qc);
+      expect(screen.queryByText("README.md")).toBeNull();
+      const card = await screen.findByRole("group", { name: "README.md" });
+      expect(screen.getByRole("button", { name: /Docs/, expanded: true })).toBeTruthy();
+      expect(card).toBeTruthy();
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    });
+
+    it("says a file is not in the diff, then jumps into the collapsed group once a refresh adds it", async () => {
+      const view = mount({ path: "README.md" }, [big]);
+      expect(screen.getByRole("status").textContent).toBe("File not in this PR's diff");
+      await screen.findByText("Core logic");
+      expect(scrolled).not.toHaveBeenCalled();
+      expect(current()).toHaveLength(0);
+
+      view.update(all);
+      await screen.findByRole("group", { name: "README.md" });
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(scrolled).toHaveBeenCalledTimes(1);
     });
   });
 });

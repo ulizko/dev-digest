@@ -11,6 +11,11 @@ import { zodResponseFormat } from 'openai/helpers/zod';
  *   failure, returns a reprompt instruction so the caller can retry-on-error.
  */
 
+/** The model answered, but never with what the schema asks for. */
+export class StructuredOutputError extends Error {
+  override name = 'StructuredOutputError';
+}
+
 export interface JsonSchema {
   schema: Record<string, unknown>;
   name: string;

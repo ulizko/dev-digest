@@ -35,6 +35,7 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import { StructuredOutputError } from '../platform/structured.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -93,7 +94,7 @@ export class MockLLMProvider implements LLMProvider {
     const fixture = this.opts.structuredBySchema?.[req.schemaName] ?? this.opts.structured ?? {};
     const parsed = (req.schema as z.ZodType<T>).safeParse(fixture);
     if (!parsed.success) {
-      throw new Error(`MockLLMProvider fixture failed schema: ${parsed.error.message}`);
+      throw new StructuredOutputError(`MockLLMProvider fixture failed schema: ${parsed.error.message}`);
     }
     return {
       data: parsed.data,
@@ -278,7 +279,7 @@ export interface MockGitOptions {
 
 export class MockGitClient implements GitClient {
   public cloned: { repo: RepoRef; url: string }[] = [];
-  public syncs: { repo: RepoRef; branch: string }[] = [];
+  public syncs: { repo: RepoRef }[] = [];
   private syncedHead?: string;
 
   constructor(private opts: MockGitOptions = {}) {}
@@ -286,13 +287,19 @@ export class MockGitClient implements GitClient {
   clonePathFor(repo: RepoRef): string {
     return `/mock/clones/${repo.owner}/${repo.name}`;
   }
-  async clone(repo: RepoRef, url: string, _opts?: CloneOptions): Promise<{ path: string }> {
+  async clone(repo: RepoRef, url: string, _opts?: CloneOptions): Promise<{ path: string; cloned: boolean }> {
     this.cloned.push({ repo, url });
-    return { path: this.clonePathFor(repo) };
+    return { path: this.clonePathFor(repo), cloned: true };
   }
   async fetchPullHead(): Promise<void> {}
-  async sync(repo: RepoRef, branch: string): Promise<{ head: string }> {
-    this.syncs.push({ repo, branch });
+  async listFiles(): Promise<string[] | null> {
+    return Object.keys(this.opts.files ?? {});
+  }
+  async listLinks(): Promise<string[]> {
+    return [];
+  }
+  async sync(repo: RepoRef): Promise<{ head: string }> {
+    this.syncs.push({ repo });
     // After a sync, HEAD advances to syncedHead (or stays at head if unset).
     this.syncedHead = this.opts.syncedHead ?? this.opts.head ?? 'a1b2c3d4';
     return { head: this.syncedHead };
@@ -328,8 +335,8 @@ export class MockCodeIndex implements CodeIndex {
   async symbols(): Promise<CodeSymbol[]> {
     return [{ path: 'src/middleware/ratelimit.ts', name: 'rateLimit', kind: 'function', line: 25 }];
   }
-  async references(_repo: RepoRef, symbol: string): Promise<CodeReference[]> {
-    return [{ fromPath: 'src/api/public/index.ts', toSymbol: symbol, line: 23 }];
+  async references(_repo: RepoRef, symbols: string[]): Promise<CodeReference[]> {
+    return symbols.map((toSymbol) => ({ fromPath: 'src/api/public/index.ts', toSymbol, line: 23 }));
   }
 }
 

@@ -7,7 +7,8 @@ import type { AgentSkillLink, SkillListItem } from "@devdigest/shared";
 import { useAgentSkillLinks, useSetAgentSkills, useSkills, type SkillLinkInput } from "../../../../../../../lib/hooks/skills";
 import { SkillLinkRow } from "./_components/SkillLinkRow";
 import { LinkSkillsMenu } from "./_components/LinkSkillsMenu";
-import { appendLinks, moveLink, removeLink, toggleLink } from "./helpers";
+import { moveItem } from "@/lib/move-item";
+import { appendLinks, removeLink, toggleLink } from "./helpers";
 import { s } from "./styles";
 
 export function SkillsTab({ agentId }: { agentId: string }) {
@@ -56,7 +57,7 @@ function LoadedSkillsTab({
     const from = current.findIndex((l) => l.skill_id === dragged);
     const to = current.findIndex((l) => l.skill_id === onto);
     endDrag();
-    if (!busy && from >= 0 && to >= 0 && from !== to) send(moveLink(current, from, to));
+    if (!busy && from >= 0 && to >= 0 && from !== to) send(moveItem(current, from, to));
   };
 
   const enabledCount = rows.filter((r) => r.enabled && r.skill.enabled).length;
@@ -85,7 +86,7 @@ function LoadedSkillsTab({
               busy={busy}
               dropTarget={target === r.skill.id}
               onToggle={() => send(toggleLink(current, r.skill.id))}
-              onMove={(delta) => send(moveLink(current, i, i + delta))}
+              onMove={(delta) => send(moveItem(current, i, i + delta))}
               onUnlink={() => send(removeLink(current, r.skill.id))}
               onDragStart={() => setDragged(r.skill.id)}
               onDragOver={dragged ? () => setTarget(r.skill.id) : undefined}

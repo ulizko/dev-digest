@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { LLMProvider, StructuredResult } from '@devdigest/shared';
 import { MockLLMProvider, MockGitClient } from '../../server/src/adapters/mocks.js';
+import { parseUnifiedDiff } from '../../server/src/adapters/git/diff-parser.js';
 import { reviewPullRequest } from '../src/index.js';
 
 /**
@@ -155,5 +156,25 @@ describe('reviewPullRequest (engine)', () => {
     await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm: recorder, sessionId: 'sess-abc' });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
+  });
+
+  it('map-reduce: every review call gets the same documents', async () => {
+    const llm = new MockLLMProvider('openai', { structured: fixture });
+    const file = (path: string) =>
+      `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,1 +1,2 @@\n a\n+b`;
+    const diff = parseUnifiedDiff(`${file('src/a.ts')}\n${file('src/b.ts')}\n`);
+
+    const outcome = await reviewPullRequest({
+      systemPrompt: 's',
+      model: 'm',
+      diff,
+      llm,
+      strategy: 'map-reduce',
+      specs: [{ path: 'specs/a.md', text: 'Rule A.' }],
+    });
+
+    const users = llm.calls.map((c) => (c.req as { messages: { content: string }[] }).messages[1]!.content);
+    expect(users).toHaveLength(2);
+    for (const user of users) expect(user).toContain(`## Project context\n${outcome.assembly.specs}`);
   });
 });

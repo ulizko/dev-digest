@@ -107,6 +107,7 @@ function isPlainSegment(s: string): boolean {
  */
 export class SimpleGitClient implements GitClient {
   private readonly root: string;
+  private readonly syncQueue = new Map<string, Promise<unknown>>();
 
   constructor(
     cloneDir: string,
@@ -178,14 +179,14 @@ export class SimpleGitClient implements GitClient {
     }
   }
 
-  async clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }> {
+  async clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string; cloned: boolean }> {
     const dest = this.clonePathFor(repo);
     await mkdir(join(this.root, repo.owner), { recursive: true });
     if (await this.exists(join(dest, '.git'))) {
       // already cloned → fetch latest
       await this.scrubRemote(dest, repo);
       await (await this.netGit(dest)).fetch();
-      return { path: dest };
+      return { path: dest, cloned: false };
     }
     // A prior clone may have timed out mid-write, leaving a partial dir without
     // a .git — git clone refuses a non-empty dest, so clear it first.
@@ -200,7 +201,7 @@ export class SimpleGitClient implements GitClient {
     // `--end-of-options`: the URL and destination can never be read as flags.
     args.push('--end-of-options', url, dest);
     await (await this.netGit(this.root)).raw(args);
-    return { path: dest };
+    return { path: dest, cloned: true };
   }
 
   async fetchPullHead(repo: RepoRef, n: number): Promise<void> {
@@ -210,19 +211,56 @@ export class SimpleGitClient implements GitClient {
     await (await this.netGit(dest)).fetch(['origin', `pull/${n}/head:pr-${n}`]);
   }
 
-  async sync(repo: RepoRef, branch: string): Promise<{ head: string }> {
-    // Resync the read-only mirror to upstream. A bare `fetch` only moves
-    // `origin/<branch>`, so we `reset --hard` to advance local HEAD + worktree —
-    // safe here because we never commit to or run code from the clone.
-    // Fetch a bounded depth (> the shallow CLONE_DEPTH) so the prior indexed sha
-    // is usually reachable for an incremental diff; the indexer falls back to a
-    // full reindex when it isn't.
+  sync(repo: RepoRef): Promise<{ head: string }> {
     const dest = this.clonePathFor(repo);
+    const run = (this.syncQueue.get(dest) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => this.syncNow(repo, dest));
+    this.syncQueue.set(dest, run);
+    return run;
+  }
+
+  private async syncNow(repo: RepoRef, dest: string): Promise<{ head: string }> {
+    // Without `.git` here Git would act on a parent repository.
+    if (!(await this.exists(join(dest, '.git')))) {
+      throw new Error(`No clone for '${repo.owner}/${repo.name}'`);
+    }
     await this.scrubRemote(dest, repo);
-    await (await this.netGit(dest)).fetch(['origin', branch, '--depth', String(RESYNC_FETCH_DEPTH)]);
+    const net = await this.netGit(dest);
+    const remoteHead = await net.raw(['ls-remote', '--symref', 'origin', 'HEAD']);
+    const branch = /^ref: refs\/heads\/(.+)\tHEAD$/m.exec(remoteHead)?.[1];
+    if (!branch) throw new Error('The remote does not name a default branch');
+    // Explicit refspec: a shallow clone tracks one branch only.
+    const tracking = `refs/remotes/origin/${branch}`;
+    await net.raw([
+      'fetch',
+      '--depth',
+      String(RESYNC_FETCH_DEPTH),
+      'origin',
+      `+refs/heads/${branch}:${tracking}`,
+    ]);
     const g = this.git(repo);
-    await g.reset(['--hard', `origin/${branch}`]);
+    // Not `reset --hard`: that would move whichever local branch is checked out.
+    await g.raw(['checkout', '--force', '-B', branch, tracking]);
     return { head: (await g.revparse(['HEAD'])).trim() };
+  }
+
+  async listFiles(repo: RepoRef): Promise<string[] | null> {
+    return this.indexPaths(repo, ['100644', '100755']);
+  }
+
+  async listLinks(repo: RepoRef): Promise<string[]> {
+    return (await this.indexPaths(repo, ['120000'])) ?? [];
+  }
+
+  private async indexPaths(repo: RepoRef, modes: string[]): Promise<string[] | null> {
+    if (!(await this.exists(join(this.clonePathFor(repo), '.git')))) return null;
+    const raw = await this.git(repo).raw(['ls-files', '-s', '-z']);
+    // `<mode> <sha> <stage>\t<path>`; a committed link is mode 120000 in both checkout forms.
+    return raw
+      .split('\0')
+      .filter((entry) => modes.includes(entry.slice(0, entry.indexOf(' '))))
+      .map((entry) => entry.slice(entry.indexOf('\t') + 1));
   }
 
   async currentHead(repo: RepoRef): Promise<string> {

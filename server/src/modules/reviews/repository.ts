@@ -1,6 +1,6 @@
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { Finding, RunSummary, RunTrace } from '@devdigest/shared';
+import type { Finding, PrDetail, RunSummary, RunTrace } from '@devdigest/shared';
 
 /**
  * A2 — review data-access. The ONLY layer touching the DB for the review
@@ -157,6 +157,14 @@ export class ReviewRepository {
     },
   ): Promise<void> {
     return runRepo.completeAgentRun(this.db, runId, values);
+  }
+
+  savePullDetail(prId: string, detail: PrDetail): Promise<void> {
+    return pullRepo.savePullDetail(this.db, prId, detail);
+  }
+
+  saveHead(prId: string, headSha: string): Promise<void> {
+    return pullRepo.saveHead(this.db, prId, headSha);
   }
 
   /** Record the head SHA a review ran against (PR-list freshness derivation). */

@@ -1,24 +1,83 @@
 {
   "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
+  "crumbWorkspace": "Workspace",
+  "loading": "Loading documents",
+  "loadError": {
+    "title": "Couldn’t load documents",
+    "body": "The document list could not be loaded."
+  },
+  "retry": "Retry",
+  "notCloned": {
+    "title": "Repository is not cloned",
+    "body": "Documents are read from the local clone, which does not exist yet."
+  },
   "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
+    "title": "No documents found",
+    "body": "No Markdown files were found under these folders: {folders}."
   },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
+  "filterLabel": "Filter documents by path",
+  "filterPlaceholder": "Filter by path…",
+  "listLabel": "Documents",
+  "noMatch": "No matching documents",
+  "tokens": "≈ {count, plural, one {# token} other {# tokens}}",
+  "tooLarge": "Too large (over {limit, number} characters)",
+  "usedBy": "Used by {count, plural, one {# agent} other {# agents}}",
+  "reason": {
+    "not_found": "Not found",
+    "too_large": "Too large (over {limit, number} characters)",
+    "outside_folders": "Outside the search folders",
+    "link_or_outside": "A link, or leads outside the repository",
+    "not_cloned": "Repository is not cloned"
   },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "attach": {
+    "noRepo": "Select a repository in the sidebar to attach its documents.",
+    "loadError": "Could not load the documents of this repository or the attachments.",
+    "agent": {
+      "title": "Project context",
+      "count": "{attached} of {total} attached",
+      "hint": "Attached documents are added to every review prompt of this agent, as untrusted data."
+    },
+    "skill": {
+      "title": "Project context to use",
+      "count": "{attached} attached",
+      "hint": "Agents that use this skill inherit these documents: they are added to their review prompts, as untrusted data."
+    },
+    "total": "≈ {count, plural, one {# token} other {# tokens}} per prompt",
+    "warning": "Over {limit, number} tokens per prompt: every review costs noticeably more.",
+    "orderHint": "Drag rows or use the arrows to reorder — earlier documents appear earlier in the prompt.",
+    "orderHintFiltered": "Clear the filter to reorder.",
+    "limit": "Limit reached: at most {limit} documents can be attached.",
+    "attach": "Attach {path}",
+    "preview": "Preview",
+    "previewOf": "Preview {path}",
+    "dragHandle": "Drag {path} to reorder",
+    "moveUp": "Move {path} up",
+    "moveDown": "Move {path} down",
+    "inherited": {
+      "title": "Inherited from skills",
+      "listLabel": "Inherited documents",
+      "openSkill": "Open skill {skill} to manage {path}"
+    }
+  },
+  "preview": {
+    "none": "Select a document to preview it.",
+    "notFound": "Document not found",
+    "tooLarge": "This document is too large to preview: over {limit, number} characters.",
+    "loadError": "Couldn’t load the document",
+    "image": "image"
+  },
+  "refresh": {
+    "label": "Refresh documents",
+    "running": "Updating the documents…",
+    "updated": "Documents updated.",
+    "notUpdated": "Documents were not updated: {reason}",
+    "unknownReason": "no reason was given",
+    "unconfirmed": "The update is not confirmed. It may still finish; reload the page later."
+  },
+  "footer": {
+    "count": "{count, plural, one {# document} other {# documents}}",
+    "total": "≈ {count, plural, one {# token} other {# tokens}} total",
+    "synced": "Last synced {when}",
+    "syncUnknown": "Last sync time unknown"
   }
 }

@@ -1,10 +1,11 @@
-/* /skills/:id — one skill: Config / Preview / Versioning. Tab state lives in ?tab=. */
+/* /skills/:id — one skill: Config / Context / Preview / Versioning. Tab state lives in ?tab=. */
 "use client";
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Badge, ErrorState, Skeleton, Tabs, Toggle } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
+import { ContextTab } from "@/components/context-tab";
 import { VettingBadge, isUnvetted } from "@/components/vetting-badge";
 import { useSkill, useUpdateSkill } from "@/lib/hooks/skills";
 import { SKILL_TYPE_COLOR } from "@/lib/skill-type-color";
@@ -74,7 +75,9 @@ export function SkillEditorView() {
             />
           </div>
           <div style={s.body}>
-            {tab === "preview" ? (
+            {tab === "context" ? (
+              <ContextTab owner="skill" ownerId={skill.id} />
+            ) : tab === "preview" ? (
               <PreviewTab skill={skill} />
             ) : tab === "versioning" ? (
               <VersionsTab skill={skill} />

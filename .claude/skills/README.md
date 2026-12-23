@@ -19,6 +19,9 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Captures non-obvious learnings into per-package `INSIGHTS.md` |
 | [ui-architecture](ui-architecture/SKILL.md) | Frontend | Where pages, components, hooks, strings and tests go in `client/` |
 | [onion-architecture](onion-architecture/SKILL.md) | Backend | Route → service → repository/ports layering in `server/`; adapters at the edge |
+| [spec-review](spec-review/SKILL.md) | Shared | Checklist and change rules for an SDD spec: spec-creator self-check, approval, implementation-planner gate, critic (plan) |
+| [implement](implement/SKILL.md) | Shared | Manual only (`/implement <spec> <plan>`, `/implement resume <slug>`): runs an approved plan — code, architecture loop, bug hunt, docs, commit, plan-verifier |
+| [workflow-retro](workflow-retro/SKILL.md) | Shared | After a multi-agent run (last step of `/implement`, or `/workflow-retro <slug>`): tokens, agent order, difficulties, duplicated and missed work, proposals applied only after the user's yes |
 | [pr-self-review](pr-self-review/SKILL.md) | Shared | Manual only (`/pr-self-review`): routes the uncommitted diff to the skills above, read-only report |
 
 ## What Are Skills?

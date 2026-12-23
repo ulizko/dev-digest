@@ -9,7 +9,7 @@ import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
 import { topSeverity, type DiffFindingApi } from "../findings";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import { s, lineRowFor, lineSignFor, targetScrollMargin } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -41,6 +41,7 @@ export function CodeLine({
   commenting,
   findings,
   lineFindings = [],
+  rowRef,
 }: {
   ln: Line;
   path: string;
@@ -48,6 +49,7 @@ export function CodeLine({
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
   lineFindings?: FindingRecord[];
+  rowRef?: React.Ref<HTMLDivElement>;
 }) {
   const t = useTranslations("shell.diffViewer");
   const [hover, setHover] = React.useState(false);
@@ -69,7 +71,8 @@ export function CodeLine({
 
   return (
     <div
-      style={cs.rowWrap}
+      ref={rowRef}
+      style={rowRef ? { ...cs.rowWrap, scrollMarginTop: targetScrollMargin } : cs.rowWrap}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >

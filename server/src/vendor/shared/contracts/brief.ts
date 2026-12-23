@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * PR Brief building blocks: Intent, Blast radius, Risks, PR History,
- * Smart Diff. Composed into PrBrief.
+ * Smart Diff, and the PR Brief.
  */
 
 // ---- Intent ----
@@ -215,11 +215,64 @@ export const SmartDiff = z.object({
 });
 export type SmartDiff = z.infer<typeof SmartDiff>;
 
-// ---- Composed PR Brief (pr_brief.json) ----
+// ---- PR Brief (pr_brief.json) ----
+export const BriefFocusItem = z.object({
+  file: z.string(),
+  line: z.number().int().min(1),
+  reason: z.string().min(1),
+});
+export type BriefFocusItem = z.infer<typeof BriefFocusItem>;
+
+export const BriefNote = z.object({
+  about: z.enum([
+    'intent',
+    'blast',
+    'documents',
+    'description',
+    'callers',
+    'files',
+    'line_ranges',
+    'symbols',
+  ]),
+  what: z.enum([
+    'missing',
+    'incomplete',
+    'other_commit',
+    'no_review',
+    'none_attached',
+    'shortened',
+    'omitted_budget',
+    'unusable',
+  ]),
+  path: z.string().optional(),
+  count: z.number().int().optional(),
+});
+export type BriefNote = z.infer<typeof BriefNote>;
+
 export const PrBrief = z.object({
-  intent: Intent,
-  blast: BlastRadius,
-  risks: Risks,
-  history: PrHistory,
+  summary: z.string().min(1),
+  risks: z
+    .array(
+      Risk.extend({
+        title: z.string().min(1),
+        explanation: z.string().min(1),
+        file_refs: z.array(z.string()).min(1),
+      }),
+    )
+    .max(6),
+  review_focus: z.array(BriefFocusItem).max(8),
+  notes: z.array(BriefNote),
+  head_sha: z.string(),
+  model: z.string(),
+  generated_at: z.string(),
+  cost_usd: z.number().nullable(),
+  tokens_in: z.number().int().nullable(),
+  tokens_out: z.number().int().nullable(),
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+export const PrBriefResponse = z.object({
+  brief: PrBrief.nullable(),
+  outdated: z.boolean(),
+});
+export type PrBriefResponse = z.infer<typeof PrBriefResponse>;

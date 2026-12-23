@@ -1,9 +1,74 @@
 {
+  "title": "PR Brief",
   "block": {
     "intent": "Intent",
     "blast": "Blast radius",
-    "risks": "Risks",
+    "risks": "Risk areas",
+    "focus": "Review focus — read these first",
     "history": "PR history"
+  },
+  "empty": "No brief yet: a summary, risk areas and where to start reading.",
+  "generate": "Generate brief",
+  "generating": "Generating brief",
+  "refresh": "Refresh brief",
+  "retry": "Retry",
+  "loadError": "Couldn't load the brief",
+  "outdated": "outdated",
+  "cost": "Cost: {value}",
+  "tokensIn": "Input tokens: {value}",
+  "tokensOut": "Output tokens: {value}",
+  "notReported": "not reported",
+  "noFocus": "No places to read first.",
+  "severity": {
+    "high": "High severity",
+    "medium": "Medium severity",
+    "low": "Low severity"
+  },
+  "error": {
+    "title": "Couldn't generate the brief",
+    "noApiKey": "No API key is set for the Risk Brief provider. Add it in Settings.",
+    "providerUnavailable": "The model provider is unavailable.",
+    "invalidAnswer": "The model returned an invalid answer.",
+    "timeout": "The generation took longer than the time limit.",
+    "tooManyRequests": "Too many requests. Wait a minute and try again.",
+    "notSaved": "The brief could not be saved.",
+    "inProgress": "A brief for this PR is already being generated",
+    "general": "Something went wrong."
+  },
+  "note": {
+    "title": "What this brief is missing",
+    "intent": {
+      "missing": "Intent was missing.",
+      "other_commit": "The Intent used was made for another commit.",
+      "omitted_budget": "Intent was left out to fit the budget."
+    },
+    "blast": {
+      "missing": "The Blast radius map was missing.",
+      "incomplete": "The Blast radius map was incomplete."
+    },
+    "documents": {
+      "no_review": "No project documents were used: no existing agent has a stored review of this PR.",
+      "none_attached": "No project documents were used: the agents that reviewed this PR have none attached.",
+      "shortened": "Document shortened: {path}",
+      "omitted_budget": "Document left out to fit the budget: {path}",
+      "unusable": "Document left out as unusable: {path}"
+    },
+    "description": {
+      "shortened": "The PR description was shortened.",
+      "omitted_budget": "The PR description was left out to fit the budget."
+    },
+    "callers": {
+      "omitted_budget": "Callers left out to fit the budget: {count}"
+    },
+    "files": {
+      "omitted_budget": "Files left out to fit the budget: {count}"
+    },
+    "line_ranges": {
+      "omitted_budget": "Changed line ranges left out to fit the budget: {count}"
+    },
+    "symbols": {
+      "omitted_budget": "Changed symbols left out to fit the budget: {count}"
+    }
   },
   "noRisks": "No notable risks flagged.",
   "noHistory": "No prior PRs overlap these files.",

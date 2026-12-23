@@ -19,6 +19,9 @@ import {
   RunStats,
   RunSummary,
   PrIntentResponse,
+  ProjectDocumentText,
+  AgentAttachments,
+  PrBriefResponse,
 } from '@devdigest/shared';
 
 /**
@@ -181,6 +184,15 @@ describe('AI contracts parse fixtures', () => {
       log: [{ t: '00.00', kind: 'info', msg: 'started' }],
     });
     expect(trace.tool_calls).toHaveLength(1);
+    expect(trace.documents).toBeUndefined();
+
+    const skipped_documents = [{ path: 'docs/gone.md', reason: 'not_found' }];
+    const withDocuments = { ...trace, documents: [{ path: 'specs/a.md', tokens: 0 }], skipped_documents };
+    expect(RunTrace.parse(withDocuments)).toEqual(withDocuments);
+    const unknown = [{ path: 'docs/gone.md', reason: 'unreadable' }];
+    expect(RunTrace.safeParse({ ...trace, skipped_documents: unknown }).success).toBe(false);
+    const inherited = { ...trace, skipped_documents: [{ path: 'docs/gone.md', reason: 'not_found', skill: 'API rules' }] };
+    expect(RunTrace.parse(inherited)).toEqual(inherited);
   });
 });
 
@@ -287,6 +299,27 @@ describe('platform DTOs', () => {
   });
 });
 
+describe('AgentAttachments', () => {
+  it('requires the inherited list and the skill of each inherited item', () => {
+    const item = { path: 'specs/a.md', state: 'usable', tokens: 1 };
+    const inherited = [{ ...item, skill_id: 's1', skill_name: 'API rules' }];
+    const full = { attachments: [item], inherited };
+    expect(AgentAttachments.parse(full)).toEqual(full);
+    expect(AgentAttachments.safeParse({ attachments: [item] }).success).toBe(false);
+    const nameless = { attachments: [], inherited: [{ ...item, skill_id: 's1' }] };
+    expect(AgentAttachments.safeParse(nameless).success).toBe(false);
+  });
+});
+
+describe('ProjectDocumentText', () => {
+  it('parses an empty usable document and a too-large one without text', () => {
+    const empty = { path: 'docs/a.md', state: 'usable', text: '', tokens: 0 };
+    const tooLarge = { path: 'docs/b.md', state: 'too_large' };
+    expect(ProjectDocumentText.parse(empty)).toEqual(empty);
+    expect(ProjectDocumentText.parse(tooLarge)).toEqual(tooLarge);
+  });
+});
+
 describe('PrIntentResponse', () => {
   const intent = {
     intent: 'Adds rate limiting to public endpoints.',
@@ -309,5 +342,35 @@ describe('PrIntentResponse', () => {
 
   it('rejects an unknown category', () => {
     expect(() => PrIntentResponse.parse({ intent: { ...intent, category: 'bogus' }, stale: false })).toThrow();
+  });
+});
+
+describe('PrBriefResponse', () => {
+  const risk = { kind: 'security', title: 't', explanation: 'e', severity: 'high', file_refs: ['a.ts'] };
+  const brief = {
+    summary: 'Adds rate limiting.',
+    risks: [risk],
+    review_focus: [{ file: 'a.ts', line: 1, reason: 'r' }],
+    notes: [
+      { about: 'intent', what: 'missing' },
+      { about: 'documents', what: 'unusable', path: 'docs/a.md' },
+      { about: 'callers', what: 'omitted_budget', count: 3 },
+    ],
+    head_sha: 'abc',
+    model: 'deepseek/deepseek-v4-flash',
+    generated_at: '2026-12-22T10:00:00.000Z',
+    cost_usd: null,
+    tokens_in: null,
+    tokens_out: null,
+  };
+
+  it('accepts a full brief with null cost and tokens', () => {
+    const response = { brief, outdated: false };
+    expect(PrBriefResponse.parse(response)).toEqual(response);
+  });
+
+  it('rejects a risk without paths', () => {
+    const response = { brief: { ...brief, risks: [{ ...risk, file_refs: [] }] }, outdated: false };
+    expect(PrBriefResponse.safeParse(response).success).toBe(false);
   });
 });

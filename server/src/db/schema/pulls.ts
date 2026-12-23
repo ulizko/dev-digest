@@ -18,6 +18,7 @@ export const pullRequests = pgTable(
     branch: text('branch').notNull(),
     base: text('base').notNull(),
     headSha: text('head_sha').notNull(),
+    filesHeadSha: text('files_head_sha'),
     lastReviewedSha: text('last_reviewed_sha'),
     additions: integer('additions').notNull().default(0),
     deletions: integer('deletions').notNull().default(0),

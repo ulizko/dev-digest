@@ -53,10 +53,11 @@ export class RepoService {
     if (!isValidRepoRef(owner, name)) {
       throw new AppError('invalid_repo_url', `Refusing to clone invalid repo '${owner}/${name}'`, 400);
     }
-    const { path } = await this.container.git.clone({ owner, name }, canonicalCloneUrl(owner, name), {
+    const { path, cloned } = await this.container.git.clone({ owner, name }, canonicalCloneUrl(owner, name), {
       depth: CLONE_DEPTH,
     });
     await this.repo.updateClonePath(repoId, path);
+    if (cloned) await this.repo.markSynced(repoId);
 
     // T2.2 — kick off the indexer in the background. ENQUEUE (not call) so the
     // clone job closes immediately and the (heavier) index runs as its own

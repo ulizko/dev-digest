@@ -8,6 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import type { RefreshStatus } from "@devdigest/shared";
 
 /** Subset of the server's IndexState the badge + completion-poll need (kept
     local — not in @devdigest/shared, since repo-intel types live server-side). */
@@ -41,9 +42,21 @@ export function useRepoIntelStatus(repoId: string | null | undefined, poll = fal
 export function useResyncRepoIntel(repoId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<{ status: string }>(`/repos/${repoId}/resync`),
+    mutationFn: () => api.post<RefreshStatus>(`/repos/${repoId}/resync`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["repo-intel-state", repoId] });
     },
+  });
+}
+
+/** GET /repos/:id/resync/:jobId → outcome of one resync, polled until it is terminal. */
+export function useResyncStatus(repoId: string, id: string | null) {
+  return useQuery({
+    queryKey: ["resync-status", repoId, id],
+    queryFn: () => api.get<RefreshStatus>(`/repos/${repoId}/resync/${id}`),
+    enabled: id !== null,
+    // no data yet (or a failed first poll) keeps polling too
+    refetchInterval: (q) => ((q.state.data?.state ?? "running") === "running" ? 2000 : false),
+    refetchIntervalInBackground: true,
   });
 }

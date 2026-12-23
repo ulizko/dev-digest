@@ -81,6 +81,7 @@
     "hideComments": "Hide comments",
     "filesWithFindings": "{count} files with findings",
     "loadError": "Couldn't load the smart diff",
+    "notInDiff": "File not in this PR's diff",
     "notReviewed": "No review has run on this PR yet — run one to see findings in the diff."
   },
   "list": {

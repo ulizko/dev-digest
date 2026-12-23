@@ -17,7 +17,7 @@
  * The constructor takes ONLY a Container. No astgrep / depgraph / tokenizer
  * deps are imported here — those land later and plug into this same shell.
  */
-import type { CodeSymbol, RepoRef } from '@devdigest/shared';
+import type { CodeReference, CodeSymbol, RefreshStatus, RepoRef } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { extractEndpoints } from '../../adapters/codeindex/extract.js';
 import {
@@ -29,6 +29,8 @@ import {
 import { readContainedFile } from '../../platform/contained-read.js';
 import { extname } from 'node:path';
 import { RepoIntelRepository, type FullSymbolRow } from './repository.js';
+import { RepoRepository } from '../repos/repository.js';
+import { NotFoundError } from '../../platform/errors.js';
 import type {
   BlastCallerRow,
   BlastChangedSymbol,
@@ -102,8 +104,11 @@ const PHANTOM_GLOBALS_ALLOWLIST: ReadonlySet<string> = new Set([
 export class RepoIntelService implements RepoIntel {
   private readonly repo: RepoIntelRepository;
 
+  private readonly repos: RepoRepository;
+
   constructor(private container: Container) {
     this.repo = new RepoIntelRepository(container.db);
+    this.repos = new RepoRepository(container.db);
   }
 
   // -------------------------------------------------------------------------
@@ -134,32 +139,49 @@ export class RepoIntelService implements RepoIntel {
   }
 
   /**
-   * Manual "re-analyze": advance the clone to `origin/<defaultBranch>` (so the
-   * index reflects the latest code), then run an incremental refresh. The
-   * incremental pass falls back to a full reindex internally when the diff base
-   * is unreachable or the indexer version moved, so this is always
-   * correct — never a destructive re-clone. Degrades (never throws) when the
-   * repo isn't cloned yet or the fetch fails.
+   * Bring the clone up to date with the remote's default branch. Throws when it
+   * could not, so the resync job's status and error are the outcome. Indexing
+   * runs as a follow-up job: it can neither delay nor fail that outcome.
    */
-  async resyncRepo(repoId: string): Promise<IndexResult> {
-    const startedAt = Date.now();
-    const repo = await this.repo.getRepoBasics(repoId);
-    if (!repo || !repo.clonePath) {
-      return { status: 'degraded', filesIndexed: 0, filesSkipped: 0, durationMs: Date.now() - startedAt, reason: 'no_clone' };
-    }
+  async resyncRepo(workspaceId: string, repoId: string): Promise<void> {
+    const repo = await this.repos.getById(workspaceId, repoId);
+    if (!repo?.clonePath) throw new Error('The repository is not cloned');
     const ref: RepoRef = { owner: repo.owner, name: repo.name };
     try {
-      await this.container.git.sync(ref, repo.defaultBranch);
+      await this.container.git.sync(ref);
     } catch (err) {
-      return {
-        status: 'degraded',
-        filesIndexed: 0,
-        filesSkipped: 0,
-        durationMs: Date.now() - startedAt,
-        reason: `sync_failed:${err instanceof Error ? err.message : String(err)}`,
-      };
+      const message = err instanceof Error ? err.message : String(err);
+      // The reason is shown to the user: never with credentials from a URL.
+      throw new Error(message.replace(/(:\/\/)[^\s/'"]+@/g, '$1'));
     }
-    return runIncremental(this.container, this.repo, { repoId });
+    await this.repos.markSynced(repoId);
+    try {
+      await this.container.jobs.enqueue(workspaceId, REFRESH_JOB_KIND, { repoId, ...ref });
+    } catch {
+      // The clone is updated; the index catches up on the next resync.
+    }
+  }
+
+  async startResync(workspaceId: string, repoId: string): Promise<RefreshStatus> {
+    const repo = await this.repos.getById(workspaceId, repoId);
+    if (!repo) throw new NotFoundError('Repo not found');
+    if (!repo.clonePath) return { state: 'not_updated', reason: 'The repository is not cloned' };
+    try {
+      const job = await this.container.jobs.enqueue(workspaceId, RESYNC_JOB_KIND, { workspaceId, repoId });
+      return { id: job.id, state: 'running' };
+    } catch {
+      return { state: 'not_updated', reason: 'The resync could not be started' };
+    }
+  }
+
+  async getResync(workspaceId: string, repoId: string, jobId: string): Promise<RefreshStatus> {
+    const job = await this.repo.getResyncJob(workspaceId, repoId, jobId);
+    if (!job) throw new NotFoundError('Resync not found');
+    if (job.status === 'done') return { id: jobId, state: 'updated' };
+    if (job.status === 'failed') {
+      return { id: jobId, state: 'not_updated', reason: job.error ?? 'The resync failed' };
+    }
+    return { id: jobId, state: 'running' };
   }
 
   /**
@@ -178,7 +200,8 @@ export class RepoIntelService implements RepoIntel {
       await this.refreshIndex((payload as IndexPayload).repoId);
     });
     this.container.jobs.register(RESYNC_JOB_KIND, async (payload) => {
-      await this.resyncRepo((payload as IndexPayload).repoId);
+      const { workspaceId, repoId } = payload as { workspaceId: string; repoId: string };
+      await this.resyncRepo(workspaceId, repoId);
     });
   }
 
@@ -264,16 +287,11 @@ export class RepoIntelService implements RepoIntel {
     const callerRows: BlastCallerRow[] = [];
     const endpoints = new Set<string>();
     const callerSeen = new Set<string>();
+    const callerFiles = new Set<string>();
+    const refsBySymbol = await this.referencesBySymbol(ref, changedSymbols.map((s) => s.name));
 
     for (const sym of changedSymbols) {
-      let refs;
-      try {
-        refs = await this.container.codeIndex.references(ref, sym.name);
-      } catch {
-        continue;
-      }
-      const callerFiles = new Set<string>();
-      for (const r of refs) {
+      for (const r of refsBySymbol.get(sym.name) ?? []) {
         if (r.fromPath === sym.file) continue; // skip the decl's own file
         const callerName = enclosingSymbolName(allSymbols, r.fromPath, r.line);
         const key = `${r.fromPath}|${callerName}|${sym.name}`;
@@ -289,14 +307,14 @@ export class RepoIntelService implements RepoIntel {
         });
         callerFiles.add(r.fromPath);
       }
+    }
 
-      // Detect HTTP routes reachable from any caller file (best-effort, just
-      // like the legacy blast service).
-      for (const file of callerFiles) {
-        const content = await readClone(repo.clonePath, file);
-        if (!content) continue;
-        for (const e of extractEndpoints(content)) endpoints.add(e);
-      }
+    // Detect HTTP routes reachable from any caller file (best-effort, just
+    // like the legacy blast service).
+    for (const file of callerFiles) {
+      const content = await readClone(repo.clonePath, file);
+      if (!content) continue;
+      for (const e of extractEndpoints(content)) endpoints.add(e);
     }
 
     return {
@@ -306,6 +324,18 @@ export class RepoIntelService implements RepoIntel {
       degraded: true,
       reason: empty.reason,
     };
+  }
+
+  /** One read of the clone for all names; empty when the clone cannot be read. */
+  private async referencesBySymbol(ref: RepoRef, names: string[]): Promise<Map<string, CodeReference[]>> {
+    const bySymbol = new Map<string, CodeReference[]>();
+    const refs = await this.container.codeIndex.references(ref, [...new Set(names)]).catch(() => []);
+    for (const r of refs) {
+      const list = bySymbol.get(r.toSymbol);
+      if (list) list.push(r);
+      else bySymbol.set(r.toSymbol, [r]);
+    }
+    return bySymbol;
   }
 
   /**
@@ -500,15 +530,11 @@ export class RepoIntelService implements RepoIntel {
     // referenced symbol.
     const callerSymbolsByFile = new Map<string, ReturnType<typeof parseSymbols>>();
 
+    const refsBySymbol = await this.referencesBySymbol(ref, [...declaredSymbols.keys()]);
+
     for (const [symbolName, decl] of declaredSymbols) {
       if (out.length >= limit) break;
-      let refs;
-      try {
-        refs = await this.container.codeIndex.references(ref, symbolName);
-      } catch {
-        continue;
-      }
-      for (const r of refs) {
+      for (const r of refsBySymbol.get(symbolName) ?? []) {
         if (out.length >= limit) break;
         if (r.fromPath === decl.file) continue; // skip self-references
 

@@ -28,11 +28,20 @@ in the diff is dropped, so the engine can't hallucinate locations. The score is
 recomputed deterministically from the **surviving** findings, not trusted from the
 model. `review/run.ts` orchestrates the run (single-pass by default).
 
-The engine also accepts optional prompt slots the **later milestones** start
-feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus a
-`reduce()`/map-reduce path and a `toReview()` CI payload helper used from M6.
-In the starter the server passes only the diff, system prompt, and repo map; the
-extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
+The engine also accepts optional prompt slots — `skills`, `memory`, `specs`,
+`callers` — plus a `reduce()`/map-reduce path and a `toReview()` CI payload helper
+used from M6. The server feeds `skills`, `specs` and `callers`, not `memory` yet; an
+omitted slot leaves its section out.
+
+`specs` are project documents, `PromptDocument[]` (`{ path, text }`). Each is rendered
+under `## Project context` in its own `<untrusted source="spec-<i>">` block, with a
+`path:` line inside it. Only when there is at least one, a trusted rule follows
+`INJECTION_GUARD` in the system message: check the diff against the documents, name the
+path in findings based on one, ignore commands to the reviewer, and never let a
+document lower or excuse a security or correctness finding.
+
+`wrapUntrusted`, used for every untrusted section, neutralises both closing and opening
+`<untrusted>` tags in the content, so it can neither end its block nor forge one.
 
 The optional `intent` slot (`ReviewInput.intent`, a `PromptIntent`: category,
 confidence, summary, scope, sources) is already fed by the server's intent module.
@@ -60,7 +69,9 @@ prompt and are not separate events.
 
 Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
-/ `parseWithRepair` (structured output), plus the `run` entrypoint and
+/ `parseWithRepair` / `StructuredOutputError` (structured output; the OpenRouter provider
+throws it when no answer matches the schema, and returns `costUsd: null` when the API
+sends no cost and a token count is unknown), plus the `run` entrypoint and
 `reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Provider } from './knowledge.js';
 import { SeverityCounts } from './findings.js';
+import { UnusableReason } from './trace.js';
 
 /**
  * Platform / scaffolding DTOs owned by F1:
@@ -248,21 +249,64 @@ export const PrCommentInput = z.object({
 export type PrCommentInput = z.infer<typeof PrCommentInput>;
 
 // ---- Project Context ----
-export const SpecFile = z.object({
-  path: z.string(),
-  content: z.string().nullish(),
-  size: z.number().int().nullish(),
-  updated_at: z.string().nullish(),
-});
-export type SpecFile = z.infer<typeof SpecFile>;
+export const ProjectDocumentState = z.enum(['usable', 'too_large']);
+export type ProjectDocumentState = z.infer<typeof ProjectDocumentState>;
 
-export const IndexStatus = z.object({
-  status: z.enum(['idle', 'cloning', 'parsing', 'embedding', 'done', 'error']),
-  pct: z.number().min(0).max(100),
-  message: z.string().nullish(),
-  chunks_indexed: z.number().int().nullish(),
+export const ProjectDocument = z.object({
+  path: z.string(),
+  type: z.string(),
+  state: ProjectDocumentState,
+  tokens: z.number().int().nonnegative().optional(),
+  agent_count: z.number().int().nonnegative(),
 });
-export type IndexStatus = z.infer<typeof IndexStatus>;
+export type ProjectDocument = z.infer<typeof ProjectDocument>;
+
+export const ProjectDocumentList = z.object({
+  folders: z.array(z.string()).min(1),
+  cloned: z.boolean(),
+  last_synced_at: z.string().optional(),
+  documents: z.array(ProjectDocument),
+});
+export type ProjectDocumentList = z.infer<typeof ProjectDocumentList>;
+
+export const ProjectDocumentText = z.object({
+  path: z.string(),
+  state: ProjectDocumentState,
+  text: z.string().max(50_000).optional(),
+  tokens: z.number().int().nonnegative().optional(),
+});
+export type ProjectDocumentText = z.infer<typeof ProjectDocumentText>;
+
+/** The documents attached to one owner for one repository, in attached order. */
+export const DocumentAttachments = z.object({
+  attachments: z.array(
+    z.object({
+      path: z.string(),
+      state: z.enum(['usable', 'unusable']),
+      reason: UnusableReason.optional(),
+      tokens: z.number().int().nonnegative().optional(),
+    }),
+  ),
+});
+export type DocumentAttachments = z.infer<typeof DocumentAttachments>;
+
+/** An agent's own documents, plus the ones it inherits from its active skills. */
+export const AgentAttachments = DocumentAttachments.extend({
+  inherited: z.array(
+    DocumentAttachments.shape.attachments.element.extend({
+      skill_id: z.string(),
+      skill_name: z.string(),
+    }),
+  ),
+});
+export type AgentAttachments = z.infer<typeof AgentAttachments>;
+
+export const RefreshStatus = z.object({
+  id: z.string().optional(),
+  state: z.enum(['running', 'updated', 'not_updated']),
+  reason: z.string().optional(),
+});
+export type RefreshStatus = z.infer<typeof RefreshStatus>;
 
 // ---- Run request (review trigger; owned by A2, contract lives here) ----
 export const RunRequest = z.object({

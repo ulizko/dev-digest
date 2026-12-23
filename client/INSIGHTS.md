@@ -37,6 +37,10 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-21 — Supersedes 2026-12-20 "an RTL test that renders diff-viewer must pass the whole shell.json": wrap every test tree in `IntlProvider` from `@/test/intl`, which loads every namespace through the app's own `loadMessages`, so no test picks namespaces or imports `messages/en/*.json` (`src/test/intl.tsx:5`)
 
+- 2026-12-22 — `if (!data)` is not an error check for a list that gets invalidated: when the refetch fails, TanStack keeps the old `data` and sets `isError`, so the page showed the old list next to a success message with no Retry. Check `isError || !data` when stale data would mislead; Codex caught it (`src/app/repos/[repoId]/context/_components/ProjectContextView/ProjectContextView.tsx:30`)
+
+- 2026-12-23 — With `staleTime: 0` a query refetches on every mount, and a failed background refetch sets `isError` while the cached `data` stays; a full-screen `isError || !data` check then replaces a page the user is reading. Check only `!data` when the old data is still useful, unlike the invalidated list of 2026-12-22 (`src/app/repos/[repoId]/pulls/[number]/page.tsx:119`, `src/lib/hooks/core.ts:118`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)
@@ -45,6 +49,8 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-13 — `@devdigest/ui` `Tabs` renders plain `<button>`s with no `role="tab"`, so `getByRole("tab")` finds nothing; query `getByRole("button", { name: /Label/ })` (`src/vendor/ui/kit/Tabs.tsx:25`, `src/app/skills/[id]/_components/SkillEditorView/SkillEditorView.test.tsx:74`)
 
 - 2026-12-20 — `@devdigest/ui` `Button`'s `active` prop only changes the `tertiary` kind; on `secondary` both halves of a segmented toggle look the same. Build toggles from `kind="tertiary"` buttons inside a bordered wrapper (`src/vendor/ui/primitives/Button.tsx:52`)
+
+- 2026-12-22 — `invalidateQueries` does not restart a query whose first load is still running (no `data` yet): TanStack keeps that request, so its answer can predate the mutation and stays on screen as fresh. When a mutation can finish during another view's first load, `await qc.cancelQueries(...)` before invalidating (`src/lib/hooks/project-context.ts:42`)
 
 ## Recurring Errors & Fixes
 
@@ -82,4 +88,11 @@ Append-only — written via the engineering-insights skill.
 ### 2026-12-20
 - M9 Smart Diff on Files changed (`../server/specs/M9-smart-diff.md`): role groups, findings inline via the `renderFinding` render-prop, reviews refetched when a run ends on any tab; the live check caught the hidden sticky header, a toggle with no active state and `● 0` (`src/lib/hooks/reviews.ts:39`)
 
+### 2026-12-22
+- SPEC-02 Context tab: no optimistic state, the last stored set is always shown; opening the tab with 500 documents took 319 ms p95 on the dev server (`src/app/agents/[id]/_components/AgentEditor/_components/ContextTab/ContextTab.tsx:16`)
+
+### 2026-12-22 (SPEC-03)
+- The Context tab is shared by the agent and skill editors and moved to `src/components/context-tab`; older entries here cite its former path under `AgentEditor/_components/ContextTab` (`src/components/context-tab/ContextTab.tsx:17`)
+
 ## Open Questions
+- 2026-12-22 — Controls disabled during a save drop keyboard focus to `<body>`; Chrome's next Tab continues from the same place, which after a move is a neighbouring row, so moving one document several places means finding it again each time. jsdom does not show it. Consider `aria-disabled` with a guard, or restoring focus after the save (`src/app/agents/[id]/_components/AgentEditor/_components/ContextTab/_components/AttachmentEditor/_components/DocumentRow/DocumentRow.tsx:84`)

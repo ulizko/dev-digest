@@ -1,0 +1,1 @@
+export { useDiffTarget } from "./useDiffTarget";

@@ -66,10 +66,22 @@ Assumption I would make if forced: <one line>.
 
 The caller asks the user and sends the answers back.
 
+## Find the gaps
+
+With a plan and an Implementation Report, your targets are exactly:
+
+- a report step line (`Covers: AC-n … test: …`) with no test, or `skipped`;
+- an `AC-n` of the plan's AC coverage that no report step tests;
+- an `EC-n` edge case of the spec that its AC's test does not exercise.
+
+Everything already tested is out of scope; do not re-test it. List the gaps
+you took in the Test Report, each with its `AC-n` / `EC-n`.
+
 ## Before writing
 
-1. Read root `AGENTS.md`, `TESTING.md`, and the `AGENTS.md` and `INSIGHTS.md`
-   of each package you will test. Treat `INSIGHTS.md` as high-confidence.
+1. Read `TESTING.md`, the `AGENTS.md` of each package you will test, and
+   from its `INSIGHTS.md` only `rg -n '<module or file you test>'` hits and
+   the testing-related entries. Treat them as high-confidence.
 2. Match the paths you will test to skills with the table in
    `.claude/skills/pr-self-review/SKILL.md` ("Route paths to skills"). For
    `client/**/*.test.tsx` read `.claude/skills/react-testing-library/SKILL.md`.
@@ -103,12 +115,15 @@ Vitest:
 
 ## Run
 
-1. The new test file first (`cd server && pnpm exec vitest run <file>`),
-   then `./scripts/verify.sh <pkg>` last: typecheck, the full unit suite and
-   the architecture rules in one run, cached for the verifier after you.
+1. The new test files first (`./scripts/verify.sh <pkg> --files <files>`:
+   one line per check, open the log only on a failure), then
+   `./scripts/verify.sh <pkg>` last: typecheck, the full unit suite and the
+   architecture rules in one run, cached for the verifier after you.
 2. Run `*.it.test.ts` you wrote (`./scripts/verify.sh server --it`, or the
-   single file). They self-skip without Docker: report "skipped: no
-   Docker", never "pass". On colima, prefix
+   single file). Without Docker they skip; on colima without the prefix
+   below they fail with "Could not find a working container runtime
+   strategy" — not your bug. Report "skipped: no Docker", never "pass".
+   On colima, prefix
    `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
    TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (a literal
    `$HOME/` is the only `$` the hook accepts).
@@ -122,8 +137,11 @@ Vitest:
 # Test Report: <plan title or target>
 Status: done | partial | blocked
 
+## Gaps taken
+- AC-<n> / EC-<n> — <why it had no test> (or "none: every step already tested")
+
 ## Tests added
-- `path` — "<test name>" — covers: <criterion / behaviour> — catches: <regression>
+- `path` — "<test name>" — covers: AC-<n> / EC-<n> / <behaviour> — catches: <regression>
 
 ## Existing tests changed
 - `path:line` — <why; which plan step changed the behaviour> (or "none")

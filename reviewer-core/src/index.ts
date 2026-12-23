@@ -16,6 +16,7 @@ export {
   assemblePrompt,
   wrapUntrusted,
   type PromptParts,
+  type PromptDocument,
   type PromptIntent,
   type AssembledPrompt,
   type PromptSectionName,
@@ -30,6 +31,7 @@ export {
   toJsonSchema,
   extractJson,
   parseWithRepair,
+  StructuredOutputError,
   type JsonSchema,
   type ParseResult,
 } from './llm/structured.js';

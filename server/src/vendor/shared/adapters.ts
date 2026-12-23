@@ -223,15 +223,19 @@ export interface GitCommit {
 }
 
 export interface GitClient {
-  clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }>;
+  /** `cloned` is false when the clone already existed and was only fetched. */
+  clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string; cloned: boolean }>;
   fetchPullHead(repo: RepoRef, n: number): Promise<void>;
   /**
-   * Resync an already-cloned repo to the tip of `branch`: fetch from origin and
-   * advance the local working tree to `origin/<branch>`. Unlike `clone`'s bare
-   * `fetch` (which only moves remote-tracking refs), this moves local HEAD so a
-   * subsequent index reflects the latest code. Returns the new HEAD sha.
+   * Resync an already-cloned repo to the tip of the remote's default branch,
+   * whatever its name, moving local HEAD and the worktree. Calls for one clone
+   * run one after another. Returns the new HEAD sha.
    */
-  sync(repo: RepoRef, branch: string): Promise<{ head: string }>;
+  sync(repo: RepoRef): Promise<{ head: string }>;
+  /** Regular committed files (never links), or null when there is no clone. */
+  listFiles(repo: RepoRef): Promise<string[] | null>;
+  /** Committed links, whichever form the checkout gave them; empty when there is no clone. */
+  listLinks(repo: RepoRef): Promise<string[]>;
   currentHead(repo: RepoRef): Promise<string>;
   diff(repo: RepoRef, base: string, head: string): Promise<UnifiedDiff>;
   /**
@@ -270,7 +274,8 @@ export interface CodeReference {
 export interface CodeIndex {
   grep(repo: RepoRef, pattern: string): Promise<CodeMatch[]>;
   symbols(repo: RepoRef): Promise<CodeSymbol[]>;
-  references(repo: RepoRef, symbol: string): Promise<CodeReference[]>;
+  /** Takes every symbol at once: each call reads the whole clone. */
+  references(repo: RepoRef, symbols: string[]): Promise<CodeReference[]>;
 }
 
 // ---------- Auth (pluggable; MVP = LocalNoAuthProvider) ----------

@@ -40,6 +40,7 @@
     "loadError": "Could not load this skill.",
     "tabs": {
       "config": "Config",
+      "context": "Context",
       "preview": "Preview",
       "versioning": "Versioning"
     },

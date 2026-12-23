@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import type { Agent } from "@devdigest/shared";
 import { IntlProvider } from "@/test/intl";
 import { ToastProvider } from "../../../../../lib/toast";
@@ -48,6 +48,15 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(screen.getByText("Config")).toBeInTheDocument();
     expect(screen.getByText("Configuration")).toBeInTheDocument();
     expect(screen.getByText("Save agent")).toBeInTheDocument();
+  });
+
+  it("opens the Context tab", () => {
+    const onTab = vi.fn();
+    renderWithIntl(<AgentEditor agent={AGENT} tab="context" onTab={onTab} />);
+    fireEvent.click(screen.getByRole("button", { name: /Context/ }));
+    expect(onTab).toHaveBeenCalledWith("context");
+    expect(screen.getByText("Select a repository in the sidebar to attach its documents.")).toBeInTheDocument();
+    expect(screen.queryByText("Save agent")).not.toBeInTheDocument();
   });
 
   it("renders the Skills tab instead of Config for tab=skills", () => {
