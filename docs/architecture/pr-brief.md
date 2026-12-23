@@ -82,8 +82,9 @@ was missing before any cut: Intent missing or made for another commit, a Blast r
 map missing or incomplete, unusable documents, and no documents (no stored review, or
 none attached).
 
-The count uses the `cl100k_base` encoding and errs upwards: very long unbroken runs,
-and all text when the encoding cannot be loaded, count as one token per byte.
+The count uses the `cl100k_base` encoding and errs upwards: unbroken runs of over
+50 letters, symbols or spaces, and all text when the encoding cannot be loaded,
+count as one token per byte.
 
 ## Checks on the answer
 
@@ -109,7 +110,8 @@ line) and switches to the Files changed tab. See
 
 - Counting tokens is synchronous and blocks the API process. Measured during
   development: about 0.1 s for a PR of 79 files, 1.8 s for 10,000 changed symbols and
-  300 files.
+  300 files, up to 5 s for a description crafted from 50-letter runs at GitHub's
+  length limit.
 - A model call that runs past its time limit is not aborted. It keeps running and is
   billed, its answer is ignored, and the PR accepts a new request meanwhile.
 - The "one generation per PR" lock is held in memory, so it covers one API process.

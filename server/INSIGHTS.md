@@ -73,6 +73,7 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-23 — Under `vi.useFakeTimers` postgres.js cannot open a new connection and the OpenRouter SDK request stalls, so a time-limit test hangs. Fake only `setTimeout`, `clearTimeout` and `Date`, open the pool connections before faking, stub the LLM, and wait with `setImmediate` (`test/brief.it.test.ts:388`)
 
 - 2026-12-23 — js-tiktoken can block the process: `encode` is quadratic on one long unbroken run, and a binary search over a cut that can never fit repeats the full count about 14 times (10,000 symbols took 7 s, 1.8 s after trying the largest cut first). A literal special token also throws unless you call `encode(text, [], [])` (`src/adapters/tokenizer/index.ts:23`, `src/modules/brief/prompt.ts:101`)
+- 2026-12-23 — A cap on one long run does not cap the total: js-tiktoken on a 65,536-char PR description of 200-letter runs, just under the old limit of 201, blocked the process for 8–19 s through `fitFacts`; at 50 the worst measured case is 5 s. Benchmark text made of many runs right at the limit, not only one huge run (`src/adapters/tokenizer/index.ts:23`).
 
 ## Recurring Errors & Fixes
 
@@ -143,3 +144,4 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-22 — The PR description is cut at 4,000 UTF-16 units, which can split an emoji and leave a lone surrogate that `jsonb` rejects, so the run would fail while saving its trace (found by review, not reproduced). Cut on a code point; own ticket (`../reviewer-core/src/prompt.ts:218`)
 - 2026-12-22 — `insertReview` and `insertFindings` still throw Drizzle's message with its parameters, and the executor logs it: model text, not the prompt. Use the error's `cause` in the executor's catch; own ticket (`src/modules/reviews/repository/review.repo.ts:25`)
 - 2026-12-22 — A run reads skill bodies and inherited documents with two queries, so a skill toggled between them gives one run its text without its documents, or the reverse. Accepted for SPEC-03 (the next run is correct); a fix needs one snapshot across the agents and project-context modules (`src/modules/reviews/run-executor.ts:205`)
+- 2026-12-23 — Without a built index, `getBlastRadius` walks and reads the whole clone once per changed symbol, and `withTimeout` does not stop it, so retries of the PR Brief overlap; Blast radius on Overview uses the same path. Found by Codex, not measured, needs its own ticket (`src/modules/repo-intel/service.ts:291`)

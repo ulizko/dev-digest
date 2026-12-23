@@ -19,8 +19,8 @@ export interface Tokenizer {
   count(text: string, opts?: { upperBound?: boolean }): number;
 }
 
-/** Runs the BPE merge is quadratic in: one long one would block the process. */
-const LONG_RUNS = /\p{L}{201,}|[^\s\p{L}\p{N}]{201,}|\s{201,}/gu;
+/** Runs the BPE merge is quadratic in: one long one, or many shorter ones, would block the process. */
+const LONG_RUNS = /\p{L}{51,}|[^\s\p{L}\p{N}]{51,}|\s{51,}/gu;
 
 /** Heuristic fallback used before/instead of a real encoder. */
 export function approxTokens(text: string): number {

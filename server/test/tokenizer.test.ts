@@ -24,6 +24,13 @@ describe('TiktokenTokenizer upper bound', () => {
     expect(n).toBeGreaterThanOrEqual(50_000);
   });
 
+  it('counts runs over 50 letters by bytes, so many of them stay fast', () => {
+    const tok = new TiktokenTokenizer();
+    const run = (length: number) => 'Реєстр'.repeat(20).slice(0, length);
+    expect(tok.count(run(50), { upperBound: true })).toBe(exact(run(50)));
+    expect(tok.count(run(51), { upperBound: true })).toBeGreaterThanOrEqual(Buffer.byteLength(run(51)));
+  });
+
   it('falls back to UTF-8 bytes when the encoder cannot load', async () => {
     vi.resetModules();
     vi.doMock('js-tiktoken', () => ({
