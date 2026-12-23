@@ -17,7 +17,7 @@
  * The constructor takes ONLY a Container. No astgrep / depgraph / tokenizer
  * deps are imported here — those land later and plug into this same shell.
  */
-import type { CodeSymbol, RefreshStatus, RepoRef } from '@devdigest/shared';
+import type { CodeReference, CodeSymbol, RefreshStatus, RepoRef } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { extractEndpoints } from '../../adapters/codeindex/extract.js';
 import {
@@ -287,16 +287,11 @@ export class RepoIntelService implements RepoIntel {
     const callerRows: BlastCallerRow[] = [];
     const endpoints = new Set<string>();
     const callerSeen = new Set<string>();
+    const callerFiles = new Set<string>();
+    const refsBySymbol = await this.referencesBySymbol(ref, changedSymbols.map((s) => s.name));
 
     for (const sym of changedSymbols) {
-      let refs;
-      try {
-        refs = await this.container.codeIndex.references(ref, sym.name);
-      } catch {
-        continue;
-      }
-      const callerFiles = new Set<string>();
-      for (const r of refs) {
+      for (const r of refsBySymbol.get(sym.name) ?? []) {
         if (r.fromPath === sym.file) continue; // skip the decl's own file
         const callerName = enclosingSymbolName(allSymbols, r.fromPath, r.line);
         const key = `${r.fromPath}|${callerName}|${sym.name}`;
@@ -312,14 +307,14 @@ export class RepoIntelService implements RepoIntel {
         });
         callerFiles.add(r.fromPath);
       }
+    }
 
-      // Detect HTTP routes reachable from any caller file (best-effort, just
-      // like the legacy blast service).
-      for (const file of callerFiles) {
-        const content = await readClone(repo.clonePath, file);
-        if (!content) continue;
-        for (const e of extractEndpoints(content)) endpoints.add(e);
-      }
+    // Detect HTTP routes reachable from any caller file (best-effort, just
+    // like the legacy blast service).
+    for (const file of callerFiles) {
+      const content = await readClone(repo.clonePath, file);
+      if (!content) continue;
+      for (const e of extractEndpoints(content)) endpoints.add(e);
     }
 
     return {
@@ -329,6 +324,18 @@ export class RepoIntelService implements RepoIntel {
       degraded: true,
       reason: empty.reason,
     };
+  }
+
+  /** One read of the clone for all names; empty when the clone cannot be read. */
+  private async referencesBySymbol(ref: RepoRef, names: string[]): Promise<Map<string, CodeReference[]>> {
+    const bySymbol = new Map<string, CodeReference[]>();
+    const refs = await this.container.codeIndex.references(ref, [...new Set(names)]).catch(() => []);
+    for (const r of refs) {
+      const list = bySymbol.get(r.toSymbol);
+      if (list) list.push(r);
+      else bySymbol.set(r.toSymbol, [r]);
+    }
+    return bySymbol;
   }
 
   /**
@@ -523,15 +530,11 @@ export class RepoIntelService implements RepoIntel {
     // referenced symbol.
     const callerSymbolsByFile = new Map<string, ReturnType<typeof parseSymbols>>();
 
+    const refsBySymbol = await this.referencesBySymbol(ref, [...declaredSymbols.keys()]);
+
     for (const [symbolName, decl] of declaredSymbols) {
       if (out.length >= limit) break;
-      let refs;
-      try {
-        refs = await this.container.codeIndex.references(ref, symbolName);
-      } catch {
-        continue;
-      }
-      for (const r of refs) {
+      for (const r of refsBySymbol.get(symbolName) ?? []) {
         if (out.length >= limit) break;
         if (r.fromPath === decl.file) continue; // skip self-references
 

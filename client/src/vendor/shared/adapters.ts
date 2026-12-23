@@ -274,7 +274,8 @@ export interface CodeReference {
 export interface CodeIndex {
   grep(repo: RepoRef, pattern: string): Promise<CodeMatch[]>;
   symbols(repo: RepoRef): Promise<CodeSymbol[]>;
-  references(repo: RepoRef, symbol: string): Promise<CodeReference[]>;
+  /** Takes every symbol at once: each call reads the whole clone. */
+  references(repo: RepoRef, symbols: string[]): Promise<CodeReference[]>;
 }
 
 // ---------- Auth (pluggable; MVP = LocalNoAuthProvider) ----------

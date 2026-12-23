@@ -335,8 +335,8 @@ export class MockCodeIndex implements CodeIndex {
   async symbols(): Promise<CodeSymbol[]> {
     return [{ path: 'src/middleware/ratelimit.ts', name: 'rateLimit', kind: 'function', line: 25 }];
   }
-  async references(_repo: RepoRef, symbol: string): Promise<CodeReference[]> {
-    return [{ fromPath: 'src/api/public/index.ts', toSymbol: symbol, line: 23 }];
+  async references(_repo: RepoRef, symbols: string[]): Promise<CodeReference[]> {
+    return symbols.map((toSymbol) => ({ fromPath: 'src/api/public/index.ts', toSymbol, line: 23 }));
   }
 }
 

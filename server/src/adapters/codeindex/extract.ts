@@ -149,6 +149,7 @@ export function extractReferences(content: string, symbol: string): ExtractedRef
   // Reference search works on the *method/function name* — if the caller passes
   // a `Class.method` symbol, match on the trailing member.
   const bare = symbol.includes('.') ? symbol.split('.').pop()! : symbol;
+  if (!content.includes(bare)) return [];
   const escaped = bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   const callRe = new RegExp(`(?<![\\w$.])${escaped}\\s*\\(`); // sym(

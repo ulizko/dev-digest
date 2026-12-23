@@ -125,15 +125,18 @@ export class RipgrepCodeIndex implements CodeIndex {
   }
 
   /** Enhanced reference finder: call sites / `new` / member-calls / JSX usage. */
-  async references(repo: RepoRef, symbol: string): Promise<CodeReference[]> {
-    const root = this.root(repo);
+  async references(repo: RepoRef, symbols: string[]): Promise<CodeReference[]> {
     const out: CodeReference[] = [];
+    if (symbols.length === 0) return out;
+    const root = this.root(repo);
     for (const file of await this.walk(root)) {
       if (!CODE_EXT.has(extname(file))) continue;
       const content = await readFile(file, 'utf8').catch(() => '');
       const rel = relative(root, file);
-      for (const r of extractReferences(content, symbol)) {
-        out.push({ fromPath: rel, toSymbol: symbol, line: r.line });
+      for (const symbol of symbols) {
+        for (const r of extractReferences(content, symbol)) {
+          out.push({ fromPath: rel, toSymbol: symbol, line: r.line });
+        }
       }
     }
     return out;
