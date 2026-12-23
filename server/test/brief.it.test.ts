@@ -365,6 +365,53 @@ d('brief routes (Testcontainers pg)', () => {
     await generated(prId);
   });
 
+  it('AC-27: sends the Intent of another commit and says so in the stored brief', async () => {
+    const prId = await insertPr();
+    await pg.handle.db.insert(t.prIntent).values({
+      prId,
+      intent: 'PLANTED-INTENT',
+      inScope: [],
+      outOfScope: [],
+      headSha: 'earlier',
+    });
+    await generated(prId);
+    expect(requests[0]!.messages.map((m) => m.content).join()).toContain('PLANTED-INTENT');
+    expect((await read(prId)).brief!.notes).toEqual([
+      { about: 'intent', what: 'other_commit' },
+      { about: 'documents', what: 'no_review' },
+    ]);
+  });
+
+  it('EC-1: generates a brief for a PR without changed files', async () => {
+    const prId = await insertPr();
+    await pg.handle.db.delete(t.prFiles).where(eq(t.prFiles.prId, prId));
+    expect((await generated(prId)).brief).toMatchObject({ summary: 'First summary', risks: [], review_focus: [] });
+  });
+
+  it('EC-24: a restarted server accepts a PR whose generation was cut off', async () => {
+    const prId = await insertPr();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let reached!: () => void;
+    const started = new Promise<void>((resolve) => (reached = resolve));
+    blast = async () => {
+      reached();
+      await held;
+      return blastResult;
+    };
+    const interrupted = generate(prId).then((r) => r);
+    await started;
+    blast = async () => blastResult;
+    const restarted = await makeApp();
+    try {
+      await generated(prId, restarted);
+    } finally {
+      release();
+      await interrupted;
+      await restarted.close();
+    }
+  });
+
   it('AC-46: answers not found for a PR of another workspace', async () => {
     const [other] = await pg.handle.db.insert(t.workspaces).values({ name: 'other' }).returning();
     const prId = await insertPr({ workspaceId: other!.id });
