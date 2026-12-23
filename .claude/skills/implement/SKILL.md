@@ -92,7 +92,11 @@ review before them would review code that no longer exists.
 1. Snapshot `before`. In one message: `critic` (mode `diff`, scope
    `--uncommitted`) and, when the diff touches input, data access, secrets,
    prompts or external calls, `security-reviewer`. `critic` (security) only
-   under the root `AGENTS.md` rule.
+   under the root `AGENTS.md` rule. When that rule applies, first ask the
+   user: `critic` (security), which Codex has declined before, or a
+   `codex-security` scan of the working tree, which is slower and can stop on
+   the ChatGPT usage limit. A scan that stops early has not passed: treat it
+   as step 5.
 2. A security-reviewer finding also starts `critic` (security) under that
    rule. Open each finding at its `file:line`: critic's Confirmed rows and
    security-reviewer's HIGH/MEDIUM findings you can reproduce in the code

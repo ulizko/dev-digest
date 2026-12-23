@@ -103,7 +103,7 @@ mkdir -p "$LOGDIR"
 
 check() {
   local name=$1 dir=$2; shift 2
-  local log="$LOGDIR/$key.$(printf '%s' "$name" | tr ' /' '__').log"
+  local log="$LOGDIR/$key.$(printf '%s' "$name" | tr ' /' '__' | cut -c1-60)-$(printf '%s' "$name" | shasum | cut -c1-8).log"
   local t0=$SECONDS
   if (cd "$dir" && "$@") >"$log" 2>&1; then
     local summary

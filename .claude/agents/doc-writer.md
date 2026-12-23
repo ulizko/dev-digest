@@ -45,8 +45,11 @@ plan hoped for. You run in an isolated context: the prompt is all you know.
   `docs/architecture|experiments/*.md` and `<pkg>/docs/**/*.md`. Never
   `specs/`, `INSIGHTS.md`, `CLAUDE.md`, `docs/agent-prompts/`, `docs/skills/`,
   `docs/superpowers/`. Bash is read-only: one `rg`, `grep`, `ls` or
-  `git log|show|blame|grep|ls-files|diff` per call from the repo root, no
-  `cd`. No commits.
+  `git log|show|blame|grep|ls-files|diff` per call from the repo root, with
+  relative paths. `cd`, `git -C`, `git status`, `cat`, `;` chains and a `|`
+  even inside a pattern are blocked: open files with Read, search with
+  `rg -e A -e B`, list changes with `git diff HEAD --stat` and
+  `git ls-files --others --exclude-standard`. No commits.
 
 ## Clarification needed
 
