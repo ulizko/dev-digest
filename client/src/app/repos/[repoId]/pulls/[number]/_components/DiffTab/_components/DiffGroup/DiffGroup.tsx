@@ -48,10 +48,12 @@ export function DiffGroup({
   defaultOpen,
   children,
 }: DiffGroupProps) {
-  const [open, setOpen] = React.useState(defaultOpen);
+  // Only the user's choice is state: the default can change under a mounted group.
+  const [choice, setChoice] = React.useState<boolean | null>(null);
+  const open = choice ?? defaultOpen;
   return (
     <div>
-      <button type="button" aria-expanded={open} style={styles.header} onClick={() => setOpen((v) => !v)}>
+      <button type="button" aria-expanded={open} style={styles.header} onClick={() => setChoice(!open)}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <span aria-hidden style={{ width: 10, height: 10, borderRadius: 2, background: color }} />
         <span style={styles.label}>{label}</span>

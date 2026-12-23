@@ -33,7 +33,7 @@ sequenceDiagram
 
   C->>S: GET /pulls/:id
   S->>GH: getPullRequest (files, commits)
-  S->>DB: replace pr_files + pr_commits
+  S->>DB: replace pr_files + pr_commits, set head_sha
   S-->>C: PrDetail
 ```
 
@@ -138,7 +138,10 @@ flowchart LR
 **`GET /pulls/:id`** → `server/src/modules/pulls/routes.ts`
 
 - `gh.getPullRequest` fully replaces `pr_files` (including each file's `patch`) and
-  `pr_commits`, and updates `body` and the diff stats.
+  `pr_commits`, and updates `body`, the diff stats, `head_sha` and `files_head_sha`,
+  all in one transaction. The [PR Brief](pr-brief.md) relies on this.
+- Without GitHub it serves the persisted detail. If the head keeps moving while the
+  files are read, it stores only the new `head_sha` and serves the stored files.
 - `pr_files.patch` is the fallback diff source for the review.
 
 ## 4. Triggering a review

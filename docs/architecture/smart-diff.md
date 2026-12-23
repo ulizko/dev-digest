@@ -89,15 +89,15 @@ newest-first list. For both to agree, `reviewsForPull` uses the same tie-break
 Under `client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/`:
 
 - Smart order is the default; a toggle switches to the original file order
-  (`DiffTab.tsx:29`, `:139`). Both orders receive findings.
+  (`DiffTab.tsx:31`, `:140`). Both orders receive findings.
 - `orderedGroups` maps each server path to its `PrFile`; paths missing from
   `pr.files` are skipped, and `pr.files` missing from every group are appended to
   `core` so no file is dropped (`helpers.ts:4-25`).
 - Finding counts come from `usePrReviews` data, not from `finding_lines`:
   - Group header `● N` is the number of files with a non-dismissed finding, shown
-    only once a review exists (`DiffTab.tsx:83`, `helpers.ts:54-56`). Before any
+    only once a review exists (`DiffTab.tsx:95`, `helpers.ts:54-56`). Before any
     review a "not reviewed" line shows and no counter renders
-    (`DiffTab.tsx:136-138`).
+    (`DiffTab.tsx:148-150`).
   - `FileCard` shows a dot next to the path, coloured by the top severity of the
     non-dismissed findings (`FileCard.tsx`, `findings.ts:36-43`).
   - `CodeLine` shows a severity-coloured left bar and a label on the line whose
@@ -108,16 +108,31 @@ Under `client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/`:
     (`FindingsOutsidePatch`), shown and hidden with the comments toggle.
 - Finding cards are rendered through the `renderFinding` render-prop on
   `DiffFindingApi` (`findings.ts:5-9`). `DiffTab` supplies a `FindingCard`
-  (`DiffTab.tsx:44-53`), so `components/diff-viewer` never imports from `app/`.
+  (`DiffTab.tsx:55-64`), so `components/diff-viewer` never imports from `app/`.
 - The Show/Hide comments toggle starts shown when the PR has findings and hidden
-  otherwise; once the user clicks it, their choice wins (`DiffTab.tsx:33`,
-  `:39`). It appears when comments plus findings is above zero
-  (`DiffTab.tsx:108`).
+  otherwise; once the user clicks it, their choice wins (`DiffTab.tsx:35`,
+  `:50`). It appears when comments plus findings is above zero
+  (`DiffTab.tsx:120`).
 - `useRefreshReviewsOnRun` invalidates `["reviews", prId]` when the run-active
   flag flips to false, so counters and cards refresh even when the Agent runs
-  tab is not mounted (`lib/hooks/reviews.ts:38-46`, used at `page.tsx:64`).
+  tab is not mounted (`lib/hooks/reviews.ts:38-46`, used at `page.tsx:65`).
   Review mutations do not invalidate `["smart-diff", prId]`, since the UI reads
   only groups and paths from it.
+
+### Jump target from the PR Brief
+
+The [PR Brief](pr-brief.md) passes `DiffTab` a `target` (path, optional line). The
+page keeps it only while Files changed stays open (`useDiffTarget`), so returning
+to the tab later shows no mark.
+
+- The target's group and file are open even when collapsed by default, and the
+  file is outlined and receives focus. This works in both orders.
+- The view scrolls once, to the line's row, or to the top of the file when there
+  is no line or the diff does not show it. A file that only deletes is matched by
+  old line numbers (`targetRowIndex`).
+- In smart order the jump waits for a running smart-diff refetch, so files do not
+  regroup after the scroll.
+- A target that is not among the PR's files shows "File not in this PR's diff".
 
 ### The `--pr-header-h` CSS variable
 
@@ -127,4 +142,5 @@ to `--pr-header-h` on its parent element (`PrDetailHeader.tsx:39-47`).
 (`DiffGroup.tsx:21`), so they stick just below the PR header, which is itself
 `position: sticky; top: 0` (`PrDetailHeader/styles.ts:4-7`). Anything new that is sticky under the PR header must use the same
 variable instead of a hard-coded offset. The `0px` fallback applies when the
-header is not mounted.
+header is not mounted. Jump targets use it too: their scroll margin is the header
+height plus 48px for the group header (`targetScrollMargin`).

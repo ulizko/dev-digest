@@ -3,7 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { SectionLabel, Button, Skeleton, ErrorState } from "@devdigest/ui";
-import { DiffViewer, diffStyles, type DiffCommentApi, type DiffFindingApi } from "@/components/diff-viewer";
+import { DiffViewer, diffStyles, type DiffCommentApi, type DiffFindingApi, type DiffTarget } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment, useSmartDiff, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
 import { notify } from "@/lib/toast";
 import type { FindingRecord, PrFile } from "@devdigest/shared";
@@ -20,9 +20,11 @@ interface DiffTabProps {
   canComment?: boolean;
   repoFullName?: string | null;
   headSha?: string | null;
+  /** File (and line) to jump to, set by the PR Brief on Overview. */
+  target?: DiffTarget | null;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
+export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha, target }: DiffTabProps) {
   const t = useTranslations("prReview.smartDiff");
   const { data: comments } = usePrComments(prId);
   const smartDiff = useSmartDiff(prId);
@@ -31,6 +33,15 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
   const { data: reviews } = usePrReviews(prId);
   const findingAction = useFindingAction();
   const [commentsChoice, setShowComments] = React.useState<boolean | null>(null);
+
+  const [jumped, setJumped] = React.useState(false);
+  const targetInDiff = !!target && files.some((f) => f.path === target.path);
+  const jump = (scrollTo: HTMLElement, file: HTMLElement) => {
+    if (jumped) return;
+    setJumped(true);
+    scrollTo.scrollIntoView({ block: "start" });
+    file.focus({ preventScroll: true });
+  };
 
   const commentCount = comments?.length ?? 0;
   const reviewed = hasReview(reviews ?? []);
@@ -75,7 +86,8 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
 
   const renderSmartOrder = () => {
     if (smartDiff.isError) return <ErrorState title={t("loadError")} onRetry={() => smartDiff.refetch()} />;
-    if (!smartDiff.data) return <Skeleton height={120} />;
+    // Wait for fresh groups before jumping, so files don't regroup under the reader.
+    if (!smartDiff.data || (targetInDiff && !jumped && smartDiff.isFetching)) return <Skeleton height={120} />;
     return (
       <div>
         {orderedGroups(smartDiff.data, files).map((g) => {
@@ -90,9 +102,9 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
               filesCountLabel={t("filesCount", { count: g.files.length })}
               filesWithFindings={withFindings}
               findingsLabel={t("filesWithFindings", { count: withFindings ?? 0 })}
-              defaultOpen={meta.defaultOpen}
+              defaultOpen={meta.defaultOpen || g.files.some((f) => f.path === target?.path)}
             >
-              <DiffViewer files={g.files} commenting={commenting} findings={findingApi} />
+              <DiffViewer files={g.files} commenting={commenting} findings={findingApi} target={target} onTargetMount={jump} />
             </DiffGroup>
           );
         })}
@@ -136,7 +148,16 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
       {reviews && !reviewed && (
         <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 12 }}>{t("notReviewed")}</div>
       )}
-      {smartOrder ? renderSmartOrder() : <DiffViewer files={files} commenting={commenting} findings={findingApi} />}
+      {target && !targetInDiff && (
+        <div role="status" style={{ fontSize: 13, color: "var(--warn)", marginBottom: 12 }}>
+          {t("notInDiff")}
+        </div>
+      )}
+      {smartOrder ? (
+        renderSmartOrder()
+      ) : (
+        <DiffViewer files={files} commenting={commenting} findings={findingApi} target={target} onTargetMount={jump} />
+      )}
     </section>
   );
 }

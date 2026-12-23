@@ -21,6 +21,7 @@ import {
   PrIntentResponse,
   ProjectDocumentText,
   AgentAttachments,
+  PrBriefResponse,
 } from '@devdigest/shared';
 
 /**
@@ -341,5 +342,35 @@ describe('PrIntentResponse', () => {
 
   it('rejects an unknown category', () => {
     expect(() => PrIntentResponse.parse({ intent: { ...intent, category: 'bogus' }, stale: false })).toThrow();
+  });
+});
+
+describe('PrBriefResponse', () => {
+  const risk = { kind: 'security', title: 't', explanation: 'e', severity: 'high', file_refs: ['a.ts'] };
+  const brief = {
+    summary: 'Adds rate limiting.',
+    risks: [risk],
+    review_focus: [{ file: 'a.ts', line: 1, reason: 'r' }],
+    notes: [
+      { about: 'intent', what: 'missing' },
+      { about: 'documents', what: 'unusable', path: 'docs/a.md' },
+      { about: 'callers', what: 'omitted_budget', count: 3 },
+    ],
+    head_sha: 'abc',
+    model: 'deepseek/deepseek-v4-flash',
+    generated_at: '2026-12-22T10:00:00.000Z',
+    cost_usd: null,
+    tokens_in: null,
+    tokens_out: null,
+  };
+
+  it('accepts a full brief with null cost and tokens', () => {
+    const response = { brief, outdated: false };
+    expect(PrBriefResponse.parse(response)).toEqual(response);
+  });
+
+  it('rejects a risk without paths', () => {
+    const response = { brief: { ...brief, risks: [{ ...risk, file_refs: [] }] }, outdated: false };
+    expect(PrBriefResponse.safeParse(response).success).toBe(false);
   });
 });

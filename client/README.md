@@ -3,7 +3,7 @@
 The DevDigest UI: import repos, browse pull requests, run and read AI reviews,
 and author agents. App Router + React Server/Client components, data via
 **TanStack Query** hooks over the Fastify API. (This is the starter surface;
-later milestones add the Skills, Memory, Eval, Blast/Brief, multi-agent, CI, and
+later milestones add the Skills, Memory, Eval, multi-agent, CI, and
 dashboard screens.)
 
 - **Stack:** Next.js 15 (App Router), React 19, TanStack Query, `next-intl`
@@ -35,6 +35,7 @@ flowchart TD
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
+  PR -->|"Overview: GET · POST /pulls/:id/brief"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   AGENT -->|"Context tab: GET · PUT /agents/:id/documents<br/>GET /repos/:id/context · /context/document"| API
   SKILLS -->|"/skills · /skills/import(/preview)"| API
@@ -44,6 +45,13 @@ flowchart TD
   SETTINGS -->|"/settings · /providers"| API
   CTX -->|"GET /repos/:id/context · /context/document<br/>POST /repos/:id/resync · GET …/resync/:jobId"| API
 ```
+
+The Overview tab of a PR is led by the PR Brief card (`OverviewTab/_components/PrBriefCard`):
+the stored [brief](../server/README.md#pr-brief) with Generate or Refresh, and the Intent
+and Blast radius blocks inside it, with or without a brief. While a brief and a scored
+review exist, the verdict of the lowest-scored latest review per agent wraps the summary.
+Its items
+[jump into Files changed](../docs/architecture/smart-diff.md#jump-target-from-the-pr-brief).
 
 On Project Context, Refresh starts a
 [resync](../server/README.md#api-map-starter), polls it every 2 s and reloads the

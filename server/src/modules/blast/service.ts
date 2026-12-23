@@ -1,7 +1,7 @@
-import type { FastifyBaseLogger } from 'fastify';
 import type { BlastRadiusResponse, CommitPull, PriorPrs } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { NotFoundError } from '../../platform/errors.js';
+import type { PinoLike } from '../../platform/run-logger.js';
 import { MAX_CALLERS_PER_SYMBOL } from '../repo-intel/constants.js';
 import { BlastRepository, type BlastPull } from './repository.js';
 import { historyFiles, newestCommits, toBlastRadius, toPriorPrs } from './helpers.js';
@@ -32,17 +32,22 @@ export class BlastService {
     return pull;
   }
 
-  async get(workspaceId: string, prId: string, log: FastifyBaseLogger): Promise<BlastRadiusResponse> {
+  async get(workspaceId: string, prId: string, log: PinoLike): Promise<BlastRadiusResponse> {
     const pull = await this.pull(workspaceId, prId);
     const files = (await this.repo.getChangedFiles(prId)).map((f) => f.path);
-    const result = await this.container.repoIntel.getBlastRadius(pull.repoId, files);
+    return this.mapFor(pull.repoId, files, log);
+  }
+
+  /** The map for the given paths, for a caller that has its own snapshot of the files. */
+  async mapFor(repoId: string, files: string[], log: PinoLike): Promise<BlastRadiusResponse> {
+    const result = await this.container.repoIntel.getBlastRadius(repoId, files);
     const usedIndex = !result.degraded || result.reason === 'index_partial';
-    const sha = usedIndex ? (await this.container.repoIntel.getIndexState(pull.repoId)).lastIndexedSha || null : null;
+    const sha = usedIndex ? (await this.container.repoIntel.getIndexState(repoId)).lastIndexedSha || null : null;
     const map = toBlastRadius(result, MAX_CALLERS_PER_SYMBOL);
 
     log.info(
       {
-        repoId: pull.repoId,
+        repoId,
         files: files.length,
         symbols: map.changed_symbols.length,
         callers: map.downstream.reduce((n, d) => n + d.callers.length, 0),

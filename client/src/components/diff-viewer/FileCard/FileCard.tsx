@@ -8,7 +8,7 @@ import { Icon, SEV } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
 import { AUTO_EXPAND_MAX_LINES } from "../constants";
-import { parsePatch, type Line } from "../helpers";
+import { parsePatch, targetRowIndex, type DiffTarget, type Line } from "../helpers";
 import {
   buildThreads,
   keysForLine,
@@ -17,7 +17,7 @@ import {
   type DiffCommentApi,
 } from "../comments";
 import { partitionFindings, topSeverity, type DiffFindingApi } from "../findings";
-import { s, chevronFor } from "../styles";
+import { s, chevronFor, targetCard } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
 import { FindingsOutsidePatch } from "../FindingsOutsidePatch";
@@ -41,16 +41,30 @@ export function FileCard({
   file,
   commenting,
   findings,
+  target,
+  onTargetMount,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
+  /** Set only on the file a jump points at. */
+  target?: DiffTarget | null;
+  onTargetMount?: (scrollTo: HTMLElement, file: HTMLElement) => void;
 }) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    !!target || (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+  const targetRow = target ? targetRowIndex(lines, target.line) : -1;
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const card = cardRef.current;
+    if (target && card) onTargetMount?.(rowRef.current ?? card, card);
+    // Reported on mount only: the jump happens once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const renderedKeys = React.useMemo(() => new Set(lines.flatMap(keysForLine)), [lines]);
 
   // Group this file's comments into threads, then split into ones we can anchor
@@ -74,7 +88,11 @@ export function FileCard({
     : 0;
 
   return (
-    <div style={s.fileCard}>
+    <div
+      ref={cardRef}
+      style={target ? { ...s.fileCard, ...targetCard } : s.fileCard}
+      {...(target ? { role: "group", "aria-label": file.path, "aria-current": "true", tabIndex: -1 } : null)}
+    >
       <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
@@ -113,6 +131,7 @@ export function FileCard({
                 commenting={commenting}
                 findings={findings}
                 lineFindings={findingsForLine(ln, matchedFindings)}
+                rowRef={i === targetRow ? rowRef : undefined}
               />
             ))
           )}

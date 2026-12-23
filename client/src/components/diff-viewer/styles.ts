@@ -66,6 +66,14 @@ export const s = {
   } satisfies CSSProperties,
 } as const;
 
+/** Keeps a jump target below the sticky PR header and group header. */
+export const targetScrollMargin = "calc(var(--pr-header-h, 0px) + 48px)";
+
+export const targetCard = {
+  outline: "2px solid var(--accent)",
+  scrollMarginTop: targetScrollMargin,
+} satisfies CSSProperties;
+
 /** Chevron rotates 90deg when the file card is open. */
 export function chevronFor(open: boolean): CSSProperties {
   return {

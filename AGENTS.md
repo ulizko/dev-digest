@@ -104,6 +104,7 @@ in both the old and the new text; a partial block is refused.
 ## Read when
 - Changing the review flow across packages → read `docs/architecture/review-workflow.md`
 - Touching Smart Diff / Files changed grouping or findings in the diff → read `docs/architecture/smart-diff.md`
+- Touching the PR Brief → read `docs/architecture/pr-brief.md`
 - Editing built-in agent prompts → read `docs/agent-prompts/README.md`
 - Adding tests or touching CI workflows → read `TESTING.md`
 - Starting a milestone feature → check that package's specs first

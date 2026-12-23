@@ -7,7 +7,7 @@ import type {
   StructuredRequest,
   StructuredResult,
 } from '@devdigest/shared';
-import { toJsonSchema, parseWithRepair } from './structured.js';
+import { toJsonSchema, parseWithRepair, StructuredOutputError } from './structured.js';
 
 /**
  * The single OpenAI-compatible structured provider, owned by the engine because
@@ -104,7 +104,9 @@ export class OpenRouterProvider implements LLMProvider {
           model: req.model,
           tokensIn,
           tokensOut,
-          costUsd: costFromApi ?? this.estimateCost?.(req.model, tokensIn, tokensOut) ?? null,
+          // Without both counts an estimate would read as $0.
+          costUsd:
+            costFromApi ?? (tokensIn && tokensOut ? this.estimateCost?.(req.model, tokensIn, tokensOut) : null) ?? null,
           raw: lastRaw,
           attempts: attempt,
         };
@@ -112,7 +114,7 @@ export class OpenRouterProvider implements LLMProvider {
       messages.push({ role: 'assistant', content: lastRaw });
       messages.push({ role: 'user', content: parsed.repromptMessage });
     }
-    throw new Error(`OpenRouter structured output failed schema validation for ${req.schemaName}`);
+    throw new StructuredOutputError(`OpenRouter structured output failed schema validation for ${req.schemaName}`);
   }
 
   /**

@@ -8,14 +8,19 @@
  * lazy-initialised (loading the BPE ranks is the heavy part) and any failure
  * falls back to the `ceil(chars / 4)` heuristic — the renderer must never throw.
  *
- * Scope: in-process, ONLY under modules/repo-intel. Swappable in tests via a
- * mock counter (ContainerOverrides.tokenizer).
+ * Special tokens count as plain text. `upperBound` is for hard budgets: it never
+ * undercounts, at the price of exactness.
+ *
+ * Swappable in tests via a mock counter (ContainerOverrides.tokenizer).
  */
 import { getEncoding, type Tiktoken } from 'js-tiktoken';
 
 export interface Tokenizer {
-  count(text: string): number;
+  count(text: string, opts?: { upperBound?: boolean }): number;
 }
+
+/** Runs the BPE merge is quadratic in: one long one would block the process. */
+const LONG_RUNS = /\p{L}{201,}|[^\s\p{L}\p{N}]{201,}|\s{201,}/gu;
 
 /** Heuristic fallback used before/instead of a real encoder. */
 export function approxTokens(text: string): number {
@@ -26,15 +31,23 @@ export class TiktokenTokenizer implements Tokenizer {
   private enc?: Tiktoken;
   private broken = false;
 
-  count(text: string): number {
-    if (this.broken) return approxTokens(text);
+  count(text: string, opts: { upperBound?: boolean } = {}): number {
+    const fallback = () => (opts.upperBound ? Buffer.byteLength(text) : approxTokens(text));
+    if (this.broken) return fallback();
     try {
       this.enc ??= getEncoding('cl100k_base');
-      return this.enc.encode(text).length;
+      let runBytes = 0;
+      const rest = opts.upperBound
+        ? text.replace(LONG_RUNS, (run) => {
+            runBytes += Buffer.byteLength(run);
+            return '\n';
+          })
+        : text;
+      return this.enc.encode(rest, [], []).length + runBytes;
     } catch {
       // BPE load failed once — don't retry per call; stick to the heuristic.
       this.broken = true;
-      return approxTokens(text);
+      return fallback();
     }
   }
 }

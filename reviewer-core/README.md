@@ -69,7 +69,9 @@ prompt and are not separate events.
 
 Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
-/ `parseWithRepair` (structured output), plus the `run` entrypoint and
+/ `parseWithRepair` / `StructuredOutputError` (structured output; the OpenRouter provider
+throws it when no answer matches the schema, and returns `costUsd: null` when the API
+sends no cost and a token count is unknown), plus the `run` entrypoint and
 `reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 

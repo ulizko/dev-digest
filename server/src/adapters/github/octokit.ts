@@ -15,6 +15,7 @@ import type {
   CommitPull,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
+import { HeadMovedError } from '../../platform/errors.js';
 
 const TIMEOUT = 30_000;
 
@@ -74,23 +75,7 @@ export class OctokitGitHubClient implements GitHubClient {
     return withRetry(() =>
       withTimeout(
         (async () => {
-          const { data: pr } = await this.octokit.rest.pulls.get({
-            owner: repo.owner,
-            repo: repo.name,
-            pull_number: n,
-          });
-          const { data: files } = await this.octokit.rest.pulls.listFiles({
-            owner: repo.owner,
-            repo: repo.name,
-            pull_number: n,
-            per_page: 100,
-          });
-          const { data: commits } = await this.octokit.rest.pulls.listCommits({
-            owner: repo.owner,
-            repo: repo.name,
-            pull_number: n,
-            per_page: 100,
-          });
+          const { pr, files, commits } = await this.readOneHead(repo, n);
           const linkedIssue = await this.resolveLinkedIssue(repo, pr.body ?? '');
           return {
             number: pr.number,
@@ -124,6 +109,25 @@ export class OctokitGitHubClient implements GitHubClient {
         TIMEOUT,
       ),
     );
+  }
+
+  /**
+   * PR, files and commits of one head. The last listed commit proves it; a push
+   * in between (or more than 100 commits) costs one more read of the PR.
+   */
+  private async readOneHead(repo: RepoRef, n: number) {
+    const params = { owner: repo.owner, repo: repo.name, pull_number: n };
+    const getPr = async () => (await this.octokit.rest.pulls.get(params)).data;
+    let pr = await getPr();
+    for (let round = 0; round < 3; round++) {
+      const { data: files } = await this.octokit.rest.pulls.listFiles({ ...params, per_page: 100 });
+      const { data: commits } = await this.octokit.rest.pulls.listCommits({ ...params, per_page: 100 });
+      if (commits.at(-1)?.sha === pr.head.sha) return { pr, files, commits };
+      const latest = await getPr();
+      if (latest.head.sha === pr.head.sha) return { pr, files, commits };
+      pr = latest;
+    }
+    throw new HeadMovedError(pr.head.sha);
   }
 
   /** linked issue via regex on PR body (#123 / closes #123). */

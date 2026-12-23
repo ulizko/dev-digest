@@ -82,6 +82,7 @@ flowchart TB
     blast["blast<br/>/pulls/:id/blast"]
     intent["intent<br/>GET|POST /pulls/:id/intent"]
     smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff"]
+    brief["brief<br/>GET|POST /pulls/:id/brief"]
   end
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
@@ -147,6 +148,42 @@ branch, fetches it and force-checks it out in the clone. It ends when the clone 
 updated; re-indexing is a follow-up job. `GET /repos/:id/resync/:jobId` returns
 `running`, `updated` or `not_updated` with a `reason`. Both → 404 for an unknown or
 other-workspace repo, and the `GET` also for another repo's job.
+
+### PR Brief
+
+`modules/brief`: `GET /pulls/:id/brief` returns `{ brief, outdated }` from the
+database, with `brief: null` when there is none; no model call. `POST /pulls/:id/brief`
+takes no body, generates a brief with one structured call (no repair round; transport
+resends are possible), replaces the stored one and returns the same shape. The model is
+the `risk_brief` feature model, default `openai/gpt-4.1`. A brief carries `cost_usd`,
+`tokens_in` and `tokens_out`, each `null` when not known. A failed generation keeps the
+previous brief.
+
+| Status | Code | When |
+|---|---|---|
+| 404 | `not_found` | unknown or other-workspace PR (both routes) |
+| 409 | `brief_in_progress` | a generation for this PR is already running |
+| 429 | — | more than 10 `POST` requests per minute |
+| 500 | `brief_no_api_key` | no key for the Risk Brief provider |
+| 500 | `brief_not_saved` | the save failed |
+| 500 | `brief_failed` | any other failure during a generation |
+| 502 | `brief_invalid_answer` | the answer does not match the schema, or the summary is empty |
+| 502 | `brief_provider_unavailable` | any other failure of the model call |
+| 504 | `brief_timeout` | a time limit passed |
+
+Time limits count from the request: the facts and the model answer must be there within
+85 s, the save must be ready to commit within 88 s (else it rolls back), and the request
+is answered by 90 s. A second `POST` for a PR is refused by an in-memory lock, which a
+restart clears. Each model call writes one `brief model call` log record with outcome,
+provider, model, duration and, when known, tokens and cost.
+
+`GET /pulls/:id` also stores the PR's `head_sha`, together with its files, commits and
+`pull_requests.files_head_sha` (migration `0018`), the commit those files belong to.
+Flow, token budget and known limits:
+[`../docs/architecture/pr-brief.md`](../docs/architecture/pr-brief.md).
+
+The cost estimate of a structured call (OpenAI and OpenRouter, review runs included) is
+`null`, not 0, when a token count is unknown.
 
 ## Environment
 

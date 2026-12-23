@@ -127,6 +127,13 @@
       "when": 1797929282767,
       "tag": "0017_thick_adam_destine",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797962641232,
+      "tag": "0018_rich_freak",
+      "breakpoints": true
     }
   ]
 }

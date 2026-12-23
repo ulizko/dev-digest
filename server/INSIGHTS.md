@@ -70,6 +70,10 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-22 — `DrizzleQueryError.message` holds the SQL and all parameters, so logging `err.message` of a failed insert prints the row; for `run_traces` that was the whole prompt, in pino, SSE and `agent_runs.error`. Rethrow `err.cause` from a query that carries prompt or repo text (`src/modules/reviews/repository/run.repo.ts:187`)
 
+- 2026-12-23 — Under `vi.useFakeTimers` postgres.js cannot open a new connection and the OpenRouter SDK request stalls, so a time-limit test hangs. Fake only `setTimeout`, `clearTimeout` and `Date`, open the pool connections before faking, stub the LLM, and wait with `setImmediate` (`test/brief.it.test.ts:388`)
+
+- 2026-12-23 — js-tiktoken can block the process: `encode` is quadratic on one long unbroken run, and a binary search over a cut that can never fit repeats the full count about 14 times (10,000 symbols took 7 s, 1.8 s after trying the largest cut first). A literal special token also throws unless you call `encode(text, [], [])` (`src/adapters/tokenizer/index.ts:23`, `src/modules/brief/prompt.ts:101`)
+
 ## Recurring Errors & Fixes
 
 - 2026-12-22 — Every repo route answers 500 (failed query selecting the new column) right after a Drizzle schema edit → a running `pnpm dev` (`tsx watch`) reloads the new schema before the dev database has it; run `pnpm db:migrate` as soon as the migration is generated (`src/db/schema/repos.ts:19`)
@@ -77,6 +81,8 @@ Append-only — written via the engineering-insights skill.
 - 2026-11-20 — `*.it.test.ts` fail with "Could not find a working container runtime strategy" on colima (no `/var/run/docker.sock`) → run with `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (`test/helpers/pg.ts:36`)
 
 - 2026-12-22 — A run ends `failed` with "unsupported Unicode escape sequence" after its review is already saved → `jsonb` rejects `\u0000` (and a lone surrogate) in the trace; clean the text where it is read, not at the insert, so prompt, trace and preview stay equal (`src/platform/contained-read.ts:43`)
+
+- 2026-12-23 — The PR Brief answers "The model provider is unavailable" within a second → check for an expired key (401) before suspecting an outage: `brief_no_api_key` covers only a missing key, and `GET /settings/secrets-status` says `true` for an expired one. Renew the key or pick another Risk Brief model (`src/modules/brief/constants.ts:22`)
 
 ## Session Notes
 
@@ -118,6 +124,9 @@ Append-only — written via the engineering-insights skill.
 
 ### 2026-12-22 (SPEC-03)
 - Agents inherit the documents of their active skills; `effective` is the only place that merges own and inherited ones, for the tab and the run alike (`src/modules/project-context/service.ts:152`)
+
+### 2026-12-23 (SPEC-04)
+- PR Brief: one structured call over stored facts, cut to 8,000 tokens and checked in code; `GET /pulls/:id` now stores the files and their head in one transaction (`src/modules/brief/service.ts:79`, `src/modules/reviews/repository/pull.repo.ts:48`)
 
 ## Open Questions
 

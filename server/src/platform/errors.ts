@@ -34,6 +34,17 @@ export class ExternalServiceError extends AppError {
   }
 }
 
+/** Not an AppError and without a status, so `withRetry` does not repeat it. */
+export class HeadMovedError extends Error {
+  constructor(public readonly headSha: string) {
+    super('The PR head kept moving while its files were read');
+    this.name = 'HeadMovedError';
+  }
+}
+
+/** A 502 like its parent, told apart from an unreachable provider by its class. */
+export class InvalidModelAnswerError extends ExternalServiceError {}
+
 export class ConfigError extends AppError {
   constructor(message: string, details?: unknown) {
     super('config_error', message, 500, details);

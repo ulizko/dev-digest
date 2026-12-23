@@ -114,5 +114,7 @@ export function usePullDetail(prId: string | number | null | undefined) {
     queryKey: ["pull", prId],
     queryFn: () => api.get<PrDetail>(`/pulls/${prId}`),
     enabled: prId != null,
+    // Loading the detail is what makes the server read the head commit from GitHub.
+    staleTime: 0,
   });
 }

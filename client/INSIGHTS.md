@@ -39,6 +39,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-22 — `if (!data)` is not an error check for a list that gets invalidated: when the refetch fails, TanStack keeps the old `data` and sets `isError`, so the page showed the old list next to a success message with no Retry. Check `isError || !data` when stale data would mislead; Codex caught it (`src/app/repos/[repoId]/context/_components/ProjectContextView/ProjectContextView.tsx:30`)
 
+- 2026-12-23 — With `staleTime: 0` a query refetches on every mount, and a failed background refetch sets `isError` while the cached `data` stays; a full-screen `isError || !data` check then replaces a page the user is reading. Check only `!data` when the old data is still useful, unlike the invalidated list of 2026-12-22 (`src/app/repos/[repoId]/pulls/[number]/page.tsx:119`, `src/lib/hooks/core.ts:118`)
+
 ## Tool & Library Notes
 
 - 2026-12-03 — TanStack Query v5 awaits a promise returned by the `useMutation`-level `onSuccess` before it runs the `mutate(…, { onSuccess })` callback. Return the invalidation promise from the hook (`Promise.all` of `invalidateQueries`), and the caller sees refetched data, e.g. `view(created.id)` finds the new skill with no drawer flicker. A `void` invalidate breaks that (`src/lib/hooks/skills.ts:21`)
