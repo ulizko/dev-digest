@@ -1,6 +1,6 @@
 # Spec: PR Brief — summary, risk areas and review focus on Overview
 Spec ID: SPEC-04
-Status: approved
+Status: implemented
 Supersedes: none
 
 ## Problem and user
