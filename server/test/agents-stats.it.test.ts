@@ -107,10 +107,10 @@ d('GET /agents/:id/stats', () => {
     return row!.id;
   }
 
-  async function addReview(runId: string | null, decisions: Decision[], decidedAt = new Date()) {
+  async function addReview(runId: string | null, decisions: Decision[], decidedAt = new Date(), onPr = prId) {
     const [review] = await pg.handle.db
       .insert(t.reviews)
-      .values({ workspaceId, prId, runId, kind: 'review' })
+      .values({ workspaceId, prId: onPr, runId, kind: 'review' })
       .returning();
     for (let i = 0; i < decisions.length; i += 2000) {
       await pg.handle.db.insert(t.findings).values(
@@ -187,7 +187,8 @@ d('GET /agents/:id/stats', () => {
 
   it('counts only done runs and reports failed and cancelled ones apart (AC-1, AC-3)', async () => {
     const agentId = await newAgent();
-    await addRun(agentId, { costUsd: 1, durationMs: 100 });
+    const ranAt = ago(HOUR);
+    await addRun(agentId, { costUsd: 1, durationMs: 100, ranAt });
     const failed = await addRun(agentId, { status: 'failed', costUsd: 50, durationMs: 9999, ranAt: ago(1000) });
     await addReview(failed, ['accepted']);
     await addRun(agentId, { status: 'cancelled' });
@@ -201,6 +202,7 @@ d('GET /agents/:id/stats', () => {
       total_cost_usd: 1,
       avg_duration_ms: 100,
       decisions: 0,
+      last_run_at: ranAt.toISOString(),
     });
   });
 
@@ -269,6 +271,59 @@ d('GET /agents/:id/stats', () => {
     await addReview(null, ['dismissed']);
     const inPeriod = { from: '2026-12-01T00:00:00Z', to: '2026-12-03T00:00:00Z' };
     expect(await stats(agentId, inPeriod)).toMatchObject({ accepted: 3, decisions: 4, accept_rate: 0.75 });
+  });
+
+  it('drops a deleted run whole, but only the decisions of a deleted review or repository (EC-4)', async () => {
+    const { db } = pg.handle;
+    const agentId = await newAgent();
+    const [repo] = await db
+      .insert(t.repos)
+      .values({ workspaceId, owner: 'stats', name: 'gone', fullName: 'stats/gone' })
+      .returning();
+    const [pr] = await db
+      .insert(t.pullRequests)
+      .values({
+        workspaceId, repoId: repo!.id, number: 2, title: 'x', author: 'a', branch: 'f', base: 'main',
+        headSha: 'h', additions: 1, deletions: 0, filesCount: 1, status: 'open',
+      })
+      .returning();
+    const runs = [
+      await addRun(agentId, { costUsd: 1 }),
+      await addRun(agentId, { costUsd: 2 }),
+      await addRun(agentId, { costUsd: 4, prId: pr!.id }),
+    ] as const;
+    await addReview(runs[0], ['accepted']);
+    await addReview(runs[1], ['accepted']);
+    await addReview(runs[2], ['accepted'], new Date(), pr!.id);
+    expect(await stats(agentId)).toMatchObject({ runs: 3, total_cost_usd: 7, decisions: 3 });
+
+    await db.delete(t.repos).where(eq(t.repos.id, repo!.id));
+    expect(await stats(agentId)).toMatchObject({ runs: 3, total_cost_usd: 7, decisions: 2 });
+    await db.delete(t.reviews).where(eq(t.reviews.runId, runs[1]));
+    expect(await stats(agentId)).toMatchObject({ runs: 3, total_cost_usd: 7, decisions: 1 });
+    await db.delete(t.agentRuns).where(eq(t.agentRuns.id, runs[0]));
+    expect(await stats(agentId)).toMatchObject({ runs: 2, total_cost_usd: 6, decisions: 0 });
+  });
+
+  it('keeps the numbers when the agent is changed or disabled, and gives them to nobody when it is deleted (EC-8, EC-9)', async () => {
+    const agentId = await newAgent();
+    const otherId = await newAgent();
+    await addRun(agentId, { costUsd: 1 });
+    const payload = { model: 'gpt-4o', system_prompt: 'new', enabled: false };
+    const changed = await app.inject({ method: 'PUT', url: `/agents/${agentId}`, payload });
+    expect(changed.statusCode).toBe(200);
+    expect(await stats(agentId)).toMatchObject({ runs: 1, total_cost_usd: 1 });
+
+    expect((await app.inject({ method: 'DELETE', url: `/agents/${agentId}` })).statusCode).toBe(200);
+    expect((await get(agentId)).statusCode).toBe(404);
+    expect((await stats(otherId)).runs).toBe(0);
+  });
+
+  it('accepts a range in the future, without runs (EC-10)', async () => {
+    const agentId = await newAgent();
+    await addRun(agentId);
+    const future = { from: '2126-12-01T00:00:00Z', to: '2126-12-02T00:00:00Z' };
+    expect(await stats(agentId, future)).toMatchObject({ runs: 0, last_run_at: null });
   });
 
   it.each<[string, Record<string, string>]>([

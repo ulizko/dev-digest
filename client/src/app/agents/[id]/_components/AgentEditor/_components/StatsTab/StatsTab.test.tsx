@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import type { AgentStats } from "@devdigest/shared";
 import { IntlProvider } from "@/test/intl";
 import { StatsTab } from "./StatsTab";
@@ -196,14 +196,19 @@ describe("StatsTab period", () => {
   });
 
   it("applies the period of the address (AC-14)", async () => {
-    const { unmount } = await open("tab=stats&period=1d");
-    expect(button("1 day")).toHaveAttribute("aria-pressed", "true");
-    unmount();
+    for (const [query, name] of [["period=1d", "1 day"], ["period=30d", "30 days"]] as const) {
+      const { unmount } = await open(`tab=stats&${query}`);
+      expect(button(name)).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByText(/not valid/)).toBeNull();
+      unmount();
+    }
     await open("tab=stats&from=2026-12-01&to=2026-12-05");
+    expect(screen.queryByText(/not valid/)).toBeNull();
     expect(screen.getByLabelText("First day")).toHaveValue("2026-12-01");
     expect(screen.getByLabelText("Last day")).toHaveValue("2026-12-05");
     expect(requests().map((u) => u.search)).toEqual([
       "?period=1d",
+      "?period=30d",
       "?from=2026-12-01T05%3A00%3A00.000Z&to=2026-12-06T05%3A00%3A00.000Z",
     ]);
   });
@@ -238,6 +243,10 @@ describe("StatsTab period", () => {
     const { unmount } = await open();
     expect(screen.getByText(/^Nov 27, 2026, 10:30\sAM\sEST\s–\sDec 27, 2026, 10:30\sAM\sEST$/)).toBeInTheDocument();
     unmount();
+    answer({ period_start: "2026-12-26T15:30:00.000Z" });
+    const day = await open("tab=stats&period=1d");
+    expect(screen.getByText(/^Dec 26, 2026, 10:30\sAM\sEST\s–\sDec 27, 2026, 10:30\sAM\sEST$/)).toBeInTheDocument();
+    day.unmount();
     const several = await open("tab=stats&from=2026-12-01&to=2026-12-05");
     expect(screen.getByText(/^December 1\s–\s5, 2026$/)).toBeInTheDocument();
     several.unmount();
@@ -318,6 +327,20 @@ describe("StatsTab states", () => {
     await open("tab=stats");
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.queryByText("14")).toBeNull();
+  });
+
+  it("keeps the numbers of an open tab when the browser reconnects or regains focus (EC-13)", async () => {
+    await open();
+    await act(async () => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    focusManager.setFocused(undefined);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("14")).toBeInTheDocument();
   });
 
   it("loads current data each time the tab is opened (AC-23)", async () => {
