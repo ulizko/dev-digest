@@ -1,6 +1,6 @@
 # Spec: Agent Performance — usage, cost and accept rate of all agents
 Spec ID: SPEC-06
-Status: approved
+Status: implemented
 Supersedes: none
 
 ## Problem and user
