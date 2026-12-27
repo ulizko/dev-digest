@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import type { AgentPerf, AgentPerfRow } from "@devdigest/shared";
 import { IntlProvider } from "@/test/intl";
 import { AgentPerformanceView } from "./AgentPerformanceView";
@@ -221,7 +221,56 @@ describe("Agent Performance period", () => {
     fireEvent.click(button("1 day"));
     await screen.findByText("253");
     expect(nav.query).toBe("period=1d");
-    expect(requests().map((u) => u.search)).toEqual(["?period=30d", "?period=1d"]);
+    expect(button("1 day")).toHaveAttribute("aria-pressed", "true");
+    expect(button("30 days")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(button("30 days"));
+    await screen.findByText("253");
+    expect(nav.query).toBe("period=30d");
+    expect(button("30 days")).toHaveAttribute("aria-pressed", "true");
+    expect(requests().map((u) => u.search)).toEqual(["?period=30d", "?period=1d", "?period=30d"]);
+  });
+
+  it.each([
+    ["", "period=30d"],
+    ["period=1d", "period=1d"],
+    ["from=2026-12-01&to=2026-12-05", "from=2026-12-01&to=2026-12-05"],
+  ])("gives View the shown period: %s (AC-18)", async (query, expected) => {
+    await open(query);
+    expect(screen.getByRole("link", { name: "View General" })).toHaveAttribute("href", `/agents/General?tab=stats&${expected}`);
+  });
+
+  it("accepts a range with future days (EC-12)", async () => {
+    await open("from=2099-01-01&to=2099-01-02");
+    expect(button("Custom range")).toHaveAttribute("aria-pressed", "true");
+    expect(requests()[0]!.searchParams.get("to")).toBe("2099-01-03T05:00:00.000Z");
+  });
+
+  it("shows only the answer for the last choice (EC-12)", async () => {
+    await open();
+    const day = hold();
+    const month = hold();
+    fireEvent.click(button("1 day"));
+    fireEvent.click(button("30 days"));
+    await month({ ...PERF, ...totals({ runs: 30 }) });
+    expect(await screen.findByText("30")).toBeInTheDocument();
+    await day({ ...PERF, ...totals({ runs: 1000 }) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText("30")).toBeInTheDocument();
+    expect(screen.queryByText("1000")).toBeNull();
+  });
+
+  it("keeps the numbers when the browser reconnects or regains focus (EC-12)", async () => {
+    await open();
+    await act(async () => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    focusManager.setFocused(undefined);
+    expect(requests()).toHaveLength(1);
+    expect(screen.getByText("253")).toBeInTheDocument();
   });
 
   it("asks for whole local days of a custom range and shows them (AC-20, AC-21, AC-24)", async () => {

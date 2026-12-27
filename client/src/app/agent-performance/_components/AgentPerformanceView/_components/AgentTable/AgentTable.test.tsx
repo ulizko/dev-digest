@@ -125,11 +125,12 @@ describe("AgentTable sorting", () => {
   });
 
   it("keeps the groups when the accept rate is reversed (AC-33, AC-34, AC-35)", () => {
-    show([rated("big-90", 9, 10), rated("big-10", 1, 10), rated("small-100", 9, 9), rated("small-0", 0, 5), row("none")]);
+    show([rated("big-90", 9, 10), rated("big-10", 1, 10), rated("small-100", 9, 9), rated("small-0", 0, 5), deleted(), row("none")]);
     sortBy("Accept rate");
-    expect(names()).toEqual(["big-10", "big-90", "small-0", "small-100", "none"]);
+    expect(names()).toEqual(["big-10", "big-90", "small-0", "small-100", "none", "Deleted agents"]);
+    expect(header("Accept rate")).toHaveAttribute("aria-sort", "ascending");
     sortBy("Accept rate");
-    expect(names()).toEqual(["big-90", "big-10", "small-100", "small-0", "none"]);
+    expect(names()).toEqual(["big-90", "big-10", "small-100", "small-0", "none", "Deleted agents"]);
   });
 
   const low = rated("low", 9, 10, { runs: 1, avg_cost_usd: 0.1, avg_duration_ms: 1, last_run_at: "2026-12-01T00:00:00.000Z" });
@@ -173,8 +174,10 @@ describe("AgentTable sorting", () => {
       sortBy(name, { detail: 0 });
       expect(state()).toEqual(HEADERS.map((n) => (n === name ? "ascending" : "none")));
     });
-    sortBy("Accept rate");
+    sortBy("Accept rate", { detail: 0 });
     expect(state()).toEqual(["none", "none", "none", "descending", "none"]);
+    sortBy("Accept rate", { detail: 0 });
+    expect(state()).toEqual(["none", "none", "none", "ascending", "none"]);
     for (const name of ["Agent", "View"]) expect(header(name)).not.toHaveAttribute("aria-sort");
   });
 });

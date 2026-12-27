@@ -98,7 +98,7 @@ d('agent statistics', () => {
     await pg?.stop();
   });
 
-  async function newAgent(inWorkspace = workspaceId) {
+  async function newAgent(inWorkspace = workspaceId, enabled = true) {
     const [row] = await pg.handle.db
       .insert(t.agents)
       .values({
@@ -108,6 +108,7 @@ d('agent statistics', () => {
         provider: 'openai',
         model: 'gpt-4.1',
         systemPrompt: 'p',
+        enabled,
       })
       .returning();
     return row!.id;
@@ -425,6 +426,7 @@ d('agent statistics', () => {
       const partial = await newAgent();
       const failing = await newAgent();
       const idle = await newAgent();
+      const disabled = await newAgent(workspaceId, false);
       const foreign = await newAgent(otherWorkspaceId);
       for (const ms of [-1, 0, 365 * DAY - 1, 365 * DAY]) {
         await addRun(busy, { ranAt: inYear(2001, ms), costUsd: 0.1, durationMs: ms === 0 ? 1000 : 3000 });
@@ -436,11 +438,13 @@ d('agent statistics', () => {
       const failed = await addRun(failing, { ranAt: inYear(2001), status: 'failed', costUsd: 9 });
       await addReview(failed, ['accepted']);
       await addRun(failing, { ranAt: inYear(2001), status: 'running' });
+      await addRun(failing, { ranAt: inYear(2001), status: 'cancelled' });
+      await addRun(disabled, { ranAt: inYear(2001), costUsd: 0.5 });
       await addRun(foreign, { ranAt: inYear(2001), workspaceId: otherWorkspaceId });
 
       const perf = await performance(period);
       expect(perf).toMatchObject({ period_start: period.from, period_end: period.to });
-      for (const agentId of [busy, partial, failing, idle]) {
+      for (const agentId of [busy, partial, failing, idle, disabled]) {
         const { period_start, period_end, excluded_runs, total_cost_usd, avg_cost_usd, ...rest } = await stats(agentId, period);
         const row = rowOf(perf, agentId)!;
         expect(row).toMatchObject({ ...rest, agent_name: 'Stats agent' });
@@ -452,6 +456,7 @@ d('agent statistics', () => {
       expect(rowOf(perf, busy)).toMatchObject({ runs: 3, accepted: 3, decisions: 4, last_run_at: inYear(2001, 365 * DAY - 1).toISOString() });
       expect(rowOf(perf, partial)).toMatchObject({ runs: 3, unknown_cost_runs: 1 });
       expect(rowOf(perf, idle)).toMatchObject({ runs: 0, total_cost_usd: null, last_run_at: null });
+      expect(rowOf(perf, disabled)).toMatchObject({ runs: 1, total_cost_usd: 0.5 });
       expect(rowOf(perf, foreign)).toBeUndefined();
       expect(new Set(perf.agents.map((a) => a.agent_id)).size).toBe(perf.agents.length);
       expect(rowOf(perf, null)).toBeUndefined();
