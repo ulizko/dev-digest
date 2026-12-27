@@ -55,18 +55,50 @@ export interface StatsPeriod {
   to: Date;
 }
 
-/** Sums and counts over an agent's `done` runs in a period; `excludedRuns` are the failed and cancelled ones. */
-export interface AgentStatsRow {
+/** Sums and counts over the `done` runs of a period; `excludedRuns` are the failed and cancelled ones. */
+export interface RunTotals {
   runs: number;
   excludedRuns: number;
   knownCostRuns: number;
   costUsd: number | null;
   knownDurationRuns: number;
   durationMs: number | null;
-  accepted: number;
-  decisions: number;
   lastRunAt: Date | null;
 }
+
+/** Findings of those runs that are accepted or dismissed now. */
+export interface DecisionTotals {
+  accepted: number;
+  decisions: number;
+}
+
+/** One stored state; a null `agentId` stands for deleted agents. */
+export interface PerformanceRows {
+  agents: { id: string; name: string }[];
+  runs: (RunTotals & { agentId: string | null; model: string | null })[];
+  decisions: (DecisionTotals & { agentId: string | null })[];
+}
+
+const r = t.agentRuns;
+const done = sql`filter (where ${r.status} = 'done')`;
+
+const RUN_TOTALS = {
+  runs: sql`count(*) ${done}`.mapWith(Number).as('runs'),
+  excludedRuns: sql`count(*) filter (where ${r.status} in ('failed', 'cancelled'))`.mapWith(Number).as('excluded_runs'),
+  knownCostRuns: sql`count(${r.costUsd}) ${done}`.mapWith(Number).as('known_cost_runs'),
+  costUsd: sql<number | null>`sum(${r.costUsd}) ${done}`.mapWith(Number).as('cost_usd'),
+  knownDurationRuns: sql`count(${r.durationMs}) ${done}`.mapWith(Number).as('known_duration_runs'),
+  durationMs: sql<number | null>`sum(${r.durationMs}) ${done}`.mapWith(Number).as('duration_ms'),
+  lastRunAt: sql<Date | null>`max(${r.ranAt}) ${done}`.mapWith(r.ranAt).as('last_run_at'),
+};
+
+const DECISION_TOTALS = {
+  accepted: count(t.findings.acceptedAt).as('accepted'),
+  decisions: sql`count(coalesce(${t.findings.acceptedAt}, ${t.findings.dismissedAt}))`.mapWith(Number).as('decisions'),
+};
+
+const inPeriod = (workspaceId: string, { from, to }: StatsPeriod) =>
+  and(eq(r.workspaceId, workspaceId), gte(r.ranAt, from), lt(r.ranAt, to));
 
 export class AgentsRepository {
   constructor(private db: Db) {}
@@ -203,41 +235,44 @@ export class AgentsRepository {
   async statsForAgent(
     workspaceId: string,
     agentId: string,
-    { from, to }: StatsPeriod,
-  ): Promise<AgentStatsRow> {
-    const r = t.agentRuns;
-    const inPeriod = and(
-      eq(r.workspaceId, workspaceId),
-      eq(r.agentId, agentId),
-      gte(r.ranAt, from),
-      lt(r.ranAt, to),
-    );
-    const done = sql`filter (where ${r.status} = 'done')`;
-    const runs = this.db
-      .select({
-        runs: sql`count(*) ${done}`.mapWith(Number).as('runs'),
-        excludedRuns: sql`count(*) filter (where ${r.status} in ('failed', 'cancelled'))`.mapWith(Number).as('excluded_runs'),
-        knownCostRuns: sql`count(${r.costUsd}) ${done}`.mapWith(Number).as('known_cost_runs'),
-        costUsd: sql<number | null>`sum(${r.costUsd}) ${done}`.mapWith(Number).as('cost_usd'),
-        knownDurationRuns: sql`count(${r.durationMs}) ${done}`.mapWith(Number).as('known_duration_runs'),
-        durationMs: sql<number | null>`sum(${r.durationMs}) ${done}`.mapWith(Number).as('duration_ms'),
-        lastRunAt: sql<Date | null>`max(${r.ranAt}) ${done}`.mapWith(r.ranAt).as('last_run_at'),
-      })
-      .from(r)
-      .where(inPeriod)
-      .as('run_totals');
+    period: StatsPeriod,
+  ): Promise<RunTotals & DecisionTotals> {
+    const ofAgent = and(inPeriod(workspaceId, period), eq(r.agentId, agentId));
+    const runs = this.db.select(RUN_TOTALS).from(r).where(ofAgent).as('run_totals');
     const decisions = this.db
-      .select({
-        accepted: count(t.findings.acceptedAt).as('accepted'),
-        decisions: sql`count(coalesce(${t.findings.acceptedAt}, ${t.findings.dismissedAt}))`.mapWith(Number).as('decisions'),
-      })
+      .select(DECISION_TOTALS)
       .from(r)
       .innerJoin(t.reviews, eq(t.reviews.runId, r.id))
       .innerJoin(t.findings, eq(t.findings.reviewId, t.reviews.id))
-      .where(and(inPeriod, eq(r.status, 'done')))
+      .where(and(ofAgent, eq(r.status, 'done')))
       .as('decision_totals');
     const [row] = await this.db.select().from(runs).crossJoin(decisions);
     return { ...row!.run_totals, ...row!.decision_totals };
+  }
+
+  /** The same totals for every agent; one snapshot, so agents and models add up to the whole. */
+  async performance(workspaceId: string, period: StatsPeriod): Promise<PerformanceRows> {
+    return this.db.transaction(
+      async (tx) => ({
+        agents: await tx
+          .select({ id: t.agents.id, name: t.agents.name })
+          .from(t.agents)
+          .where(eq(t.agents.workspaceId, workspaceId)),
+        runs: await tx
+          .select({ agentId: r.agentId, model: r.model, ...RUN_TOTALS })
+          .from(r)
+          .where(inPeriod(workspaceId, period))
+          .groupBy(r.agentId, r.model),
+        decisions: await tx
+          .select({ agentId: r.agentId, ...DECISION_TOTALS })
+          .from(r)
+          .innerJoin(t.reviews, eq(t.reviews.runId, r.id))
+          .innerJoin(t.findings, eq(t.findings.reviewId, t.reviews.id))
+          .where(and(inPeriod(workspaceId, period), eq(r.status, 'done')))
+          .groupBy(r.agentId),
+      }),
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
   }
 
   // ---- agent_versions (immutable config snapshots) ------------------------

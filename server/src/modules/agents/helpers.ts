@@ -1,6 +1,22 @@
-import type { Agent, AgentStats, AgentVersion, CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
+import type {
+  Agent,
+  AgentPerf,
+  AgentPerfRow,
+  AgentStats,
+  AgentVersion,
+  CiFailOn,
+  Provider,
+  ReviewStrategy,
+} from '@devdigest/shared';
 import { AgentVersionConfig } from '@devdigest/shared';
-import type { AgentRow, AgentStatsRow, AgentVersionRow, StatsPeriod } from './repository.js';
+import type {
+  AgentRow,
+  AgentVersionRow,
+  DecisionTotals,
+  PerformanceRows,
+  RunTotals,
+  StatsPeriod,
+} from './repository.js';
 
 /**
  * Pure helpers for the agents module — DB row ⇄ DTO mapping and the
@@ -60,11 +76,8 @@ export function resolveStatsPeriod(query: StatsQuery, now: Date): StatsPeriod {
 /** An average or rate over nothing has no value, never 0. */
 const ratio = (sum: number | null, n: number) => (sum === null || n === 0 ? null : sum / n);
 
-export function toAgentStats(agentId: string, period: StatsPeriod, row: AgentStatsRow): AgentStats {
+function toNumbers(row: RunTotals & DecisionTotals) {
   return {
-    agent_id: agentId,
-    period_start: period.from.toISOString(),
-    period_end: period.to.toISOString(),
     runs: row.runs,
     excluded_runs: row.excludedRuns,
     unknown_cost_runs: row.runs - row.knownCostRuns,
@@ -75,6 +88,67 @@ export function toAgentStats(agentId: string, period: StatsPeriod, row: AgentSta
     decisions: row.decisions,
     accept_rate: ratio(row.accepted, row.decisions),
     last_run_at: row.lastRunAt?.toISOString() ?? null,
+  };
+}
+
+const toBounds = (period: StatsPeriod) => ({
+  period_start: period.from.toISOString(),
+  period_end: period.to.toISOString(),
+});
+
+export function toAgentStats(
+  agentId: string,
+  period: StatsPeriod,
+  row: RunTotals & DecisionTotals,
+): AgentStats {
+  return { agent_id: agentId, ...toBounds(period), ...toNumbers(row) };
+}
+
+/** Unknown plus known is the known part; only unknowns stay unknown. */
+const addKnown = (a: number | null, b: number | null) => (a === null ? b : a + (b ?? 0));
+
+function sumRuns(rows: RunTotals[]): RunTotals {
+  return rows.reduce<RunTotals>(
+    (sum, row) => ({
+      runs: sum.runs + row.runs,
+      excludedRuns: sum.excludedRuns + row.excludedRuns,
+      knownCostRuns: sum.knownCostRuns + row.knownCostRuns,
+      costUsd: addKnown(sum.costUsd, row.costUsd),
+      knownDurationRuns: sum.knownDurationRuns + row.knownDurationRuns,
+      durationMs: addKnown(sum.durationMs, row.durationMs),
+      lastRunAt: !sum.lastRunAt || (row.lastRunAt && row.lastRunAt > sum.lastRunAt) ? row.lastRunAt : sum.lastRunAt,
+    }),
+    { runs: 0, excludedRuns: 0, knownCostRuns: 0, costUsd: null, knownDurationRuns: 0, durationMs: null, lastRunAt: null },
+  );
+}
+
+const sumDecisions = (rows: DecisionTotals[]): DecisionTotals => ({
+  accepted: rows.reduce((sum, row) => sum + row.accepted, 0),
+  decisions: rows.reduce((sum, row) => sum + row.decisions, 0),
+});
+
+export function toAgentPerf(period: StatsPeriod, { agents, runs, decisions }: PerformanceRows): AgentPerf {
+  const toRow = (id: string | null, name: string | null): AgentPerfRow => {
+    const { excluded_runs: _, ...numbers } = toNumbers({
+      ...sumRuns(runs.filter((row) => row.agentId === id)),
+      ...sumDecisions(decisions.filter((row) => row.agentId === id)),
+    });
+    return { agent_id: id, agent_name: name, ...numbers };
+  };
+  const deleted = toRow(null, null);
+  const { avg_cost_usd: _c, avg_duration_ms: _d, last_run_at: _l, ...totals } = toNumbers({
+    ...sumRuns(runs),
+    ...sumDecisions(decisions),
+  });
+  const counted = runs.filter((row) => row.runs > 0);
+  return {
+    ...toBounds(period),
+    totals,
+    agents: [...agents.map((agent) => toRow(agent.id, agent.name)), ...(deleted.runs > 0 ? [deleted] : [])],
+    cost_by_model: [...new Set(counted.map((row) => row.model))].map((model) => ({
+      model,
+      total_cost_usd: sumRuns(counted.filter((row) => row.model === model)).costUsd,
+    })),
   };
 }
 

@@ -2,6 +2,7 @@ import type { Container } from '../../platform/container.js';
 import type {
   Agent,
   AgentListItem,
+  AgentPerf,
   AgentSkillLink,
   AgentStats,
   AgentVersion,
@@ -11,7 +12,14 @@ import type {
   ReviewStrategy,
 } from '@devdigest/shared';
 import { AgentsRepository } from './repository.js';
-import { resolveStatsPeriod, toAgentDto, toAgentStats, toAgentVersionDto, type StatsQuery } from './helpers.js';
+import {
+  resolveStatsPeriod,
+  toAgentDto,
+  toAgentPerf,
+  toAgentStats,
+  toAgentVersionDto,
+  type StatsQuery,
+} from './helpers.js';
 
 /**
  * A2 — agents service. Business logic for the Agents tab + Agent Editor.
@@ -142,6 +150,12 @@ export class AgentsService {
     if (!(await this.repo.getById(workspaceId, agentId))) return undefined;
     const period = resolveStatsPeriod(query, new Date());
     return toAgentStats(agentId, period, await this.repo.statsForAgent(workspaceId, agentId, period));
+  }
+
+  /** The same numbers for all agents of the workspace, with totals and the cost by model. */
+  async performance(workspaceId: string, query: StatsQuery): Promise<AgentPerf> {
+    const period = resolveStatsPeriod(query, new Date());
+    return toAgentPerf(period, await this.repo.performance(workspaceId, period));
   }
 
   /** Linked skills for an agent as AgentSkillLink[] (ordered). */

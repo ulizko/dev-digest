@@ -66,6 +66,9 @@ const stats = {
 const fetchMock = vi.fn(async (url: string) => {
   const { pathname } = new URL(url);
   if (pathname === "/agents/a2/stats") return new Promise<Response>(() => {});
+  if (pathname.startsWith("/agents/gone")) {
+    return new Response(JSON.stringify({ error: { code: "not_found", message: "Agent not found" } }), { status: 404 });
+  }
   const body = pathname === "/agents" ? agents : pathname.endsWith("/stats") ? stats : agents.find((a) => pathname === `/agents/${a.id}`);
   return new Response(JSON.stringify(body), { status: 200 });
 });
@@ -94,4 +97,17 @@ it("keeps the Stats period and hides the old numbers when another agent is opene
   const asked = fetchMock.mock.calls.map(([url]) => new URL(url)).filter((u) => u.pathname.endsWith("/stats"));
   expect(asked.map((u) => u.pathname)).toEqual(["/agents/a1/stats", "/agents/a2/stats"]);
   expect(asked[1]!.search).toBe(asked[0]!.search);
+});
+
+it("shows the error state for an agent deleted before View was used (SPEC-06 EC-10)", async () => {
+  nav.url = "/agents/gone?tab=stats&period=30d";
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <IntlProvider>
+        <AgentEditorPage />
+      </IntlProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Couldn’t load this agent")).toBeInTheDocument();
+  expect(screen.queryByText("Total runs")).toBeNull();
 });
