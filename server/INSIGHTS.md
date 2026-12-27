@@ -75,6 +75,8 @@ Append-only — written via the engineering-insights skill.
 - 2026-12-23 — js-tiktoken can block the process: `encode` is quadratic on one long unbroken run, and a binary search over a cut that can never fit repeats the full count about 14 times (10,000 symbols took 7 s, 1.8 s after trying the largest cut first). A literal special token also throws unless you call `encode(text, [], [])` (`src/adapters/tokenizer/index.ts:23`, `src/modules/brief/prompt.ts:101`)
 - 2026-12-23 — A cap on one long run does not cap the total: js-tiktoken on a 65,536-char PR description of 200-letter runs, just under the old limit of 201, blocked the process for 8–19 s through `fitFacts`; at 50 the worst measured case is 5 s. Benchmark text made of many runs right at the limit, not only one huge run (`src/adapters/tokenizer/index.ts:23`).
 
+- 2026-12-27 — Don't join a grouped subquery to its parent rows for a total: with no planner statistics Postgres estimated one row and rescanned the whole group for each run (1,000 runs × 10,000 findings: p95 210 ms alone, 977 ms under the parallel suite). Two one-row aggregates joined with `crossJoin` take 9 ms and cannot multiply a run's cost either (`src/modules/agents/repository.ts:203`)
+
 ## Recurring Errors & Fixes
 
 - 2026-12-22 — Every repo route answers 500 (failed query selecting the new column) right after a Drizzle schema edit → a running `pnpm dev` (`tsx watch`) reloads the new schema before the dev database has it; run `pnpm db:migrate` as soon as the migration is generated (`src/db/schema/repos.ts:19`)

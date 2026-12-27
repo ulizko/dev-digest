@@ -3,6 +3,7 @@ import type {
   Agent,
   AgentListItem,
   AgentSkillLink,
+  AgentStats,
   AgentVersion,
   CiFailOn,
   ModelInfo,
@@ -10,7 +11,7 @@ import type {
   ReviewStrategy,
 } from '@devdigest/shared';
 import { AgentsRepository } from './repository.js';
-import { toAgentDto, toAgentVersionDto } from './helpers.js';
+import { resolveStatsPeriod, toAgentDto, toAgentStats, toAgentVersionDto, type StatsQuery } from './helpers.js';
 
 /**
  * A2 — agents service. Business logic for the Agents tab + Agent Editor.
@@ -134,6 +135,13 @@ export class AgentsService {
     if (!agent) return undefined;
     const row = await this.repo.getVersion(agentId, version);
     return row ? toAgentVersionDto(row) : undefined;
+  }
+
+  /** Stored runs and decisions of one agent in a period; undefined when it isn't in this workspace. */
+  async stats(workspaceId: string, agentId: string, query: StatsQuery): Promise<AgentStats | undefined> {
+    if (!(await this.repo.getById(workspaceId, agentId))) return undefined;
+    const period = resolveStatsPeriod(query, new Date());
+    return toAgentStats(agentId, period, await this.repo.statsForAgent(workspaceId, agentId, period));
   }
 
   /** Linked skills for an agent as AgentSkillLink[] (ordered). */

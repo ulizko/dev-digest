@@ -210,6 +210,11 @@ p {
   margin: 0;
 }
 
+/* the browser's own calendar icon and popup follow the theme */
+[data-theme="dark"] input[type="date"] {
+  color-scheme: dark;
+}
+
 /* focus ring (WCAG AA) */
 :focus-visible {
   outline: 2px solid var(--accent);

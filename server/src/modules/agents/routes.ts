@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
+import { AgentStats, CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
@@ -26,6 +26,7 @@ const VersionParams = z.object({
  *   GET    /agents/:id/versions/:version → one config snapshot
  *   GET    /agents/:id/skills       → linked skills (ordered)
  *   POST   /agents/:id/skills       → replace the ordered link set ({ skills })
+ *   GET    /agents/:id/stats        → stored runs and decisions in a period
  *   GET    /agents/:id/models       → dynamic model list for the agent's provider
  *   GET    /providers/:id/models    → dynamic model list for a provider (editor)
  */
@@ -64,6 +65,22 @@ const SetSkillsBody = z.object({
       message: 'Each skill may be linked once',
     }),
 });
+
+/** Postgres and `toISOString` disagree on years outside 1–9999. */
+const Moment = z
+  .string()
+  .datetime({ offset: true })
+  .refine((s) => {
+    const year = new Date(s).getUTCFullYear();
+    return year >= 1 && year <= 9999;
+  }, 'Expected a moment in years 1 to 9999');
+
+/** A named period, or both ends of a custom range (the end is not included); nothing means 30 days. */
+const StatsQuery = z
+  .object({ period: z.enum(['1d', '30d']).optional(), from: Moment.optional(), to: Moment.optional() })
+  .refine((q) => (q.from === undefined) === (q.to === undefined), 'from and to go together')
+  .refine((q) => !(q.period && q.from), 'Use either period or from and to')
+  .refine((q) => !(q.from && q.to) || Date.parse(q.from) < Date.parse(q.to), 'from must be before to');
 
 export default async function agentsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
@@ -159,6 +176,17 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
       );
       if (!links) throw new NotFoundError('Agent or skill not found');
       return links;
+    },
+  );
+
+  app.get(
+    '/agents/:id/stats',
+    { schema: { params: IdParams, querystring: StatsQuery, response: { 200: AgentStats } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      const stats = await service.stats(workspaceId, req.params.id, req.query);
+      if (!stats) throw new NotFoundError('Agent not found');
+      return stats;
     },
   );
 

@@ -1,4 +1,4 @@
-/* AgentEditor — agent config, linked skills and attached documents. Tab state lives in ?tab=. */
+/* AgentEditor — agent config, linked skills, attached documents and stats. Tab state lives in ?tab=. */
 "use client";
 
 import React from "react";
@@ -8,6 +8,7 @@ import type { Agent } from "@devdigest/shared";
 import { ContextTab } from "@/components/context-tab";
 import { ConfigTab } from "./_components/ConfigTab";
 import { SkillsTab } from "./_components/SkillsTab";
+import { StatsTab } from "./_components/StatsTab";
 import { TABS } from "./constants";
 import { s } from "./styles";
 
@@ -24,6 +25,8 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
           <SkillsTab agentId={agent.id} />
         ) : tab === "context" ? (
           <ContextTab owner="agent" ownerId={agent.id} />
+        ) : tab === "stats" ? (
+          <StatsTab agentId={agent.id} />
         ) : (
           <ConfigTab agent={agent} />
         )}

@@ -52,6 +52,8 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-22 — `invalidateQueries` does not restart a query whose first load is still running (no `data` yet): TanStack keeps that request, so its answer can predate the mutation and stays on screen as fresh. When a mutation can finish during another view's first load, `await qc.cancelQueries(...)` before invalidating (`src/lib/hooks/project-context.ts:42`)
 
+- 2026-12-27 — `TextInput` sets `outline: none` inline, which beats the global `:focus-visible` ring, so a keyboard user sees no focus on it. For `type="date"` use a plain `<input>` inside a `<label>`: it keeps the ring and gets its accessible name; its calendar icon follows the theme through `color-scheme` (`src/vendor/ui/styles.css`, `src/app/agents/[id]/_components/AgentEditor/_components/StatsTab/_components/PeriodPicker/PeriodPicker.tsx:50`)
+
 ## Recurring Errors & Fixes
 
 - 2026-11-22 — `Module not found: Can't resolve './contracts/findings.js'` (from `src/vendor/shared/index.ts`) in the Next dev build means a component imports a runtime VALUE from `@devdigest/shared` (e.g. `Severity.options`); tsc and vitest still pass because vite resolves `.js`→`.ts`, webpack does not. Use only `import type` from `@devdigest/shared` and mirror values locally, then check the page in the running app (`src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts:4`, precedent `src/lib/feature-models.ts:5`)

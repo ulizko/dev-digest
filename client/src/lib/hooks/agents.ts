@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { Agent, AgentListItem, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
+import type { Agent, AgentListItem, AgentStats, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
   return useQuery({
@@ -17,6 +17,16 @@ export function useAgent(id: string | null | undefined) {
     queryKey: ["agent", id],
     queryFn: () => api.get<Agent>(`/agents/${id}`),
     enabled: !!id,
+  });
+}
+
+/** Always asks the server on opening; "always" also stops a refetch when the browser reconnects. */
+export function useAgentStats(agentId: string, query: string) {
+  return useQuery({
+    queryKey: ["agent-stats", agentId, query],
+    queryFn: ({ signal }) => api.get<AgentStats>(`/agents/${agentId}/stats?${query}`, { signal }),
+    staleTime: 0,
+    networkMode: "always",
   });
 }
 

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
@@ -47,6 +47,25 @@ export interface LinkedSkillRow {
   skill: typeof t.skills.$inferSelect;
   order: number;
   enabled: boolean;
+}
+
+/** Start included, end not. */
+export interface StatsPeriod {
+  from: Date;
+  to: Date;
+}
+
+/** Sums and counts over an agent's `done` runs in a period; `excludedRuns` are the failed and cancelled ones. */
+export interface AgentStatsRow {
+  runs: number;
+  excludedRuns: number;
+  knownCostRuns: number;
+  costUsd: number | null;
+  knownDurationRuns: number;
+  durationMs: number | null;
+  accepted: number;
+  decisions: number;
+  lastRunAt: Date | null;
 }
 
 export class AgentsRepository {
@@ -178,6 +197,47 @@ export class AgentsRepository {
         },
       })
       .onConflictDoNothing();
+  }
+
+  /** Runs and decisions are totalled apart, so findings never multiply a run's cost or duration. */
+  async statsForAgent(
+    workspaceId: string,
+    agentId: string,
+    { from, to }: StatsPeriod,
+  ): Promise<AgentStatsRow> {
+    const r = t.agentRuns;
+    const inPeriod = and(
+      eq(r.workspaceId, workspaceId),
+      eq(r.agentId, agentId),
+      gte(r.ranAt, from),
+      lt(r.ranAt, to),
+    );
+    const done = sql`filter (where ${r.status} = 'done')`;
+    const runs = this.db
+      .select({
+        runs: sql`count(*) ${done}`.mapWith(Number).as('runs'),
+        excludedRuns: sql`count(*) filter (where ${r.status} in ('failed', 'cancelled'))`.mapWith(Number).as('excluded_runs'),
+        knownCostRuns: sql`count(${r.costUsd}) ${done}`.mapWith(Number).as('known_cost_runs'),
+        costUsd: sql<number | null>`sum(${r.costUsd}) ${done}`.mapWith(Number).as('cost_usd'),
+        knownDurationRuns: sql`count(${r.durationMs}) ${done}`.mapWith(Number).as('known_duration_runs'),
+        durationMs: sql<number | null>`sum(${r.durationMs}) ${done}`.mapWith(Number).as('duration_ms'),
+        lastRunAt: sql<Date | null>`max(${r.ranAt}) ${done}`.mapWith(r.ranAt).as('last_run_at'),
+      })
+      .from(r)
+      .where(inPeriod)
+      .as('run_totals');
+    const decisions = this.db
+      .select({
+        accepted: count(t.findings.acceptedAt).as('accepted'),
+        decisions: sql`count(coalesce(${t.findings.acceptedAt}, ${t.findings.dismissedAt}))`.mapWith(Number).as('decisions'),
+      })
+      .from(r)
+      .innerJoin(t.reviews, eq(t.reviews.runId, r.id))
+      .innerJoin(t.findings, eq(t.findings.reviewId, t.reviews.id))
+      .where(and(inPeriod, eq(r.status, 'done')))
+      .as('decision_totals');
+    const [row] = await this.db.select().from(runs).crossJoin(decisions);
+    return { ...row!.run_totals, ...row!.decision_totals };
   }
 
   // ---- agent_versions (immutable config snapshots) ------------------------

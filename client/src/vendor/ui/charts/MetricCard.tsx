@@ -10,6 +10,7 @@ export function MetricCard({
   color,
   trend,
   suffix,
+  note,
 }: {
   label: string;
   value: React.ReactNode;
@@ -17,6 +18,8 @@ export function MetricCard({
   color?: string;
   trend?: number[];
   suffix?: string;
+  /** Secondary line under the value. */
+  note?: React.ReactNode;
 }) {
   const up = (delta ?? 0) > 0;
   const flat = delta === 0;
@@ -66,6 +69,7 @@ export function MetricCard({
           </span>
         )}
       </div>
+      {note && <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--text-muted)" }}>{note}</div>}
     </div>
   );
 }
