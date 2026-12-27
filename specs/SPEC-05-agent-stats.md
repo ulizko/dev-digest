@@ -1,6 +1,6 @@
 # Spec: Agent stats — usage, cost and accept rate of one agent
 Spec ID: SPEC-05
-Status: approved
+Status: implemented
 Supersedes: none
 
 ## Problem and user
