@@ -72,7 +72,7 @@ flowchart TB
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
   subgraph Agents["Agents & skills"]
-    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills · /agents/:id/stats"]
+    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills · /agents/:id/stats · /agents/performance"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/versions · /skills/:id/versions/:version/restore · /skills/import · /skills/import/preview"]
     conventions["conventions<br/>/repos/:id/conventions · /extract · /skill<br/>/repos/:id/conventions/:conventionId"]
   end

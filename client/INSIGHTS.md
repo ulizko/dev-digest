@@ -52,7 +52,9 @@ Append-only — written via the engineering-insights skill.
 
 - 2026-12-22 — `invalidateQueries` does not restart a query whose first load is still running (no `data` yet): TanStack keeps that request, so its answer can predate the mutation and stays on screen as fresh. When a mutation can finish during another view's first load, `await qc.cancelQueries(...)` before invalidating (`src/lib/hooks/project-context.ts:42`)
 
-- 2026-12-27 — `TextInput` sets `outline: none` inline, which beats the global `:focus-visible` ring, so a keyboard user sees no focus on it. For `type="date"` use a plain `<input>` inside a `<label>`: it keeps the ring and gets its accessible name; its calendar icon follows the theme through `color-scheme` (`src/vendor/ui/styles.css`, `src/app/agents/[id]/_components/AgentEditor/_components/StatsTab/_components/PeriodPicker/PeriodPicker.tsx:50`)
+- 2026-12-27 — `TextInput` sets `outline: none` inline, which beats the global `:focus-visible` ring, so a keyboard user sees no focus on it. For `type="date"` use a plain `<input>` inside a `<label>`: it keeps the ring and gets its accessible name; its calendar icon follows the theme through `color-scheme` (`src/vendor/ui/styles.css`, `src/components/agent-stats/_components/PeriodPicker/PeriodPicker.tsx:50`)
+
+- 2026-12-27 — Recharts `Pie` puts `tabindex="0"` on its group by default, a tab stop without a name. A chart whose legend already says everything gets `rootTabIndex={-1}`, `accessibilityLayer={false}` and an `aria-hidden` wrapper; `isAnimationActive={false}` lets jsdom tests see the slices (`src/vendor/ui/charts/Donut.tsx:40`)
 
 ## Recurring Errors & Fixes
 

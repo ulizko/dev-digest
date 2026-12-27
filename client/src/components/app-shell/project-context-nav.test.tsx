@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IntlProvider } from "@/test/intl";
 import { RepoProvider } from "@/lib/repo-context";
@@ -16,20 +16,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const renderShell = () => {
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <IntlProvider>
+        <ConfirmProvider>
+          <RepoProvider>
+            <AppShell>content</AppShell>
+          </RepoProvider>
+        </ConfirmProvider>
+      </IntlProvider>
+    </QueryClientProvider>,
+  );
+};
+
+it("the GLOBAL section opens Agent Performance (SPEC-06 AC-5)", () => {
+  renderShell();
+  const items = screen.getByText("GLOBAL").parentElement!;
+  expect(within(items).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+    ["Agent Performance", "/agent-performance"],
+  ]);
+});
+
 describe("Project Context navigation item", () => {
   it("item links to active repo", () => {
-    vi.stubGlobal("fetch", () => new Promise(() => {}));
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <IntlProvider>
-          <ConfirmProvider>
-            <RepoProvider>
-              <AppShell>content</AppShell>
-            </RepoProvider>
-          </ConfirmProvider>
-        </IntlProvider>
-      </QueryClientProvider>,
-    );
+    renderShell();
 
     const link = screen.getByRole("link", { name: "Project Context" });
     expect(link.getAttribute("href")).toBe("/repos/r1/context");

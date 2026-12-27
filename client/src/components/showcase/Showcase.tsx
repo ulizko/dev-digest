@@ -218,8 +218,8 @@ export function Gallery() {
         </div>
         <Donut
           segments={[
-            { label: "openai", value: 4.2, color: "var(--accent)" },
-            { label: "anthropic", value: 2.1, color: "var(--ok)" },
+            { label: "openai", value: 4.2, valueLabel: "$4.20", color: "var(--series-1)" },
+            { label: "anthropic", value: 2.1, valueLabel: "$2.10", color: "var(--series-2)" },
           ]}
         />
         <div style={s.w320}>
