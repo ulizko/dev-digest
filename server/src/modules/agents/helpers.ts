@@ -1,6 +1,6 @@
-import type { Agent, AgentVersion, CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
+import type { Agent, AgentStats, AgentVersion, CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
 import { AgentVersionConfig } from '@devdigest/shared';
-import type { AgentRow, AgentVersionRow } from './repository.js';
+import type { AgentRow, AgentStatsRow, AgentVersionRow, StatsPeriod } from './repository.js';
 
 /**
  * Pure helpers for the agents module — DB row ⇄ DTO mapping and the
@@ -38,6 +38,43 @@ export function toAgentVersionDto(row: AgentVersionRow): AgentVersion {
     version: row.version,
     config: AgentVersionConfig.parse(row.configJson),
     created_at: row.createdAt.toISOString(),
+  };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A validated stats query: a named period, both ends of a custom range, or nothing. */
+export interface StatsQuery {
+  period?: '1d' | '30d';
+  from?: string;
+  to?: string;
+}
+
+/** Named periods end at `now`; without a period the last 30 days apply. */
+export function resolveStatsPeriod(query: StatsQuery, now: Date): StatsPeriod {
+  if (query.from && query.to) return { from: new Date(query.from), to: new Date(query.to) };
+  const days = query.period === '1d' ? 1 : 30;
+  return { from: new Date(now.getTime() - days * DAY_MS), to: now };
+}
+
+/** An average or rate over nothing has no value, never 0. */
+const ratio = (sum: number | null, n: number) => (sum === null || n === 0 ? null : sum / n);
+
+export function toAgentStats(agentId: string, period: StatsPeriod, row: AgentStatsRow): AgentStats {
+  return {
+    agent_id: agentId,
+    period_start: period.from.toISOString(),
+    period_end: period.to.toISOString(),
+    runs: row.runs,
+    excluded_runs: row.excludedRuns,
+    unknown_cost_runs: row.runs - row.knownCostRuns,
+    total_cost_usd: row.costUsd,
+    avg_cost_usd: ratio(row.costUsd, row.knownCostRuns),
+    avg_duration_ms: ratio(row.durationMs, row.knownDurationRuns),
+    accepted: row.accepted,
+    decisions: row.decisions,
+    accept_rate: ratio(row.accepted, row.decisions),
+    last_run_at: row.lastRunAt?.toISOString() ?? null,
   };
 }
 

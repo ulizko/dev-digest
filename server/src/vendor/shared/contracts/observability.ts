@@ -89,32 +89,26 @@ export type MultiAgentRun = z.infer<typeof MultiAgentRun>;
 // Per-agent Stats (GET /agents/:id/stats)
 // ---------------------------------------------------------------------------
 
-/** A single (date, value) point for a sparkline/trend. */
-export const StatPoint = z.object({ label: z.string(), value: z.number() });
-export type StatPoint = z.infer<typeof StatPoint>;
-
+/** One agent's stored runs and decisions in a period; the rules are R-1…R-8 of SPEC-05. */
 export const AgentStats = z.object({
   agent_id: z.string(),
-  agent_name: z.string(),
-  runs: z.number().int(),
-  findings_total: z.number().int(),
-  /** accept-rate is the headline quality signal. 0..1 over acted findings. */
-  accepted: z.number().int(),
-  dismissed: z.number().int(),
-  pending: z.number().int(),
-  accept_rate: z.number().nullable(),
-  dismiss_rate: z.number().nullable(),
-  avg_findings_per_run: z.number().nullable(),
+  period_start: z.string(),
+  /** Not included in the period. */
+  period_end: z.string(),
+  /** Runs with the status `done`; every number below except excluded_runs is computed over them. */
+  runs: z.number().int().nonnegative(),
+  /** Failed and cancelled runs of the period. */
+  excluded_runs: z.number().int().nonnegative(),
+  unknown_cost_runs: z.number().int().nonnegative(),
+  /** Sum and mean of the known costs, a DevDigest estimate; null = no known cost. */
   total_cost_usd: z.number().nullable(),
   avg_cost_usd: z.number().nullable(),
-  avg_latency_ms: z.number().nullable(),
-  findings_by_severity: z.object({
-    CRITICAL: z.number().int(),
-    WARNING: z.number().int(),
-    SUGGESTION: z.number().int(),
-  }),
-  /** recent runs for a small trend chart (oldest→newest). */
-  trend: z.array(StatPoint),
+  avg_duration_ms: z.number().nullable(),
+  accepted: z.number().int().nonnegative(),
+  /** Accepted and dismissed findings; pending ones are not decisions. */
+  decisions: z.number().int().nonnegative(),
+  accept_rate: z.number().min(0).max(1).nullable(),
+  last_run_at: z.string().nullable(),
 });
 export type AgentStats = z.infer<typeof AgentStats>;
 

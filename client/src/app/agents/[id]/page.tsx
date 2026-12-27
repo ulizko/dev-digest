@@ -25,11 +25,12 @@ export default function AgentEditorPage() {
   const update = useUpdateAgent();
 
   const tab = VALID_TABS.includes(search.get("tab") ?? "") ? search.get("tab")! : "config";
-  const setTab = (t: string) => {
+  const editorUrl = (agentId: string, t: string) => {
     const sp = new URLSearchParams(search.toString());
     sp.set("tab", t);
-    router.replace(`/agents/${id}?${sp.toString()}`);
+    return `/agents/${agentId}?${sp.toString()}`;
   };
+  const setTab = (t: string) => router.replace(editorUrl(id, t));
 
   const crumb = [
     { label: "Skills Lab" },
@@ -86,7 +87,7 @@ export default function AgentEditorPage() {
                 ag={a}
                 skillCount={a.skill_count}
                 active={a.id === id}
-                onClick={() => router.push(`/agents/${a.id}?tab=${tab}`)}
+                onClick={() => router.push(editorUrl(a.id, tab))}
                 onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
               />
             ))}

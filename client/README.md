@@ -29,7 +29,7 @@ flowchart TD
   CONV["/repos/:repoId/conventions<br/>extracted conventions · accept / edit / reject"]
   CTX["/repos/:repoId/context<br/>Project Context · document list, preview, Refresh"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context · stats)"]
   SKILLS["/skills<br/>skill cards · create / import drawer"] --> SKILL["/skills/:id<br/>config · context · preview · versioning (diff · restore)"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
@@ -38,6 +38,7 @@ flowchart TD
   PR -->|"Overview: GET · POST /pulls/:id/brief"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   AGENT -->|"Context tab: GET · PUT /agents/:id/documents<br/>GET /repos/:id/context · /context/document"| API
+  AGENT -->|"Stats tab: GET /agents/:id/stats"| API
   SKILLS -->|"/skills · /skills/import(/preview)"| API
   SKILL -->|"/skills/:id · /skills/:id/versions · …/versions/:version/restore"| API
   SKILL -->|"Context tab: GET · PUT /skills/:id/documents<br/>GET /repos/:id/context · /context/document"| API

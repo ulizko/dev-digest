@@ -109,5 +109,40 @@
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
+  },
+  "stats": {
+    "loading": "Loading statistics",
+    "errorTitle": "Could not load statistics",
+    "errorBody": "Nothing is shown, because the numbers could not be read.",
+    "retry": "Retry",
+    "emptyTitle": "No completed runs in this period",
+    "emptyBody": "This agent has no completed runs in the chosen period. Choose a longer one, or run the agent on a pull request.",
+    "excluded": "{count, plural, one {# failed or cancelled run not included} other {# failed or cancelled runs not included}}",
+    "runs": "Total runs",
+    "totalCost": "Total cost",
+    "avgCost": "Average cost",
+    "avgDuration": "Average duration",
+    "acceptRate": "Accept rate",
+    "lastRun": "Last run",
+    "estimate": "DevDigest estimate, not reconciled billing data",
+    "unknownCost": "{count, plural, one {# run with an unknown cost not included} other {# runs with an unknown cost not included}}",
+    "unknown": "unknown",
+    "noDecisions": "no decisions yet",
+    "decisions": "{accepted} of {count, plural, one {# decision} other {# decisions}}",
+    "smallSample": "Small sample",
+    "period": {
+      "label": "Period",
+      "1d": "1 day",
+      "30d": "30 days",
+      "custom": "Custom range",
+      "from": "First day",
+      "to": "Last day",
+      "apply": "Apply",
+      "invalidAddress": "The period in the address is not valid, so 30 days is used.",
+      "errors": {
+        "missing": "Enter a valid first and last day.",
+        "reversed": "The first day must not be after the last day."
+      }
+    }
   }
 }
